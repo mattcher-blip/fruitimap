@@ -1,0 +1,30 @@
+.tree {
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.node {
+  display: inline-block;
+  margin: 0.25rem 0;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--surface-raised);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.branch {
+  margin: 0.35rem 0 0.35rem 1.25rem;
+  padding-left: 0.85rem;
+  border-left: 1px solid var(--line);
+}
+
+.leaf {
+  margin: 0.3rem 0;
+  color: var(--leaf-deep);
+  font-size: 0.9rem;
+}

@@ -1,0 +1,29 @@
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.viewfinder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  min-height: 14rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+}
+
+.cta {
+  padding: 0.65rem 1.1rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: var(--leaf);
+  color: #f7fff6;
+  font: inherit;
+  font-weight: 600;
+  cursor: not-allowed;
+  opacity: 0.75;
+}

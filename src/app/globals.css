@@ -1,11 +1,14 @@
 :root {
-  --ink: #1a2e1f;
+  --ink: #1c241f;
+  --ink-muted: #5a675f;
   --leaf: #2f6b3a;
   --leaf-deep: #1e4a28;
-  --citrus: #e8a317;
-  --flesh: #fff6e8;
-  --mist: #e8f0e4;
-  --sky: #c8ddd0;
+  --leaf-soft: #e7f0e9;
+  --citrus: #c99212;
+  --bg: #f4f5f3;
+  --surface: #ffffff;
+  --surface-raised: #f7f8f6;
+  --line: #d9ded9;
   --font-display: "Fraunces", "Georgia", serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
 }
@@ -25,17 +28,20 @@ body {
 
 body {
   color: var(--ink);
-  font-family: var(--font-body);
-  background:
-    radial-gradient(ellipse 90% 70% at 15% 10%, rgba(232, 163, 23, 0.22), transparent 55%),
-    radial-gradient(ellipse 80% 60% at 90% 85%, rgba(47, 107, 58, 0.18), transparent 50%),
-    linear-gradient(165deg, var(--mist) 0%, var(--flesh) 45%, var(--sky) 100%);
-  background-attachment: fixed;
+  font-family: var(--font-body), "Segoe UI", sans-serif;
+  background: var(--bg);
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 @keyframes rise-in {

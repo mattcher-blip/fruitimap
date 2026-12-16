@@ -69,18 +69,25 @@
 }
 
 .cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
   animation: rise-in 0.7s ease-out 0.32s both;
 }
 
-.primary {
+.primary,
+.secondary {
   display: inline-block;
   padding: 0.85rem 1.5rem;
   border-radius: 0.35rem;
-  background: var(--leaf);
-  color: #f7fff6;
   font-weight: 600;
   letter-spacing: 0.01em;
   transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.primary {
+  background: var(--leaf);
+  color: #f7fff6;
 }
 
 .primary:hover {
@@ -88,9 +95,38 @@
   transform: translateY(-1px);
 }
 
-.primary:focus-visible {
+.secondary {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.secondary:hover {
+  background: var(--surface-raised);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
   outline: 2px solid var(--citrus);
   outline-offset: 3px;
+}
+
+.modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+  animation: rise-in 0.7s ease-out 0.4s both;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+.modules a:hover {
+  color: var(--leaf-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 640px) {
