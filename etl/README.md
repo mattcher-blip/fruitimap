@@ -113,13 +113,55 @@ etl/output/
   taxonomic_synonyms.csv
   species_regions.csv
   species_profiles.csv
-  wcfp_rejected_non_fruit.csv
+  wcfp_rejected_non_fruit.csv   # nur Staging, kein Upload
   ingest_summary.json
+  upload_summary.json           # nach upload_to_supabase.py
 ```
+
+## Upload nach Supabase
+
+`upload_to_supabase.py` lädt die Staging-CSVs **idempotent** (Upsert über Unique-Keys) in die Tabellen aus `supabase/migrations/001_fruitimap_schema.sql`.
+
+Voraussetzungen in `.env` (Repo-Root):
+
+```env
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+```
+
+(`NEXT_PUBLIC_SUPABASE_URL` wird als Fallback für die URL akzeptiert.)
+
+```bash
+# Testlauf ohne Schreibzugriff
+python upload_to_supabase.py --dry-run
+
+# Smoke-Test: nur erste 50 Species (+ abhängige Zeilen)
+python upload_to_supabase.py --dry-run --limit 50
+
+# Vollständiger Upsert
+python upload_to_supabase.py
+
+# Nur Teilschritte
+python upload_to_supabase.py --only families,genera,species
+```
+
+Upsert-Schlüssel:
+
+| Tabelle | `on_conflict` |
+| --- | --- |
+| `families` | `scientific_name` |
+| `genera` | `scientific_name` |
+| `species` | `scientific_name` |
+| `taxonomic_synonyms` | `species_id,synonym_name` |
+| `regions` | `region_type,name` |
+| `species_regions` | `species_id,region_id,relation` |
+| `species_profiles` | `species_id` |
+
+Reihenfolge: Taxonomie → Regionen → Profile. Staging-Join über `wcvp_plant_name_id` / `scientific_name`; DB-UUIDs entstehen beim Upsert.
 
 ## Nächste Schritte
 
 1. `python fetch_sources.py` bzw. `python ingest_wcfp_wcvp.py --fetch --limit 500`
-2. Frucht-Filter mit kuratierter Part-Used-Liste schärfen.
-3. Loader nach Supabase (`families` → … → `species_profiles`) anbinden.
-4. USDA-Zonen und Geschmack/Farbe aus Sekundärquellen anreichern.
+2. Schema in Supabase anwenden, dann `python upload_to_supabase.py --dry-run` und anschließend ohne Flag hochladen
+3. Frucht-Filter mit kuratierter Part-Used-Liste schärfen
+4. USDA-Zonen und Geschmack/Farbe aus Sekundärquellen anreichern
