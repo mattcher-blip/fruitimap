@@ -34,3 +34,6 @@ Thumbs.db
 data/raw/
 raw/
 etl/raw/
+
+etl/__pycache__/
+etl/output/
