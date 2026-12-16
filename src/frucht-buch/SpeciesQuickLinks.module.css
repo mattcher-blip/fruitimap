@@ -1,0 +1,30 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.compact {
+  gap: 0.25rem;
+}
+
+.link {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--surface-raised);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.link:hover {
+  border-color: var(--leaf);
+  color: var(--leaf-deep);
+  background: var(--leaf-soft);
+}
+
+.muted {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}

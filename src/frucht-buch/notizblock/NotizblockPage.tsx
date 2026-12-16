@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ProHint } from "@/components/ProHint";
 import moduleStyles from "@/components/ModulePage.module.css";
-import styles from "../frucht-buch.module.css";
+import { NotizblockView } from "./NotizblockView";
 
 export function NotizblockPage() {
   return (
@@ -9,7 +8,7 @@ export function NotizblockPage() {
       <header className={moduleStyles.intro}>
         <h1 className={moduleStyles.title}>Notizblock</h1>
         <p className={moduleStyles.lead}>
-          Persönliche Notizen zu Arten, Spots und Verkostungen — lokal und später sync.
+          Persönliche Notizen zu Fruchtarten — Verkostung, Kultivierung und Beobachtungen.
         </p>
       </header>
 
@@ -28,28 +27,7 @@ export function NotizblockPage() {
         </Link>
       </nav>
 
-      <section className={moduleStyles.section}>
-        <h2 className={moduleStyles.sectionTitle}>Neue Notiz</h2>
-        <div className={styles.form}>
-          <input className={styles.input} type="text" placeholder="Titel / Art" disabled />
-          <textarea
-            className={styles.textarea}
-            placeholder="Beobachtung, Geschmack, Standort …"
-            disabled
-          />
-          <button className={styles.button} type="button" disabled>
-            Speichern
-          </button>
-        </div>
-      </section>
-
-      <section className={moduleStyles.section}>
-        <h2 className={moduleStyles.sectionTitle}>Einträge</h2>
-        <p className={moduleStyles.muted}>Noch keine Notizen. Anbindung an Nutzerkonto folgt.</p>
-        <div className={styles.proWrap}>
-          <ProHint feature="Sync über Geräte und Spot-Verknüpfung" />
-        </div>
-      </section>
+      <NotizblockView />
     </main>
   );
 }
