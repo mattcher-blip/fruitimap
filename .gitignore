@@ -1,0 +1,9 @@
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Raw / ETL input data
+data/raw/
+raw/
+etl/raw/
