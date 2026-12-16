@@ -591,20 +591,59 @@ def enrich_distribution_text(profiles: pd.DataFrame, regions: pd.DataFrame) -> p
 # ---------------------------------------------------------------------------
 # Pipeline
 # ---------------------------------------------------------------------------
-def run(fruit_only: bool = True, limit: int | None = None) -> dict[str, Any]:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+def resolve_paths(
+    wcvp_dir: Path | None = None,
+    wcfp_dir: Path | None = None,
+    out_dir: Path | None = None,
+) -> dict[str, Path]:
+    """Absolute Pfade aus Defaults oder CLI-Overrides."""
+    wcvp = (wcvp_dir or RAW_WCVP).expanduser().resolve()
+    wcfp = (wcfp_dir or RAW_WCFP).expanduser().resolve()
+    out = (out_dir or OUT_DIR).expanduser().resolve()
+    return {
+        "wcvp_dir": wcvp,
+        "wcfp_dir": wcfp,
+        "out_dir": out,
+        "wcvp_names": wcvp / "wcvp_names.csv",
+        "wcvp_distribution": wcvp / "wcvp_distribution.csv",
+        "wcfp_xlsx": wcfp / "WCFP.xlsx",
+        "wcfp_csv": wcfp / "WCFP.csv",
+    }
+
+
+def run(
+    fruit_only: bool = True,
+    limit: int | None = None,
+    wcvp_dir: Path | None = None,
+    wcfp_dir: Path | None = None,
+    out_dir: Path | None = None,
+) -> dict[str, Any]:
+    if limit is not None and limit < 1:
+        raise ValueError("--limit muss eine positive Ganzzahl sein (>= 1).")
+
+    paths = resolve_paths(wcvp_dir=wcvp_dir, wcfp_dir=wcfp_dir, out_dir=out_dir)
+    paths["out_dir"].mkdir(parents=True, exist_ok=True)
+    paths["wcvp_dir"].mkdir(parents=True, exist_ok=True)
+    paths["wcfp_dir"].mkdir(parents=True, exist_ok=True)
+
+    print(f"ROOT={ROOT}")
+    print(f"WCVP={paths['wcvp_dir']}")
+    print(f"WCFP={paths['wcfp_dir']}")
+    print(f"OUT={paths['out_dir']}")
+    if limit is not None:
+        print(f"--limit={limit} (nur erste N WCFP-Zeilen)")
 
     print("Lade WCVP names …")
-    wcvp = load_wcvp_names(WCVP_NAMES)
+    wcvp = load_wcvp_names(paths["wcvp_names"])
     accepted = build_accepted_index(wcvp)
     synonyms = build_synonym_rows(wcvp, accepted)
 
     print("Lade WCVP distribution …")
-    dist = load_wcvp_distribution(WCVP_DIST)
+    dist = load_wcvp_distribution(paths["wcvp_distribution"])
 
     print("Lade WCFP …")
-    wcfp = load_wcfp(WCFP_XLSX, WCFP_CSV)
-    if limit:
+    wcfp = load_wcfp(paths["wcfp_xlsx"], paths["wcfp_csv"])
+    if limit is not None:
         wcfp = wcfp.head(limit)
 
     print("Wende Frucht-Filter an …")
@@ -626,15 +665,18 @@ def run(fruit_only: bool = True, limit: int | None = None) -> dict[str, Any]:
     ]
 
     # Schreiben
-    families.to_csv(OUT_DIR / "families.csv", index=False)
-    genera.to_csv(OUT_DIR / "genera.csv", index=False)
-    species.to_csv(OUT_DIR / "species.csv", index=False)
-    syn_out.to_csv(OUT_DIR / "taxonomic_synonyms.csv", index=False)
-    regions.to_csv(OUT_DIR / "species_regions.csv", index=False)
-    profiles.to_csv(OUT_DIR / "species_profiles.csv", index=False)
-    rejected.to_csv(OUT_DIR / "wcfp_rejected_non_fruit.csv", index=False)
+    out = paths["out_dir"]
+    families.to_csv(out / "families.csv", index=False)
+    genera.to_csv(out / "genera.csv", index=False)
+    species.to_csv(out / "species.csv", index=False)
+    syn_out.to_csv(out / "taxonomic_synonyms.csv", index=False)
+    regions.to_csv(out / "species_regions.csv", index=False)
+    profiles.to_csv(out / "species_profiles.csv", index=False)
+    rejected.to_csv(out / "wcfp_rejected_non_fruit.csv", index=False)
 
     summary = {
+        "limit": limit,
+        "fruit_only": fruit_only,
         "wcfp_rows": int(len(wcfp_f)),
         "fruit_candidates": int(candidates["is_fruit_candidate"].sum())
         if "is_fruit_candidate" in candidates.columns
@@ -646,7 +688,8 @@ def run(fruit_only: bool = True, limit: int | None = None) -> dict[str, Any]:
         "species": int(len(species)),
         "synonyms": int(len(syn_out)),
         "species_regions": int(len(regions)),
-        "output_dir": str(OUT_DIR),
+        "paths": {k: str(v) for k, v in paths.items()},
+        "output_dir": str(out),
         "field_map": {
             "geography": ["species_regions.continent", "species_regions.area", "profiles.where_to_find"],
             "distribution": ["profiles.distribution", "species_regions.relation"],
@@ -666,7 +709,7 @@ def run(fruit_only: bool = True, limit: int | None = None) -> dict[str, Any]:
             ],
         },
     }
-    (OUT_DIR / "ingest_summary.json").write_text(
+    (out / "ingest_summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
@@ -685,7 +728,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--limit",
         type=int,
         default=None,
-        help="Nur die ersten N WCFP-Zeilen verarbeiten (Smoke-Test)",
+        metavar="N",
+        help="Nur die ersten N WCFP-Zeilen verarbeiten (Smoke-Test, N >= 1)",
+    )
+    p.add_argument(
+        "--wcvp-dir",
+        type=Path,
+        default=None,
+        help=f"Ordner mit wcvp_names.csv / wcvp_distribution.csv (Default: {RAW_WCVP})",
+    )
+    p.add_argument(
+        "--wcfp-dir",
+        type=Path,
+        default=None,
+        help=f"Ordner mit WCFP.xlsx oder WCFP.csv (Default: {RAW_WCFP})",
+    )
+    p.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help=f"Ausgabeordner (Default: {OUT_DIR})",
     )
     return p.parse_args(argv)
 
@@ -693,10 +755,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        run(fruit_only=not args.all_food_plants, limit=args.limit)
+        run(
+            fruit_only=not args.all_food_plants,
+            limit=args.limit,
+            wcvp_dir=args.wcvp_dir,
+            wcfp_dir=args.wcfp_dir,
+            out_dir=args.out_dir,
+        )
     except FileNotFoundError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     return 0
 
 
