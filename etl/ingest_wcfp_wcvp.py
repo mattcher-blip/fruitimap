@@ -749,12 +749,51 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help=f"Ausgabeordner (Default: {OUT_DIR})",
     )
+    p.add_argument(
+        "--fetch",
+        action="store_true",
+        help="Vor dem Ingest Rohdaten via fetch_sources.py laden (falls fehlend)",
+    )
+    p.add_argument(
+        "--force-fetch",
+        action="store_true",
+        help="Mit --fetch: vorhandene Rohdaten neu herunterladen",
+    )
+    p.add_argument(
+        "--allow-api-fallback",
+        action="store_true",
+        help="Mit --fetch: bei Download-Fehler GBIF/iNaturalist-Stubs erlauben",
+    )
     return p.parse_args(argv)
+
+
+def maybe_fetch(
+    *,
+    do_fetch: bool,
+    force: bool = False,
+    allow_api_fallback: bool = False,
+) -> None:
+    if not do_fetch:
+        return
+    # Import lokal, damit Ingest ohne fetch_sources lauffähig bleibt
+    from fetch_sources import fetch_all
+
+    print("=== --fetch: Rohdaten laden ===")
+    fetch_all(
+        sources=["wcvp", "wcfp"],
+        force=force,
+        allow_api_fallback=allow_api_fallback,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
+        maybe_fetch(
+            do_fetch=args.fetch or args.force_fetch,
+            force=args.force_fetch,
+            allow_api_fallback=args.allow_api_fallback,
+        )
         run(
             fruit_only=not args.all_food_plants,
             limit=args.limit,
@@ -764,10 +803,19 @@ def main(argv: list[str] | None = None) -> int:
         )
     except FileNotFoundError as exc:
         print(str(exc), file=sys.stderr)
+        print(
+            "Hinweis: python fetch_sources.py  oder  python ingest_wcfp_wcvp.py --fetch",
+            file=sys.stderr,
+        )
         return 1
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    except Exception as exc:  # noqa: BLE001 — Fetch-/IO-Fehler klar melden
+        if args.fetch or args.force_fetch:
+            print(f"Fetch/Ingest fehlgeschlagen: {exc}", file=sys.stderr)
+            return 1
+        raise
     return 0
 
 
