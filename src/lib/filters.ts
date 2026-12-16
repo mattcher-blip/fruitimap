@@ -1,6 +1,5 @@
 /**
- * Suchfilter-Definitionen für Frucht-Buch / Karte / Scanner.
- * Werte spiegeln species_profiles + regions aus dem Supabase-Schema wider.
+ * Suchfilter — Facetten mapen auf families/genera/species/species_profiles/regions.
  */
 
 export type FilterKey =
@@ -25,14 +24,20 @@ export type FilterKey =
 
 export type FilterControl = "text" | "select" | "multi" | "range";
 
+export type RangeFilterValue = { min: string; max: string };
+
 export type FilterDef = {
   key: FilterKey;
   label: string;
   control: FilterControl;
-  /** true = erweiterte Facetten hinter Pro-Hinweis */
+  /** Erweiterte Facette — Pro-Kennzeichnung */
   pro?: boolean;
+  /** Bezug zur Schema-Tabelle/Spalte */
+  schemaHint?: string;
   options?: { value: string; label: string }[];
   placeholder?: string;
+  placeholderMin?: string;
+  placeholderMax?: string;
 };
 
 export const GROWTH_FORM_OPTIONS = [
@@ -63,36 +68,169 @@ export const USDA_ZONE_OPTIONS = Array.from({ length: 13 }, (_, i) => {
 });
 
 export const SEARCH_FILTERS: FilterDef[] = [
-  { key: "family", label: "Familie", control: "text", placeholder: "z. B. Rosaceae" },
-  { key: "genus", label: "Gattung", control: "text", placeholder: "z. B. Malus" },
-  { key: "related", label: "Verwandte", control: "text", placeholder: "Verwandte Art", pro: true },
-  { key: "continent", label: "Kontinent", control: "select", options: [
-    { value: "europe", label: "Europa" },
-    { value: "africa", label: "Afrika" },
-    { value: "asia", label: "Asien" },
-    { value: "australasia", label: "Australasien" },
-    { value: "pacific", label: "Pazifik" },
-    { value: "n_america", label: "Nordamerika" },
-    { value: "s_america", label: "Südamerika" },
-  ]},
-  { key: "countries", label: "Länder", control: "text", placeholder: "Land / TDWG-Area" },
-  { key: "where_to_find", label: "Wo zu finden", control: "text", placeholder: "Standort, Habitat" },
-  { key: "distribution", label: "Verbreitung", control: "text", placeholder: "Verbreitungsgebiet" },
-  { key: "usda_zones", label: "USDA-Winterhärtezonen", control: "multi", options: USDA_ZONE_OPTIONS },
-  { key: "growth_form", label: "Wuchsform", control: "multi", options: [...GROWTH_FORM_OPTIONS] },
-  { key: "color", label: "Farbe", control: "text", placeholder: "z. B. rot, gelb" },
-  { key: "size", label: "Größe", control: "range", placeholder: "cm" },
-  { key: "taste", label: "Geschmack", control: "multi", options: [...TASTE_OPTIONS] },
-  { key: "use", label: "Verwendung", control: "text", placeholder: "frisch, Saft, …" },
-  { key: "used_parts", label: "Was wird verwendet", control: "text", placeholder: "Frucht, Aril, Samen" },
-  { key: "shelf_life", label: "Haltbarkeit / Lagerfähigkeit", control: "range", placeholder: "Tage", pro: true },
-  { key: "seed_count", label: "Samenanzahl", control: "range", placeholder: "Anzahl", pro: true },
-  { key: "rarity", label: "Häufigkeit (selten / häufig)", control: "select", options: [...RARITY_OPTIONS] },
-  { key: "unique_feature", label: "Alleinstellungsmerkmal", control: "text", placeholder: "Besonderheit", pro: true },
+  {
+    key: "family",
+    label: "Familie",
+    control: "text",
+    placeholder: "z. B. Rosaceae",
+    schemaHint: "families.scientific_name",
+  },
+  {
+    key: "genus",
+    label: "Gattung",
+    control: "text",
+    placeholder: "z. B. Malus",
+    schemaHint: "genera.scientific_name",
+  },
+  {
+    key: "related",
+    label: "Verwandte",
+    control: "text",
+    placeholder: "Verwandte Art",
+    pro: true,
+    schemaHint: "species_profiles.related_species_ids",
+  },
+  {
+    key: "continent",
+    label: "Kontinent",
+    control: "select",
+    schemaHint: "regions.region_type=continent",
+    options: [
+      { value: "europe", label: "Europa" },
+      { value: "africa", label: "Afrika" },
+      { value: "asia", label: "Asien" },
+      { value: "australasia", label: "Australasien" },
+      { value: "pacific", label: "Pazifik" },
+      { value: "n_america", label: "Nordamerika" },
+      { value: "s_america", label: "Südamerika" },
+    ],
+  },
+  {
+    key: "countries",
+    label: "Länder",
+    control: "text",
+    placeholder: "Land / TDWG-Area",
+    schemaHint: "regions.region_type=country",
+  },
+  {
+    key: "where_to_find",
+    label: "Wo zu finden",
+    control: "text",
+    placeholder: "Standort, Habitat",
+    schemaHint: "species_profiles.where_to_find",
+  },
+  {
+    key: "distribution",
+    label: "Verbreitung",
+    control: "text",
+    placeholder: "Verbreitungsgebiet",
+    schemaHint: "species_profiles.distribution",
+  },
+  {
+    key: "usda_zones",
+    label: "USDA-Winterhärtezonen",
+    control: "multi",
+    options: USDA_ZONE_OPTIONS,
+    schemaHint: "species_profiles.usda_hardiness_zones",
+  },
+  {
+    key: "growth_form",
+    label: "Wuchsform",
+    control: "multi",
+    options: [...GROWTH_FORM_OPTIONS],
+    schemaHint: "species_profiles.growth_forms",
+  },
+  {
+    key: "color",
+    label: "Farbe",
+    control: "text",
+    placeholder: "z. B. rot, gelb",
+    schemaHint: "species_profiles.colors",
+  },
+  {
+    key: "size",
+    label: "Größe",
+    control: "range",
+    placeholderMin: "Min cm",
+    placeholderMax: "Max cm",
+    schemaHint: "species_profiles.fruit_size_cm_*",
+  },
+  {
+    key: "taste",
+    label: "Geschmack",
+    control: "multi",
+    options: [...TASTE_OPTIONS],
+    schemaHint: "species_profiles.tastes",
+  },
+  {
+    key: "use",
+    label: "Verwendung",
+    control: "text",
+    placeholder: "frisch, Saft, …",
+    schemaHint: "species_profiles.uses",
+  },
+  {
+    key: "used_parts",
+    label: "Was wird verwendet",
+    control: "text",
+    placeholder: "Frucht, Aril, Samen",
+    schemaHint: "species_profiles.used_parts",
+  },
+  {
+    key: "shelf_life",
+    label: "Haltbarkeit",
+    control: "range",
+    placeholderMin: "Min Tage",
+    placeholderMax: "Max Tage",
+    pro: true,
+    schemaHint: "species_profiles.shelf_life_days_*",
+  },
+  {
+    key: "seed_count",
+    label: "Samenanzahl",
+    control: "range",
+    placeholderMin: "Min",
+    placeholderMax: "Max",
+    pro: true,
+    schemaHint: "species_profiles.seed_count_*",
+  },
+  {
+    key: "rarity",
+    label: "Häufigkeit (selten / häufig)",
+    control: "select",
+    options: [...RARITY_OPTIONS],
+    schemaHint: "species_profiles.rarity",
+  },
+  {
+    key: "unique_feature",
+    label: "Alleinstellungsmerkmal",
+    control: "text",
+    placeholder: "Besonderheit",
+    pro: true,
+    schemaHint: "species_profiles.unique_feature",
+  },
 ];
 
-export type FilterValues = Partial<Record<FilterKey, string | string[]>>;
+export type FilterValue = string | string[] | RangeFilterValue;
+export type FilterValues = Partial<Record<FilterKey, FilterValue>>;
+
+export type SearchState = {
+  query: string;
+  filters: FilterValues;
+};
 
 export function emptyFilterValues(): FilterValues {
   return {};
+}
+
+export function emptySearchState(): SearchState {
+  return { query: "", filters: emptyFilterValues() };
+}
+
+export function freeFilters(): FilterDef[] {
+  return SEARCH_FILTERS.filter((f) => !f.pro);
+}
+
+export function proFilters(): FilterDef[] {
+  return SEARCH_FILTERS.filter((f) => f.pro);
 }
