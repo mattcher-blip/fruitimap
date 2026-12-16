@@ -243,7 +243,7 @@ export function filterSpots(spots: FruitSpot[], search: SearchState): FruitSpot[
       }
     }
 
-    // Größen-/Haltbarkeits-/Samen-Range (Pro-Felder) — nur wenn gesetzt
+    // Größen-/Haltbarkeits-/Samen-Range (Pro-Felder greifen, sobald Werte gesetzt sind)
     if (f.size && typeof f.size === "object" && !Array.isArray(f.size)) {
       const min = Number(f.size.min);
       const max = Number(f.size.max);
@@ -251,6 +251,22 @@ export function filterSpots(spots: FruitSpot[], search: SearchState): FruitSpot[
       const sizeMax = steckbrief?.profile.fruit_size_cm_max;
       if (Number.isFinite(min) && sizeMax != null && sizeMax < min) return false;
       if (Number.isFinite(max) && sizeMin != null && sizeMin > max) return false;
+    }
+    if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
+      const min = Number(f.shelf_life.min);
+      const max = Number(f.shelf_life.max);
+      const lifeMin = steckbrief?.profile.shelf_life_days_min;
+      const lifeMax = steckbrief?.profile.shelf_life_days_max;
+      if (Number.isFinite(min) && lifeMax != null && lifeMax < min) return false;
+      if (Number.isFinite(max) && lifeMin != null && lifeMin > max) return false;
+    }
+    if (f.seed_count && typeof f.seed_count === "object" && !Array.isArray(f.seed_count)) {
+      const min = Number(f.seed_count.min);
+      const max = Number(f.seed_count.max);
+      const seedMin = steckbrief?.profile.seed_count_min;
+      const seedMax = steckbrief?.profile.seed_count_max;
+      if (Number.isFinite(min) && seedMax != null && seedMax < min) return false;
+      if (Number.isFinite(max) && seedMin != null && seedMin > max) return false;
     }
 
     return true;

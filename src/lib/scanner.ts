@@ -112,9 +112,11 @@ export function filterScanMatches(
   return matches.filter((match) => {
     const item = listSteckbriefe().find((s) => s.species.id === match.speciesId);
     if (!item) return false;
+    const p = item.profile;
 
     if (q) {
-      const hay = `${match.scientificName} ${match.vernacularName ?? ""} ${match.reason}`.toLowerCase();
+      const hay =
+        `${match.scientificName} ${match.vernacularName ?? ""} ${match.reason} ${item.family.scientific_name} ${item.genus.scientific_name}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     if (typeof f.family === "string" && f.family) {
@@ -127,21 +129,88 @@ export function filterScanMatches(
         return false;
       }
     }
-    if (Array.isArray(f.taste) && f.taste.length > 0) {
-      if (!f.taste.some((t) => item.profile.tastes.includes(t))) return false;
+    if (typeof f.related === "string" && f.related) {
+      const needle = f.related.toLowerCase();
+      if (!item.related.some((r) => r.scientific_name.toLowerCase().includes(needle))) {
+        return false;
+      }
+    }
+    if (typeof f.where_to_find === "string" && f.where_to_find) {
+      if (!(p.where_to_find ?? "").toLowerCase().includes(f.where_to_find.toLowerCase())) {
+        return false;
+      }
+    }
+    if (typeof f.distribution === "string" && f.distribution) {
+      if (!(p.distribution ?? "").toLowerCase().includes(f.distribution.toLowerCase())) {
+        return false;
+      }
+    }
+    if (Array.isArray(f.usda_zones) && f.usda_zones.length > 0) {
+      const zones = f.usda_zones.map(Number);
+      if (!zones.some((z) => p.usda_hardiness_zones.includes(z))) return false;
     }
     if (Array.isArray(f.growth_form) && f.growth_form.length > 0) {
-      if (!f.growth_form.some((g) => item.profile.growth_forms.includes(g as never))) {
-        return false;
-      }
+      if (!f.growth_form.some((g) => p.growth_forms.includes(g as never))) return false;
     }
     if (typeof f.color === "string" && f.color) {
-      if (!item.profile.colors.some((c) => c.toLowerCase().includes(f.color!.toString().toLowerCase()))) {
+      if (!p.colors.some((c) => c.toLowerCase().includes(f.color!.toString().toLowerCase()))) {
         return false;
       }
     }
-    if (typeof f.rarity === "string" && f.rarity && item.profile.rarity !== f.rarity) {
+    if (Array.isArray(f.taste) && f.taste.length > 0) {
+      if (!f.taste.some((t) => p.tastes.includes(t))) return false;
+    }
+    if (typeof f.use === "string" && f.use) {
+      if (!p.uses.some((u) => u.toLowerCase().includes(f.use!.toString().toLowerCase()))) {
+        return false;
+      }
+    }
+    if (typeof f.used_parts === "string" && f.used_parts) {
+      if (
+        !p.used_parts.some((u) =>
+          u.toLowerCase().includes(f.used_parts!.toString().toLowerCase()),
+        )
+      ) {
+        return false;
+      }
+    }
+    if (typeof f.rarity === "string" && f.rarity && p.rarity !== f.rarity) {
       return false;
+    }
+    if (typeof f.unique_feature === "string" && f.unique_feature) {
+      if (!(p.unique_feature ?? "").toLowerCase().includes(f.unique_feature.toLowerCase())) {
+        return false;
+      }
+    }
+    if (f.size && typeof f.size === "object" && !Array.isArray(f.size)) {
+      const min = Number(f.size.min);
+      const max = Number(f.size.max);
+      if (Number.isFinite(min) && p.fruit_size_cm_max != null && p.fruit_size_cm_max < min) {
+        return false;
+      }
+      if (Number.isFinite(max) && p.fruit_size_cm_min != null && p.fruit_size_cm_min > max) {
+        return false;
+      }
+    }
+    if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
+      const min = Number(f.shelf_life.min);
+      const max = Number(f.shelf_life.max);
+      if (Number.isFinite(min) && p.shelf_life_days_max != null && p.shelf_life_days_max < min) {
+        return false;
+      }
+      if (Number.isFinite(max) && p.shelf_life_days_min != null && p.shelf_life_days_min > max) {
+        return false;
+      }
+    }
+    if (f.seed_count && typeof f.seed_count === "object" && !Array.isArray(f.seed_count)) {
+      const min = Number(f.seed_count.min);
+      const max = Number(f.seed_count.max);
+      if (Number.isFinite(min) && p.seed_count_max != null && p.seed_count_max < min) {
+        return false;
+      }
+      if (Number.isFinite(max) && p.seed_count_min != null && p.seed_count_min > max) {
+        return false;
+      }
     }
     return true;
   });

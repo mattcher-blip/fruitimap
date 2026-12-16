@@ -6,6 +6,7 @@ import { SearchFilters } from "@/components/search-filters";
 import { ProHint } from "@/components/ProHint";
 import { BookTransitLinks } from "@/components/BookTransitLinks";
 import { emptySearchState, type SearchState } from "@/lib/filters";
+import { getSteckbriefById } from "@/lib/species";
 import {
   DEMO_SPOTS,
   clusterSpots,
@@ -19,6 +20,7 @@ import styles from "./karte.module.css";
 export function KarteView() {
   const params = useSearchParams();
   const focusSpecies = params.get("species");
+  const focusSteckbrief = focusSpecies ? getSteckbriefById(focusSpecies) : undefined;
 
   const [search, setSearch] = useState<SearchState>(emptySearchState);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -47,19 +49,18 @@ export function KarteView() {
     setSelectedId(spotId);
   }
 
-  function handleClusterOrSpot(spotId: string) {
-    // Cluster klickt ersten Spot — Panel zeigt Detail
-    handleSelect(spotId);
-  }
-
   const selected: FruitSpot | undefined = filtered.find((s) => s.id === selectedId);
+  const focusLabel =
+    focusSteckbrief?.species.scientific_name ??
+    focusSteckbrief?.vernacular_names.find((n) => n.is_preferred)?.name ??
+    focusSpecies;
 
   return (
     <>
       <div className={styles.toolbar}>
         <BookTransitLinks speciesId={selected?.speciesId ?? focusSpecies} />
         {focusSpecies && (
-          <p className={styles.focusNote}>Fokus Art: {focusSpecies}</p>
+          <p className={styles.focusNote}>Fokus Art: {focusLabel}</p>
         )}
       </div>
 
@@ -69,7 +70,7 @@ export function KarteView() {
             spots={filtered}
             clusters={clusters}
             selectedId={selectedId}
-            onSelect={handleClusterOrSpot}
+            onSelect={handleSelect}
           />
           <p className={styles.mapHint}>
             {filtered.length} Spot{filtered.length === 1 ? "" : "s"} ·{" "}

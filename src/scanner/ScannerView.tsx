@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { SearchFilters } from "@/components/search-filters";
 import { ProHint } from "@/components/ProHint";
 import { SpeciesTransitLinks } from "@/components/SpeciesTransitLinks";
@@ -29,8 +29,19 @@ export function ScannerView() {
     return filterScanMatches(result.matches, search);
   }, [result, search]);
 
-  const selected: ScanMatch | undefined =
-    visibleMatches.find((m) => m.id === selectedId) ?? visibleMatches[0];
+  useEffect(() => {
+    if (visibleMatches.length === 0) {
+      setSelectedId(null);
+      return;
+    }
+    if (!selectedId || !visibleMatches.some((m) => m.id === selectedId)) {
+      setSelectedId(visibleMatches[0].id);
+    }
+  }, [visibleMatches, selectedId]);
+
+  const selected: ScanMatch | undefined = visibleMatches.find(
+    (m) => m.id === selectedId,
+  );
 
   function runIdentify(matches: ScanMatch[], source: ScanResult["source"], label: string) {
     const next: ScanResult = {
