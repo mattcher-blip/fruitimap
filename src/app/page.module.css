@@ -1,0 +1,108 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(2rem, 6vw, 5rem);
+  max-width: 52rem;
+}
+
+.orb,
+.orbSoft {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.orb {
+  width: min(42vw, 28rem);
+  height: min(42vw, 28rem);
+  right: -6%;
+  top: 12%;
+  background: radial-gradient(circle at 35% 35%, #f0c14a, #c45a1a 70%, transparent 75%);
+  opacity: 0.55;
+  animation: drift 14s ease-in-out infinite;
+}
+
+.orbSoft {
+  width: min(50vw, 34rem);
+  height: min(50vw, 34rem);
+  left: -18%;
+  bottom: -10%;
+  background: radial-gradient(circle at 50% 50%, rgba(47, 107, 58, 0.35), transparent 70%);
+  animation: soft-pulse 8s ease-in-out infinite;
+}
+
+.brand {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-display), "Georgia", serif;
+  font-size: clamp(2.75rem, 8vw, 4.75rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--leaf-deep);
+  animation: rise-in 0.7s ease-out both;
+}
+
+.headline {
+  margin: 0 0 1rem;
+  max-width: 18ch;
+  font-family: var(--font-display), "Georgia", serif;
+  font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink);
+  animation: rise-in 0.7s ease-out 0.12s both;
+}
+
+.lead {
+  margin: 0 0 2rem;
+  max-width: 36ch;
+  font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--ink) 78%, transparent);
+  animation: rise-in 0.7s ease-out 0.22s both;
+}
+
+.cta {
+  animation: rise-in 0.7s ease-out 0.32s both;
+}
+
+.primary {
+  display: inline-block;
+  padding: 0.85rem 1.5rem;
+  border-radius: 0.35rem;
+  background: var(--leaf);
+  color: #f7fff6;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.primary:hover {
+  background: var(--leaf-deep);
+  transform: translateY(-1px);
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--citrus);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding-top: 18vh;
+    justify-content: flex-start;
+  }
+
+  .orb {
+    top: auto;
+    bottom: 8%;
+    right: -20%;
+    opacity: 0.4;
+  }
+}
