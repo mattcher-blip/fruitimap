@@ -1,3 +1,29 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 600;
+}
+
+.lead {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
 .stage {
   display: flex;
   flex-direction: column;
@@ -7,16 +33,63 @@
 .viewfinder {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 1rem;
-  min-height: 14rem;
-  padding: 1.25rem;
-  border: 1px dashed var(--line);
+  padding: 1.1rem;
+  border: 1px solid var(--line);
   border-radius: 0.45rem;
   background: var(--surface);
 }
 
-.cta {
+.placeholder {
+  min-height: 10rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--surface) 88%, var(--ink-muted) 12%);
+}
+
+.placeholderText {
+  margin: 0;
+  max-width: 28rem;
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  object-fit: cover;
+  border-radius: 0.35rem;
+  border: 1px solid var(--line);
+  background: var(--surface-raised, #eee);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.cta,
+.secondaryCta {
   padding: 0.65rem 1.1rem;
   border: 0;
   border-radius: 0.35rem;
@@ -24,6 +97,174 @@
   color: #f7fff6;
   font: inherit;
   font-weight: 600;
-  cursor: not-allowed;
-  opacity: 0.75;
+  cursor: pointer;
+}
+
+.secondaryCta {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.fileName {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.queryForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.queryLabel {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.queryInput {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--surface-raised, #fff);
+  font: inherit;
+  color: var(--ink);
+}
+
+.results {
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.resultsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+}
+
+.resultsTitle {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.05rem;
+}
+
+.resultsMeta {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.matchList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.matchItem {
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--surface-raised, #fff);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.matchItemActive {
+  border-color: var(--leaf);
+  background: color-mix(in srgb, var(--leaf) 12%, var(--surface-raised, #fff));
+}
+
+.matchTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+
+.matchName {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.confidence {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.proBadge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--leaf) 18%, transparent);
+  color: var(--leaf);
+}
+
+.matchMeta {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.detail {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.detailTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.detailMeta,
+.detailNotes {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.filters {
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
 }
