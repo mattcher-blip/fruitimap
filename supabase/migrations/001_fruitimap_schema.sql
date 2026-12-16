@@ -2,7 +2,7 @@
 -- Taxonomie, Regionen, Profile/Filter, Medien, Beobachtungen, Wunschliste
 
 --------------------------------------------------------------------------------
--- Extensions (Supabase: Schema extensions)
+-- Extensions
 --------------------------------------------------------------------------------
 CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
@@ -12,46 +12,12 @@ SET search_path TO public, extensions;
 --------------------------------------------------------------------------------
 -- Enums
 --------------------------------------------------------------------------------
-CREATE TYPE public.region_type AS ENUM (
-  'continent',
-  'country',
-  'area'
-);
-
-CREATE TYPE public.species_region_relation AS ENUM (
-  'native',
-  'introduced',
-  'cultivated',
-  'where_found',
-  'distribution'
-);
-
-CREATE TYPE public.growth_form AS ENUM (
-  'tree',
-  'shrub',
-  'climber',
-  'creeper'
-);
-
-CREATE TYPE public.rarity_level AS ENUM (
-  'rare',
-  'uncommon',
-  'common',
-  'abundant'
-);
-
-CREATE TYPE public.media_type AS ENUM (
-  'image',
-  'illustration',
-  'map',
-  'video',
-  'other'
-);
-
-CREATE TYPE public.observation_visibility AS ENUM (
-  'private',
-  'public'
-);
+CREATE TYPE public.region_type AS ENUM ('continent', 'country', 'area');
+CREATE TYPE public.species_region_relation AS ENUM ('native', 'introduced', 'cultivated', 'where_found', 'distribution');
+CREATE TYPE public.growth_form AS ENUM ('tree', 'shrub', 'climber', 'creeper');
+CREATE TYPE public.rarity_level AS ENUM ('rare', 'uncommon', 'common', 'abundant');
+CREATE TYPE public.media_type AS ENUM ('image', 'illustration', 'map', 'video', 'other');
+CREATE TYPE public.observation_visibility AS ENUM ('private', 'public');
 
 --------------------------------------------------------------------------------
 -- Helpers
@@ -60,44 +26,36 @@ CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO public
-AS $fn$
+AS $$
 BEGIN
   NEW.updated_at := now();
   RETURN NEW;
 END;
-$fn$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.empty_smallint_array()
 RETURNS smallint ARRAY
 LANGUAGE sql
 IMMUTABLE
-AS $fn$
-  SELECT CAST('{}' AS smallint ARRAY);
-$fn$;
+AS $$ SELECT CAST('{}' AS smallint ARRAY); $$;
 
 CREATE OR REPLACE FUNCTION public.empty_text_array()
 RETURNS text ARRAY
 LANGUAGE sql
 IMMUTABLE
-AS $fn$
-  SELECT CAST('{}' AS text ARRAY);
-$fn$;
+AS $$ SELECT CAST('{}' AS text ARRAY); $$;
 
 CREATE OR REPLACE FUNCTION public.empty_uuid_array()
 RETURNS uuid ARRAY
 LANGUAGE sql
 IMMUTABLE
-AS $fn$
-  SELECT CAST('{}' AS uuid ARRAY);
-$fn$;
+AS $$ SELECT CAST('{}' AS uuid ARRAY); $$;
 
 CREATE OR REPLACE FUNCTION public.empty_growth_form_array()
 RETURNS public.growth_form ARRAY
 LANGUAGE sql
 IMMUTABLE
-AS $fn$
-  SELECT CAST('{}' AS public.growth_form ARRAY);
-$fn$;
+AS $$ SELECT CAST('{}' AS public.growth_form ARRAY); $$;
 
 --------------------------------------------------------------------------------
 -- Taxonomie
@@ -222,41 +180,34 @@ CREATE TABLE public.species_profiles (
   search_vector tsvector NOT NULL DEFAULT to_tsvector('german', ''),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT species_profiles_fruit_size_check CHECK (
-    fruit_size_cm_min IS NULL OR fruit_size_cm_max IS NULL OR fruit_size_cm_min <= fruit_size_cm_max
-  ),
-  CONSTRAINT species_profiles_plant_height_check CHECK (
-    plant_height_m_min IS NULL OR plant_height_m_max IS NULL OR plant_height_m_min <= plant_height_m_max
-  ),
-  CONSTRAINT species_profiles_shelf_life_check CHECK (
-    shelf_life_days_min IS NULL OR shelf_life_days_max IS NULL OR shelf_life_days_min <= shelf_life_days_max
-  ),
-  CONSTRAINT species_profiles_seed_count_check CHECK (
-    seed_count_min IS NULL OR seed_count_max IS NULL OR seed_count_min <= seed_count_max
-  )
+  CONSTRAINT species_profiles_fruit_size_check CHECK (fruit_size_cm_min IS NULL OR fruit_size_cm_max IS NULL OR fruit_size_cm_min <= fruit_size_cm_max),
+  CONSTRAINT species_profiles_plant_height_check CHECK (plant_height_m_min IS NULL OR plant_height_m_max IS NULL OR plant_height_m_min <= plant_height_m_max),
+  CONSTRAINT species_profiles_shelf_life_check CHECK (shelf_life_days_min IS NULL OR shelf_life_days_max IS NULL OR shelf_life_days_min <= shelf_life_days_max),
+  CONSTRAINT species_profiles_seed_count_check CHECK (seed_count_min IS NULL OR seed_count_max IS NULL OR seed_count_min <= seed_count_max)
 );
 
--- USDA-Zonen und related_species_ids (kein Subquery in CHECK-Constraints)
-CREATE OR REPLACE FUNCTION public.validate_species_profiles()
+-- Eine Trigger-Funktion: Validierung + Suchfelder
+CREATE OR REPLACE FUNCTION public.species_profiles_before_write()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path TO public
-AS $fn$
+SET search_path TO public, extensions
+AS $$
 DECLARE
   zone_val smallint;
   missing uuid;
+  doc text;
 BEGIN
+  -- USDA 1..13
   IF NEW.usda_hardiness_zones IS NOT NULL THEN
-    FOREACH zone_val IN ARRAY NEW.usda_hardiness_zones
-    LOOP
+    FOREACH zone_val IN ARRAY NEW.usda_hardiness_zones LOOP
       IF zone_val < 1 OR zone_val > 13 THEN
         RAISE EXCEPTION 'usda_hardiness_zones values must be between 1 and 13 (got %)', zone_val;
       END IF;
     END LOOP;
   END IF;
 
-  IF NEW.related_species_ids IS NOT NULL
-     AND cardinality(NEW.related_species_ids) > 0 THEN
+  -- related_species_ids
+  IF NEW.related_species_ids IS NOT NULL AND cardinality(NEW.related_species_ids) > 0 THEN
     IF NEW.species_id = ANY (NEW.related_species_ids) THEN
       RAISE EXCEPTION 'related_species_ids may not include the species itself';
     END IF;
@@ -271,23 +222,7 @@ BEGIN
     END IF;
   END IF;
 
-  RETURN NEW;
-END;
-$fn$;
-
-CREATE TRIGGER trg_species_profiles_validate
-  BEFORE INSERT OR UPDATE ON public.species_profiles
-  FOR EACH ROW
-  EXECUTE FUNCTION public.validate_species_profiles();
-
-CREATE OR REPLACE FUNCTION public.set_species_profile_search_fields()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path TO public, extensions
-AS $fn$
-DECLARE
-  doc text;
-BEGIN
+  -- search_document / search_vector
   doc := trim(both FROM concat_ws(
     ' ',
     NEW.where_to_find,
@@ -301,17 +236,14 @@ BEGIN
     array_to_string(COALESCE(NEW.uses, public.empty_text_array()), ' '),
     array_to_string(COALESCE(NEW.used_parts, public.empty_text_array()), ' ')
   ));
-
   NEW.search_document := COALESCE(doc, '');
   NEW.search_vector := to_tsvector('german', COALESCE(doc, ''));
+
   RETURN NEW;
 END;
-$fn$;
+$$;
 
-CREATE TRIGGER trg_species_profiles_search_fields
-  BEFORE INSERT OR UPDATE ON public.species_profiles
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_species_profile_search_fields();
+CREATE TRIGGER trg_species_profiles_before_write BEFORE INSERT OR UPDATE ON public.species_profiles FOR EACH ROW EXECUTE FUNCTION public.species_profiles_before_write();
 
 --------------------------------------------------------------------------------
 -- Medien
@@ -359,47 +291,16 @@ CREATE TABLE public.wishlist_items (
 );
 
 --------------------------------------------------------------------------------
--- updated_at Triggers
+-- updated_at Triggers (jeweils genau ein EXECUTE FUNCTION, einzeilig)
 --------------------------------------------------------------------------------
-CREATE TRIGGER trg_families_updated_at
-  BEFORE UPDATE ON public.families
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_genera_updated_at
-  BEFORE UPDATE ON public.genera
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_species_updated_at
-  BEFORE UPDATE ON public.species
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_regions_updated_at
-  BEFORE UPDATE ON public.regions
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_species_profiles_updated_at
-  BEFORE UPDATE ON public.species_profiles
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_species_media_updated_at
-  BEFORE UPDATE ON public.species_media
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_user_observations_updated_at
-  BEFORE UPDATE ON public.user_observations
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
-
-CREATE TRIGGER trg_wishlist_items_updated_at
-  BEFORE UPDATE ON public.wishlist_items
-  FOR EACH ROW
-  EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_families_updated_at BEFORE UPDATE ON public.families FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_genera_updated_at BEFORE UPDATE ON public.genera FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_species_updated_at BEFORE UPDATE ON public.species FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_regions_updated_at BEFORE UPDATE ON public.regions FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_species_profiles_updated_at BEFORE UPDATE ON public.species_profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_species_media_updated_at BEFORE UPDATE ON public.species_media FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_user_observations_updated_at BEFORE UPDATE ON public.user_observations FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER trg_wishlist_items_updated_at BEFORE UPDATE ON public.wishlist_items FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 --------------------------------------------------------------------------------
 -- Indizes
@@ -526,11 +427,11 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO public
-AS $fn$
+AS $$
 BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_species_counts;
 END;
-$fn$;
+$$;
 
 --------------------------------------------------------------------------------
 -- Row Level Security
@@ -557,23 +458,15 @@ CREATE POLICY species_regions_select_all ON public.species_regions FOR SELECT TO
 CREATE POLICY species_profiles_select_all ON public.species_profiles FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY species_media_select_all ON public.species_media FOR SELECT TO anon, authenticated USING (true);
 
-CREATE POLICY user_observations_select ON public.user_observations FOR SELECT TO anon, authenticated
-  USING (visibility = 'public' OR auth.uid() = user_id);
-CREATE POLICY user_observations_insert_own ON public.user_observations FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-CREATE POLICY user_observations_update_own ON public.user_observations FOR UPDATE TO authenticated
-  USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-CREATE POLICY user_observations_delete_own ON public.user_observations FOR DELETE TO authenticated
-  USING (auth.uid() = user_id);
+CREATE POLICY user_observations_select ON public.user_observations FOR SELECT TO anon, authenticated USING (visibility = 'public' OR auth.uid() = user_id);
+CREATE POLICY user_observations_insert_own ON public.user_observations FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY user_observations_update_own ON public.user_observations FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY user_observations_delete_own ON public.user_observations FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
-CREATE POLICY wishlist_items_select_own ON public.wishlist_items FOR SELECT TO authenticated
-  USING (auth.uid() = user_id);
-CREATE POLICY wishlist_items_insert_own ON public.wishlist_items FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-CREATE POLICY wishlist_items_update_own ON public.wishlist_items FOR UPDATE TO authenticated
-  USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-CREATE POLICY wishlist_items_delete_own ON public.wishlist_items FOR DELETE TO authenticated
-  USING (auth.uid() = user_id);
+CREATE POLICY wishlist_items_select_own ON public.wishlist_items FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY wishlist_items_insert_own ON public.wishlist_items FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY wishlist_items_update_own ON public.wishlist_items FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY wishlist_items_delete_own ON public.wishlist_items FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 --------------------------------------------------------------------------------
 -- Grants
