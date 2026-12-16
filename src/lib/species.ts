@@ -160,6 +160,13 @@ const GENUS_MALUS: Genus = {
   name_de: "Apfel",
 };
 
+const GENUS_PYRUS: Genus = {
+  id: "gen-pyrus",
+  family_id: FAMILY_ROSACEAE.id,
+  scientific_name: "Pyrus",
+  name_de: "Birne",
+};
+
 const GENUS_FICUS: Genus = {
   id: "gen-ficus",
   family_id: FAMILY_MORACEAE.id,
@@ -228,7 +235,7 @@ export const DEMO_STECKBRIEFE: SpeciesSteckbrief[] = [
       seed_count_notes: null,
       rarity: "common",
       unique_feature: "Tausende Sorten mit extrem breitem Geschmacksspektrum",
-      related_species_ids: ["sp-ficus-carica"],
+      related_species_ids: ["sp-pyrus-communis"],
     },
     regions: [
       {
@@ -263,7 +270,75 @@ export const DEMO_STECKBRIEFE: SpeciesSteckbrief[] = [
       },
     ],
     media: [],
-    related: [{ id: "sp-ficus-carica", scientific_name: "Ficus carica" }],
+    related: [{ id: "sp-pyrus-communis", scientific_name: "Pyrus communis" }],
+  },
+  {
+    species: {
+      id: "sp-pyrus-communis",
+      genus_id: GENUS_PYRUS.id,
+      scientific_name: "Pyrus communis",
+      authorship: "L.",
+      rank: "species",
+      is_accepted: true,
+      description:
+        "Kulturbirne — nahe Verwandte des Apfels in den Rosengewächsen, oft butterweich und aromatisch.",
+    },
+    family: FAMILY_ROSACEAE,
+    genus: GENUS_PYRUS,
+    vernacular_names: [
+      {
+        id: "vn-4",
+        species_id: "sp-pyrus-communis",
+        name: "Kulturbirne",
+        language_code: "de",
+        is_preferred: true,
+      },
+    ],
+    synonyms: [],
+    profile: {
+      species_id: "sp-pyrus-communis",
+      where_to_find: "Obstgärten, Streuobst, Hausgärten",
+      distribution: "Europa bis Westasien, weltweit kultiviert",
+      usda_hardiness_zones: [4, 5, 6, 7, 8],
+      growth_forms: ["tree"],
+      colors: ["gelb", "grün", "braun"],
+      size_label: "mittel",
+      fruit_size_cm_min: 5,
+      fruit_size_cm_max: 12,
+      plant_height_m_min: 3,
+      plant_height_m_max: 10,
+      tastes: ["sweet", "aromatic", "mild"],
+      uses: ["frisch", "Kompott", "Backen", "Dörren"],
+      used_parts: ["fruit"],
+      shelf_life_days_min: 5,
+      shelf_life_days_max: 40,
+      storage_notes: "Nachreifend; kühl lagern",
+      seed_count_min: 2,
+      seed_count_max: 10,
+      seed_count_notes: null,
+      rarity: "common",
+      unique_feature: "Steinzellen (Steinzellen) im Fruchtfleisch vieler Sorten",
+      related_species_ids: ["sp-malus-domestica"],
+    },
+    regions: [
+      {
+        id: "sr-4",
+        species_id: "sp-pyrus-communis",
+        region_id: "reg-eu",
+        relation: "cultivated",
+        notes: null,
+        region: {
+          id: "reg-eu",
+          parent_id: null,
+          region_type: "continent",
+          name: "Europe",
+          name_de: "Europa",
+          iso_code: null,
+        },
+      },
+    ],
+    media: [],
+    related: [{ id: "sp-malus-domestica", scientific_name: "Malus domestica" }],
   },
   {
     species: {
@@ -311,7 +386,7 @@ export const DEMO_STECKBRIEFE: SpeciesSteckbrief[] = [
       seed_count_notes: "Viele feine Achänen im Fruchtfleisch",
       rarity: "common",
       unique_feature: "Samenmantel/Fruchtverband (Sykonium) statt klassischer Beere",
-      related_species_ids: ["sp-malus-domestica"],
+      related_species_ids: [],
     },
     regions: [
       {
@@ -331,7 +406,7 @@ export const DEMO_STECKBRIEFE: SpeciesSteckbrief[] = [
       },
     ],
     media: [],
-    related: [{ id: "sp-malus-domestica", scientific_name: "Malus domestica" }],
+    related: [],
   },
 ];
 
