@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ArtSteckbrief } from "@/frucht-buch/ArtSteckbrief";
-import { getSteckbriefById } from "@/lib/species";
+import { getSteckbriefLive } from "@/lib/catalog/queries";
 
 type PageProps = {
   params: Promise<{ speciesId: string }>;
@@ -8,7 +8,7 @@ type PageProps = {
 
 export default async function SpeciesSteckbriefPage({ params }: PageProps) {
   const { speciesId } = await params;
-  const data = getSteckbriefById(speciesId);
-  if (!data) notFound();
-  return <ArtSteckbrief data={data} />;
+  const result = await getSteckbriefLive(speciesId);
+  if (!result.data) notFound();
+  return <ArtSteckbrief data={result.data} />;
 }

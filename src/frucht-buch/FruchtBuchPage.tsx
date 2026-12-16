@@ -1,88 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { SearchFilters } from "@/components/search-filters";
+import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { ProHint } from "@/components/ProHint";
 import moduleStyles from "@/components/ModulePage.module.css";
+import { fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
+import { formatCount, type FoodScope } from "@/lib/catalog/scope";
+import type { SpeciesListItem } from "@/lib/catalog/types";
 import type { SearchState } from "@/lib/filters";
 import { emptySearchState } from "@/lib/filters";
-import { listSteckbriefe } from "@/lib/species";
 import { SpeciesCard } from "./SpeciesCard";
 import styles from "./frucht-buch.module.css";
 
+const PAGE_SIZE = 24;
+
 export function FruchtBuchPage() {
   const [search, setSearch] = useState<SearchState>(emptySearchState());
-  const all = useMemo(() => listSteckbriefe(), []);
+  const [scope, setScope] = useState<FoodScope>("fruits");
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState<SpeciesListItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [source, setSource] = useState<"supabase" | "demo">("demo");
+  const [fruitsCount, setFruitsCount] = useState<number | null>(null);
+  const [allCount, setAllCount] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  const filtered = useMemo(() => {
-    const q = search.query.trim().toLowerCase();
-    const f = search.filters;
+  const loadCounts = useCallback(() => {
+    fetchScopeCounts()
+      .then((c) => {
+        setFruitsCount(c.fruits);
+        setAllCount(c.all);
+      })
+      .catch(() => {
+        /* Demo-Fallback im Toggle-Label */
+      });
+  }, []);
 
-    return all.filter((item) => {
-      if (q) {
-        // Entspricht später species + vernacular_names + taxonomic_synonyms + search_document
-        const hay = [
-          item.species.scientific_name,
-          item.family.scientific_name,
-          item.genus.scientific_name,
-          item.species.description,
-          ...item.vernacular_names.map((n) => n.name),
-          ...item.synonyms.map((s) => s.synonym_name),
-          item.profile.unique_feature,
-          item.profile.where_to_find,
-          item.profile.distribution,
-          ...item.profile.colors,
-          ...item.profile.uses,
-          ...item.profile.used_parts,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+  const loadPage = useCallback(
+    (nextSearch: SearchState, nextScope: FoodScope, nextPage: number) => {
+      startTransition(async () => {
+        setError(null);
+        try {
+          const result = await fetchCatalogSearch({
+            scope: nextScope,
+            search: nextSearch,
+            page: nextPage,
+            pageSize: PAGE_SIZE,
+          });
+          setItems(result.items);
+          setTotal(result.total);
+          setSource(result.source);
+          setPage(result.page);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Laden fehlgeschlagen");
+          setItems([]);
+          setTotal(0);
+        }
+      });
+    },
+    [],
+  );
 
-      if (typeof f.family === "string" && f.family) {
-        if (!item.family.scientific_name.toLowerCase().includes(f.family.toLowerCase())) {
-          return false;
-        }
-      }
-      if (typeof f.genus === "string" && f.genus) {
-        if (!item.genus.scientific_name.toLowerCase().includes(f.genus.toLowerCase())) {
-          return false;
-        }
-      }
-      if (Array.isArray(f.growth_form) && f.growth_form.length > 0) {
-        if (!f.growth_form.some((g) => item.profile.growth_forms.includes(g as never))) {
-          return false;
-        }
-      }
-      if (Array.isArray(f.taste) && f.taste.length > 0) {
-        if (!f.taste.some((t) => item.profile.tastes.includes(t))) return false;
-      }
-      if (Array.isArray(f.usda_zones) && f.usda_zones.length > 0) {
-        const zones = f.usda_zones.map(Number);
-        if (!zones.some((z) => item.profile.usda_hardiness_zones.includes(z))) {
-          return false;
-        }
-      }
-      if (typeof f.rarity === "string" && f.rarity) {
-        if (item.profile.rarity !== f.rarity) return false;
-      }
-      if (typeof f.color === "string" && f.color) {
-        const c = f.color.toLowerCase();
-        if (!item.profile.colors.some((x) => x.toLowerCase().includes(c))) return false;
-      }
-      return true;
-    });
-  }, [all, search]);
+  useEffect(() => {
+    loadCounts();
+  }, [loadCounts]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      loadPage(search, scope, 1);
+    }, 220);
+    return () => window.clearTimeout(handle);
+  }, [search, scope, loadPage]);
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <main className={moduleStyles.page}>
       <header className={moduleStyles.intro}>
         <h1 className={moduleStyles.title}>Frucht-Buch</h1>
         <p className={moduleStyles.lead}>
-          Artenprofile mit Suche und Filtern — angebunden an das Supabase-Schema.
+          Live-Katalog aus Supabase — standardmäßig essbare Früchte, mit Umschalter für alle
+          Nahrungspflanzen.
         </p>
       </header>
 
@@ -98,40 +99,84 @@ export function FruchtBuchPage() {
         </Link>
       </nav>
 
+      <div className={styles.scopeRow}>
+        <FoodScopeToggle
+          value={scope}
+          onChange={(next) => {
+            setScope(next);
+            setPage(1);
+          }}
+          fruitsCount={fruitsCount}
+          allCount={allCount}
+          disabled={pending}
+        />
+        <p className={styles.sourceNote}>
+          Quelle: {source === "supabase" ? "Supabase Live" : "Demo-Fallback"}
+          {pending ? " · lädt …" : ""}
+        </p>
+      </div>
+
       <div className={moduleStyles.split}>
         <section className={moduleStyles.section}>
           <SearchFilters
             title="Suche & Filter"
             showSchemaHints
-            onChange={setSearch}
+            showProGates
+            onChange={(next) => {
+              setSearch(next);
+              setPage(1);
+            }}
           />
         </section>
         <section className={styles.results}>
           <div className={styles.resultsHead}>
             <h2 className={moduleStyles.sectionTitle}>
-              Treffer ({filtered.length})
+              Treffer ({formatCount(total)})
             </h2>
             <ProHint compact feature="Gespeicherte Filtersätze" />
           </div>
+
+          {error && <p className={moduleStyles.muted}>{error}</p>}
+
           <div className={styles.grid}>
-            {filtered.map((item) => {
-              const vernacular = item.vernacular_names.find((n) => n.is_preferred)?.name;
-              return (
-                <SpeciesCard
-                  key={item.species.id}
-                  id={item.species.id}
-                  scientificName={item.species.scientific_name}
-                  vernacularName={vernacular}
-                  family={item.family.scientific_name}
-                  genus={item.genus.scientific_name}
-                  summary={item.species.description ?? undefined}
-                />
-              );
-            })}
-            {filtered.length === 0 && (
+            {items.map((item) => (
+              <SpeciesCard
+                key={item.id}
+                id={item.id}
+                scientificName={item.scientificName}
+                family={item.family}
+                genus={item.genus}
+                summary={item.description ?? item.distribution ?? undefined}
+              />
+            ))}
+            {!pending && items.length === 0 && (
               <p className={moduleStyles.muted}>Keine Arten für diese Filter.</p>
             )}
           </div>
+
+          {total > PAGE_SIZE && (
+            <div className={styles.pager}>
+              <button
+                type="button"
+                className={styles.pagerBtn}
+                disabled={pending || page <= 1}
+                onClick={() => loadPage(search, scope, page - 1)}
+              >
+                Zurück
+              </button>
+              <span className={styles.pagerMeta}>
+                Seite {page} / {pageCount}
+              </span>
+              <button
+                type="button"
+                className={styles.pagerBtn}
+                disabled={pending || page >= pageCount}
+                onClick={() => loadPage(search, scope, page + 1)}
+              >
+                Weiter
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </main>

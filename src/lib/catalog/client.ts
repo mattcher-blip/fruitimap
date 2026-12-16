@@ -1,0 +1,95 @@
+"use client";
+
+import type { FoodScope } from "./scope";
+import type {
+  CatalogSearchResult,
+  CatalogSpotResult,
+  ScopeCounts,
+} from "./types";
+import type { SearchState } from "@/lib/filters";
+import type { SpeciesSteckbrief } from "@/lib/species";
+
+async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function fetchScopeCounts(): Promise<ScopeCounts> {
+  return getJson<ScopeCounts>("/api/catalog/counts");
+}
+
+export async function fetchCatalogSearch(params: {
+  scope: FoodScope;
+  search: SearchState;
+  page?: number;
+  pageSize?: number;
+}): Promise<CatalogSearchResult> {
+  return getJson<CatalogSearchResult>("/api/catalog/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      scope: params.scope,
+      query: params.search.query,
+      filters: params.search.filters,
+      page: params.page ?? 1,
+      pageSize: params.pageSize ?? 24,
+    }),
+  });
+}
+
+export async function fetchCatalogSpots(params: {
+  scope: FoodScope;
+  search: SearchState;
+  speciesId?: string | null;
+  pageSize?: number;
+}): Promise<CatalogSpotResult> {
+  const qs = new URLSearchParams({
+    scope: params.scope,
+    q: params.search.query,
+    filters: JSON.stringify(params.search.filters ?? {}),
+    pageSize: String(params.pageSize ?? 80),
+  });
+  if (params.speciesId) qs.set("species", params.speciesId);
+  return getJson<CatalogSpotResult>(`/api/catalog/spots?${qs.toString()}`);
+}
+
+export async function fetchIdentify(params: {
+  q: string;
+  scope: FoodScope;
+}): Promise<{
+  source: string;
+  label: string;
+  matches: {
+    id: string;
+    speciesId: string;
+    scientificName: string;
+    vernacularName?: string;
+    confidence: number;
+    reason: string;
+    pro?: boolean;
+  }[];
+  createdAt: string;
+}> {
+  const qs = new URLSearchParams({
+    q: params.q,
+    scope: params.scope,
+  });
+  return getJson(`/api/catalog/identify?${qs.toString()}`);
+}
+
+export async function fetchSteckbrief(speciesId: string): Promise<{
+  data: SpeciesSteckbrief;
+  source: string;
+}> {
+  return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}`);
+}

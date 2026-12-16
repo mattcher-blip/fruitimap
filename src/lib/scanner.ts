@@ -111,7 +111,17 @@ export function filterScanMatches(
 
   return matches.filter((match) => {
     const item = listSteckbriefe().find((s) => s.species.id === match.speciesId);
-    if (!item) return false;
+
+    // Live-Supabase-IDs haben oft kein lokales Demo-Profil — Freitext auf Match-Feldern
+    if (!item) {
+      if (q) {
+        const hay =
+          `${match.scientificName} ${match.vernacularName ?? ""} ${match.reason}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }
+
     const p = item.profile;
 
     if (q) {

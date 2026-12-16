@@ -24,6 +24,13 @@
   line-height: 1.45;
 }
 
+.scopeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
 .stage {
   display: flex;
   flex-direction: column;

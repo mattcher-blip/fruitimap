@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { SearchFilters } from "@/components/search-filters";
+import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { ProHint } from "@/components/ProHint";
 import { SpeciesTransitLinks } from "@/components/SpeciesTransitLinks";
+import { fetchIdentify, fetchScopeCounts, fetchSteckbrief } from "@/lib/catalog/client";
+import { formatCount, type FoodScope } from "@/lib/catalog/scope";
 import { emptySearchState, type SearchState } from "@/lib/filters";
 import {
   filterScanMatches,
-  identifyFromFileName,
-  identifyFromText,
-  steckbriefForMatch,
   type ScanMatch,
   type ScanResult,
 } from "@/lib/scanner";
+import type { SpeciesSteckbrief } from "@/lib/species";
 import styles from "./scanner.module.css";
 
 export function ScannerView() {
@@ -20,14 +21,29 @@ export function ScannerView() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileLabel, setFileLabel] = useState<string>("");
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<FoodScope>("fruits");
   const [result, setResult] = useState<ScanResult | null>(null);
-  const [search, setSearch] = useState<SearchState>(emptySearchState);
+  const [search, setSearch] = useState<SearchState>(emptySearchState());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [steckbrief, setSteckbrief] = useState<SpeciesSteckbrief | null>(null);
+  const [fruitsCount, setFruitsCount] = useState<number | null>(null);
+  const [allCount, setAllCount] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const visibleMatches = useMemo(() => {
     if (!result) return [];
     return filterScanMatches(result.matches, search);
   }, [result, search]);
+
+  useEffect(() => {
+    fetchScopeCounts()
+      .then((c) => {
+        setFruitsCount(c.fruits);
+        setAllCount(c.all);
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (visibleMatches.length === 0) {
@@ -43,15 +59,42 @@ export function ScannerView() {
     (m) => m.id === selectedId,
   );
 
-  function runIdentify(matches: ScanMatch[], source: ScanResult["source"], label: string) {
-    const next: ScanResult = {
-      source,
-      label,
-      matches,
-      createdAt: new Date().toISOString(),
+  useEffect(() => {
+    if (!selected?.speciesId) {
+      setSteckbrief(null);
+      return;
+    }
+    let cancelled = false;
+    fetchSteckbrief(selected.speciesId)
+      .then((res) => {
+        if (!cancelled) setSteckbrief(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setSteckbrief(null);
+      });
+    return () => {
+      cancelled = true;
     };
-    setResult(next);
-    setSelectedId(matches[0]?.id ?? null);
+  }, [selected?.speciesId]);
+
+  function runIdentify(q: string, source: ScanResult["source"], label: string) {
+    startTransition(async () => {
+      setError(null);
+      try {
+        const live = await fetchIdentify({ q, scope });
+        const next: ScanResult = {
+          source,
+          label,
+          matches: live.matches,
+          createdAt: live.createdAt,
+        };
+        setResult(next);
+        setSelectedId(live.matches[0]?.id ?? null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Identifikation fehlgeschlagen");
+        setResult(null);
+      }
+    });
   }
 
   function onPickFile(file: File | undefined) {
@@ -60,20 +103,29 @@ export function ScannerView() {
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
     setFileLabel(file.name);
-    runIdentify(identifyFromFileName(file.name), "photo", file.name);
+    const hint = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+    runIdentify(hint, "photo", file.name);
   }
 
   function onQuerySubmit(e: FormEvent) {
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
-    runIdentify(identifyFromText(q), "query", q);
+    runIdentify(q, "query", q);
   }
-
-  const steckbrief = selected ? steckbriefForMatch(selected) : undefined;
 
   return (
     <>
+      <div className={styles.scopeRow}>
+        <FoodScopeToggle
+          value={scope}
+          onChange={setScope}
+          fruitsCount={fruitsCount}
+          allCount={allCount}
+          disabled={pending}
+        />
+      </div>
+
       <section className={styles.stage} aria-label="Scan-Bereich">
         <div className={styles.viewfinder}>
           {previewUrl ? (
@@ -82,7 +134,8 @@ export function ScannerView() {
           ) : (
             <div className={styles.placeholder}>
               <p className={styles.placeholderText}>
-                Foto wählen oder Stichwort eingeben — Demo-Erkennung anhand Name und Profil.
+                Foto wählen oder Stichwort eingeben — Treffer aus dem Live-Katalog
+                (Supabase).
               </p>
             </div>
           )}
@@ -100,6 +153,7 @@ export function ScannerView() {
               type="button"
               className={styles.cta}
               onClick={() => inputRef.current?.click()}
+              disabled={pending}
             >
               Foto wählen
             </button>
@@ -118,7 +172,7 @@ export function ScannerView() {
                 autoComplete="off"
               />
             </label>
-            <button type="submit" className={styles.secondaryCta}>
+            <button type="submit" className={styles.secondaryCta} disabled={pending}>
               Identifizieren
             </button>
           </form>
@@ -132,12 +186,15 @@ export function ScannerView() {
           {result && (
             <p className={styles.resultsMeta}>
               {result.source === "photo" ? "Foto" : "Stichwort"}: {result.label} ·{" "}
-              {visibleMatches.length} von {result.matches.length}
+              {formatCount(visibleMatches.length)} von {formatCount(result.matches.length)}
+              {pending ? " · lädt …" : ""}
             </p>
           )}
         </header>
 
-        {!result && (
+        {error && <p className={styles.empty}>{error}</p>}
+
+        {!result && !error && (
           <p className={styles.empty}>Noch keine Scans — Foto oder Stichwort starten.</p>
         )}
 
