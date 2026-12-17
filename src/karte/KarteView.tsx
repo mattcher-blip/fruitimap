@@ -329,15 +329,15 @@ export function KarteView() {
               onShowOnMap={showOnMap}
             />
           )}
-
-          <div className={styles.wheelDock}>
-            <FilterWheel
-              categoryId={dimension}
-              activeFineId={categoryChip?.fineId ?? activeFineId}
-              onSelectFine={applyWheelFilter}
-            />
-          </div>
         </div>
+      </div>
+
+      <div className={styles.wheelSection}>
+        <FilterWheel
+          categoryId={dimension}
+          activeFineId={categoryChip?.fineId ?? activeFineId}
+          onSelectFine={applyWheelFilter}
+        />
       </div>
 
       {!isDesktop && (

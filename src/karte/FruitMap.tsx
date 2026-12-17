@@ -63,7 +63,8 @@ export function FruitMap({
       container: containerRef.current,
       style: MAP_STYLE,
       center: [10.5, 48.5],
-      zoom: 3.6,
+      /* Näher herangezoomt — Weltkugel füllt den Viewport spürbar größer */
+      zoom: 5.35,
       attributionControl: true,
       cooperativeGestures: true,
     });
@@ -239,7 +240,7 @@ export function FruitMap({
       }
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, {
-          padding: { top: 72, bottom: 220, left: 48, right: 48 },
+          padding: { top: 72, bottom: 72, left: 48, right: 48 },
           maxZoom: 8,
           duration: 650,
         });
@@ -279,7 +280,7 @@ export function FruitMap({
         center: [spot.coords.lng, spot.coords.lat],
         zoom: Math.max(map.getZoom(), 11),
         duration: 750,
-        padding: { top: 64, bottom: 240, left: 40, right: 40 },
+        padding: { top: 64, bottom: 80, left: 40, right: 40 },
       });
     };
     if (map.isStyleLoaded()) run();

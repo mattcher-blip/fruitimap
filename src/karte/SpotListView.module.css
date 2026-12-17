@@ -7,8 +7,9 @@
   background: #fff;
   color: #1c1917;
   padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
-  height: calc(100dvh - var(--fruit-bottom-chrome, 5.5rem));
-  max-height: calc(100dvh - var(--fruit-bottom-chrome, 5.5rem));
+  /* Über Header/Karteninhalt, Fußleiste bleibt im Fluss darunter sichtbar */
+  height: calc(100dvh - var(--fruit-bottom-chrome, 8rem) - 3.5rem);
+  max-height: calc(100dvh - var(--fruit-bottom-chrome, 8rem) - 3.5rem);
   pointer-events: auto;
 }
 

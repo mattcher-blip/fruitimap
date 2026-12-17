@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: 0;
   margin: -0.5rem -0.75rem 0;
-  min-height: calc(100vh - 4.5rem - var(--fruit-bottom-chrome, 5.5rem));
+  min-height: 0;
 }
 
 @media (min-width: 900px) {
@@ -16,13 +16,15 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: calc(100dvh - 4.25rem - var(--fruit-bottom-chrome, 5.5rem));
+  gap: 0;
+  min-height: 0;
 }
 
 .mapStage {
   position: relative;
-  flex: 1;
-  min-height: 32rem;
+  flex: 1 1 auto;
+  min-height: min(58dvh, 36rem);
+  height: min(62dvh, 40rem);
   border: 1px solid var(--line);
   border-radius: 0.45rem;
   overflow: hidden;
@@ -135,19 +137,18 @@
   border-color: color-mix(in srgb, #10b981 30%, transparent);
 }
 
-.wheelDock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  /* mapStage endet bereits über der Bottom-Nav (AppShell-Padding) */
-  bottom: 0;
+/* Drehrad unter der Karte im Dokumentfluss — nicht über der Fußleiste */
+.wheelSection {
+  position: relative;
+  z-index: 5;
   display: flex;
   justify-content: center;
   align-items: flex-end;
   width: 100%;
-  padding: 0 0.5rem;
+  margin-top: -0.35rem;
+  padding: 0 0.5rem 0.35rem;
   pointer-events: none;
-  z-index: 40;
+  flex-shrink: 0;
 }
 
 /* Spot panel leftovers (detail rows elsewhere) */
@@ -231,11 +232,8 @@
   }
 
   .mapStage {
-    min-height: calc(100dvh - 3.75rem - var(--fruit-bottom-chrome, 5.5rem));
+    min-height: min(52dvh, 28rem);
+    height: min(56dvh, 32rem);
     border-radius: 0.35rem;
-  }
-
-  .spotterShell {
-    min-height: calc(100dvh - 3.75rem - var(--fruit-bottom-chrome, 5.5rem));
   }
 }
