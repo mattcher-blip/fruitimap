@@ -137,19 +137,20 @@
   border-color: color-mix(in srgb, #10b981 30%, transparent);
 }
 
-/* Drehrad unter der Karte — transparent, ohne Sheet hinter dem Rad */
-.wheelSection {
-  position: relative;
-  z-index: 5;
+/* Drehrad am unteren Kartenrand — transparent, ohne Sheet/Backdrop */
+.wheelDock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
   display: flex;
   justify-content: center;
   align-items: flex-end;
   width: 100%;
-  margin-top: 0.15rem;
-  padding: 0 0.5rem 0.25rem;
+  padding: 0 0.5rem;
   background: transparent;
   pointer-events: none;
-  flex-shrink: 0;
 }
 
 /* Spot panel leftovers (detail rows elsewhere) */

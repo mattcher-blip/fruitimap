@@ -240,7 +240,7 @@ export function FruitMap({
       }
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, {
-          padding: { top: 72, bottom: 72, left: 48, right: 48 },
+          padding: { top: 72, bottom: 180, left: 48, right: 48 },
           maxZoom: 8,
           duration: 650,
         });
@@ -280,7 +280,7 @@ export function FruitMap({
         center: [spot.coords.lng, spot.coords.lat],
         zoom: Math.max(map.getZoom(), 11),
         duration: 750,
-        padding: { top: 64, bottom: 80, left: 40, right: 40 },
+        padding: { top: 64, bottom: 180, left: 40, right: 40 },
       });
     };
     if (map.isStyleLoaded()) run();

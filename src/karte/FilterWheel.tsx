@@ -434,34 +434,10 @@ export function FilterWheel({
         </button>
 
         <div id="fruit-filter-dial-shell" className="fruit-filter-dial-shell">
-          <p
-            className="fruit-filter-dial-label"
-            style={{ color: live?.color }}
-            aria-live="polite"
-          >
-            {live?.label}
+          {/* Aktiver Wert nur für Screenreader — keine Label-/Sheet-Fläche */}
+          <p className="fruit-filter-dial-live-sr" aria-live="polite">
+            {category.label}: {live?.label}
           </p>
-
-          <div className="fruit-filter-dial-pips" aria-hidden>
-            {items.map((item, index) => (
-              <span
-                key={item.id}
-                className={
-                  index === liveIndex
-                    ? "fruit-filter-dial-pip is-active"
-                    : "fruit-filter-dial-pip"
-                }
-                style={
-                  index === liveIndex
-                    ? {
-                        background: item.color,
-                        boxShadow: `0 0 0 3px ${item.color}33`,
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </div>
 
           <div
             className={

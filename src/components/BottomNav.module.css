@@ -6,11 +6,11 @@
   flex-direction: column;
   flex-shrink: 0;
   width: 100%;
-  margin-top: 0.5rem;
-  /* ~3rem über Safe-Area — Leiste inkl. Labels klar sichtbar */
+  margin-top: 0.35rem;
+  /* ~3rem höher: nur kleiner Abstand + Safe-Area, Labels nicht abschneiden */
   padding-inline: 0.75rem;
-  padding-top: 0.35rem;
-  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+  padding-top: 0.45rem;
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   background: var(--bg, #f4f5f3);
   pointer-events: auto;
 }
