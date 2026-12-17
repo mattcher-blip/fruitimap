@@ -1,13 +1,15 @@
 .nav {
   position: fixed;
   inset-inline: 0;
+  /* Tiefere Verankerung: nur Safe-Area, Leiste sitzt am unteren Rand */
   bottom: 0;
   z-index: 100;
   display: flex;
   flex-direction: column;
   pointer-events: none;
   padding-inline: 0.75rem;
-  padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+  /* ~3rem zusätzlicher Luftkissen-Bereich unter der Leiste bis Safe-Area-Kante */
+  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
 }
 
 .chrome {

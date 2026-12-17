@@ -1,12 +1,11 @@
 /* Kartenspotter-Dial Look (aus FloraSpotter portiert) — Fruitimap-Filter */
 
 .fruit-filter-wheel-host {
-  /* FloraSpotter Kartenspotter-Dial: volle Breite/Höhe, über Bottom-Nav angehoben */
+  /* Volle Dial-Breite; nur leicht absenken — Collapse muss erreichbar bleiben */
   width: 100%;
   padding-bottom: 0;
   pointer-events: none;
-  /* Sinkt leicht in den Clip — Bottom-Nav freiräumen über .wheelDock bottom */
-  transform: translateY(calc(3.5cm + 20px));
+  transform: translateY(0.85rem);
   overflow: hidden;
   transition: transform 300ms ease-out;
   z-index: 40;
@@ -19,8 +18,9 @@
 .fruit-filter-dial {
   --fruit-dial-tick: min(46vw, 12.5rem);
   --fruit-dial-dot: calc(var(--fruit-dial-tick) - 1.35rem);
-  --fruit-dial-peek: 40px;
-  --fruit-dial-chrome-top: 3.25rem;
+  /* Sichtbare Lippe + Griff im Collapse — nicht hinter Fußleiste verlieren */
+  --fruit-dial-peek: 4.5rem;
+  --fruit-dial-chrome-top: 2.35rem;
   position: relative;
   z-index: 44;
   width: min(100%, calc(var(--fruit-dial-tick) * 2 + 3.2rem));
@@ -48,7 +48,8 @@
 }
 
 .fruit-filter-wheel-host:has(.fruit-filter-dial.is-collapsed) {
-  transform: translateY(calc(3.5cm + 20px - 50px));
+  /* Collapse: Host bleibt hoch genug, dass der gelbe Griff tippbar bleibt */
+  transform: translateY(0.2rem);
   overflow: hidden;
 }
 
@@ -89,8 +90,12 @@
 
 .fruit-filter-dial.is-collapsed .fruit-filter-dial-collapse {
   top: auto;
-  bottom: 0.15rem;
-  right: 0.15rem;
+  /* Griff in der sichtbaren Lippe verankern (über Fußleiste) */
+  bottom: 0.55rem;
+  right: 0.35rem;
+  box-shadow:
+    0 6px 20px rgba(245, 158, 11, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .fruit-filter-dial-glass {

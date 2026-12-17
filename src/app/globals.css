@@ -11,8 +11,8 @@
   --line: #d9ded9;
   --font-display: "Fraunces", "Georgia", serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
-  /* Bottom-Nav + Safe Area — Dial und Seiteninhalt räumen darunter Platz */
-  --fruit-bottom-chrome: calc(4.25rem + 0.75rem + env(safe-area-inset-bottom, 0px));
+  /* Bottom-Nav (4.25rem) + ~3rem Fußabstand + Safe Area */
+  --fruit-bottom-chrome: calc(4.25rem + 3rem + 0.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 *,

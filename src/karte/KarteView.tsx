@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { FoodScopeToggle } from "@/components/FoodScopeToggle";
-import { BookTransitLinks } from "@/components/BookTransitLinks";
 import { fetchCatalogSearch, fetchCatalogSpots, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, type FoodScope } from "@/lib/catalog/scope";
 import type { CatalogSpot } from "@/lib/catalog/types";
@@ -22,6 +21,7 @@ import {
   type ActiveFilterChip,
   type WheelMainId,
 } from "./filter-wheel-config";
+import { SpotDetailModal } from "./SpotDetailModal";
 import { SpotListView } from "./SpotListView";
 import { ViewModeAccordion, type MapViewMode } from "./ViewModeAccordion";
 import styles from "./karte.module.css";
@@ -73,6 +73,7 @@ export function KarteView() {
   const [activeFineId, setActiveFineId] = useState<string | null>(null);
   const [flyNonce, setFlyNonce] = useState(0);
   const [returnToList, setReturnToList] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [isDesktop, setIsDesktop] = useState(false);
@@ -151,10 +152,12 @@ export function KarteView() {
   useEffect(() => {
     if (spots.length === 0) {
       setSelectedId(null);
+      setDetailOpen(false);
       return;
     }
     if (!selectedId || !spots.some((s) => s.id === selectedId)) {
       setSelectedId(spots[0].id);
+      setDetailOpen(false);
     }
   }, [spots, selectedId]);
 
@@ -225,7 +228,13 @@ export function KarteView() {
     setReturnToList(true);
     setViewMode("map");
     setViewOpen(false);
+    setDetailOpen(false);
     setFlyNonce((n) => n + 1);
+  }
+
+  function selectFromMap(id: string) {
+    setSelectedId(id);
+    setDetailOpen(true);
   }
 
   function backToWorld() {
@@ -242,7 +251,7 @@ export function KarteView() {
         <FruitMap
           spots={spots}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={selectFromMap}
           flyNonce={flyNonce}
         />
 
@@ -278,7 +287,6 @@ export function KarteView() {
                 mode={viewMode}
                 onModeChange={changeViewMode}
               />
-              <BookTransitLinks speciesId={selected?.speciesId ?? focusSpecies} />
               {returnToList && viewMode === "map" && (
                 <div className={styles.mapJumpBtns}>
                   <button
@@ -299,6 +307,13 @@ export function KarteView() {
               )}
             </div>
           </div>
+
+          {detailOpen && viewMode === "map" && (
+            <SpotDetailModal
+              spot={selected ?? null}
+              onClose={() => setDetailOpen(false)}
+            />
+          )}
 
           {isDesktop && (
             <SpotListView

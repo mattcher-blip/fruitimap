@@ -15,10 +15,10 @@ type NavTab = {
 const TABS: NavTab[] = [
   { id: "karte", href: "/karte", label: "Karte", shortLabel: "Karte" },
   {
-    id: "buch",
-    href: "/frucht-buch",
-    label: "Frucht-Buch",
-    shortLabel: "Buch",
+    id: "notiz",
+    href: "/frucht-buch/notizblock",
+    label: "Notizblock",
+    shortLabel: "Notiz",
   },
   {
     id: "scanner",
@@ -28,17 +28,16 @@ const TABS: NavTab[] = [
     center: true,
   },
   {
-    id: "klado",
-    href: "/kladogramm",
-    label: "Kladogramm",
-    shortLabel: "Klado",
+    id: "wunsch",
+    href: "/frucht-buch/wunschliste",
+    label: "Wunschliste",
+    shortLabel: "Wunsch",
   },
-  { id: "rezepte", href: "/rezepte", label: "Rezepte", shortLabel: "Rezept" },
   {
-    id: "pairing",
-    href: "/frucht-pairing",
-    label: "Pairing",
-    shortLabel: "Pair",
+    id: "buch",
+    href: "/frucht-buch",
+    label: "Frucht-Buch",
+    shortLabel: "Buch",
   },
 ];
 
@@ -64,11 +63,13 @@ function TabIcon({ id }: { id: string }) {
           <line x1="15" y1="6" x2="15" y2="21" />
         </svg>
       );
-    case "buch":
+    case "notiz":
       return (
         <svg {...common}>
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z" />
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+          <path d="M8 13h8" />
+          <path d="M8 17h6" />
         </svg>
       );
     case "scanner":
@@ -81,31 +82,17 @@ function TabIcon({ id }: { id: string }) {
           <line x1="7" y1="12" x2="17" y2="12" />
         </svg>
       );
-    case "klado":
+    case "wunsch":
       return (
         <svg {...common}>
-          <circle cx="6" cy="6" r="2" />
-          <circle cx="18" cy="6" r="2" />
-          <circle cx="12" cy="18" r="2" />
-          <path d="M8 7.5 11 16" />
-          <path d="M16 7.5 13 16" />
-          <path d="M8 6h8" />
+          <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
         </svg>
       );
-    case "rezepte":
+    case "buch":
       return (
         <svg {...common}>
-          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
-          <path d="M7 2v20" />
-          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
-        </svg>
-      );
-    case "pairing":
-      return (
-        <svg {...common}>
-          <circle cx="8" cy="8" r="4" />
-          <circle cx="16" cy="16" r="4" />
-          <path d="M11 11 13 13" />
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z" />
         </svg>
       );
     default:

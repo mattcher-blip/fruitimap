@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { SpeciesTransitLinks } from "@/components/SpeciesTransitLinks";
-import { getSteckbriefById } from "@/lib/species";
 import type { FruitSpot } from "@/lib/spots";
+import { SpotDetailModal } from "./SpotDetailModal";
 import styles from "./SpotListView.module.css";
 
 const PAGE_SIZE = 8;
@@ -138,9 +137,6 @@ export function SpotListView({
   const detail = detailId
     ? (spots.find((s) => s.id === detailId) ?? null)
     : null;
-  const steckbrief = detail?.speciesId
-    ? getSteckbriefById(detail.speciesId)
-    : undefined;
 
   if (!open) return null;
 
@@ -284,62 +280,15 @@ export function SpotListView({
         </footer>
       )}
 
-      {detail && (
-        <div className={styles.modalScrim} role="presentation">
-          <div
-            className={styles.modal}
-            role="dialog"
-            aria-modal="true"
-            aria-label={detail.label}
-          >
-            <header className={styles.modalHeader}>
-              <div>
-                <h3 className={styles.modalTitle}>{detail.label}</h3>
-                <p className={styles.modalSub}>{detail.speciesName}</p>
-              </div>
-              <button
-                type="button"
-                className={styles.close}
-                onClick={() => setDetailId(null)}
-                aria-label="Detail schließen"
-              >
-                ×
-              </button>
-            </header>
-            <div className={styles.modalBody}>
-              <p>
-                {detail.coords.lat.toFixed(3)}, {detail.coords.lng.toFixed(3)}
-                {detail.country ? ` · ${detail.country}` : ""}
-              </p>
-              <p>Beobachtet: {detail.observedAt}</p>
-              {detail.notes ? <p>{detail.notes}</p> : null}
-              {steckbrief ? (
-                <p>
-                  {steckbrief.family.scientific_name} ·{" "}
-                  {steckbrief.genus.scientific_name}
-                </p>
-              ) : null}
-              {detail.speciesId ? (
-                <SpeciesTransitLinks
-                  speciesId={detail.speciesId}
-                  genusName={steckbrief?.genus.scientific_name}
-                  showMap={false}
-                />
-              ) : null}
-              <button
-                type="button"
-                className={styles.primary}
-                onClick={() => {
-                  onSelect(detail.id);
-                  onShowOnMap(detail.id);
-                }}
-              >
-                Auf der Karte zeigen
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SpotDetailModal
+        spot={detail}
+        onClose={() => setDetailId(null)}
+        onShowOnMap={(id) => {
+          onSelect(id);
+          onShowOnMap(id);
+          setDetailId(null);
+        }}
+      />
     </div>
   );
 }
