@@ -7,7 +7,11 @@ import {
   type RarityLevel,
   type SpeciesSteckbrief,
 } from "@/lib/species";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseEnvDiagnostics } from "@/lib/supabase/env";
+import {
+  getSupabaseServerClient,
+  getServerEnvResolution,
+} from "@/lib/supabase/server";
 import { FRUIT_USED_PARTS, type FoodScope } from "./scope";
 import type {
   CatalogSearchParams,
@@ -358,19 +362,39 @@ function applySearchFilters(
   return next;
 }
 
+function scopeCountsEnvPayload(): ScopeCounts["env"] {
+  const d = getSupabaseEnvDiagnostics();
+  return {
+    urlSource: d.resolvedUrlSource,
+    keySource: d.resolvedKeySource,
+    keyKind: d.resolvedKeyKind,
+    hasSupabaseUrl: d.hasSupabaseUrl,
+    hasServiceRoleKey: d.hasServiceRoleKey,
+    hasSecretKey: d.hasSecretKey,
+    hasAnonKey: d.hasAnonKey,
+    hasPublishableKey: d.hasPublishableKey,
+  };
+}
+
 export async function getScopeCounts(
   client?: SupabaseClient | null,
 ): Promise<ScopeCounts> {
-  const sb = client ?? getSupabaseServerClient();
-  if (!sb) {
-    const all = listSteckbriefe();
+  let sb: SupabaseClient;
+  try {
+    sb = client ?? getSupabaseServerClient();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[catalog/counts] Supabase-Env/Client:", message);
     return {
-      fruits: all.filter((i) => hasFruitParts(i.profile.used_parts)).length,
-      all: all.length,
-      source: "demo",
+      fruits: 0,
+      all: 0,
+      source: "error",
+      error: message,
+      env: scopeCountsEnvPayload(),
     };
   }
 
+  const resolved = getServerEnvResolution();
   const [allRes, fruitRes] = await Promise.all([
     sb.from("species_profiles").select("species_id", { count: "exact", head: true }),
     sb
@@ -379,10 +403,31 @@ export async function getScopeCounts(
       .overlaps("used_parts", [...FRUIT_USED_PARTS]),
   ]);
 
+  if (allRes.error || fruitRes.error) {
+    const message = [allRes.error?.message, fruitRes.error?.message]
+      .filter(Boolean)
+      .join(" | ");
+    console.error("[catalog/counts] Query-Fehler:", message, {
+      all: allRes.error,
+      fruit: fruitRes.error,
+      env: resolved.ok
+        ? { urlSource: resolved.urlSource, keySource: resolved.keySource, keyKind: resolved.keyKind }
+        : resolved.diagnostics,
+    });
+    return {
+      fruits: 0,
+      all: 0,
+      source: "error",
+      error: message,
+      env: scopeCountsEnvPayload(),
+    };
+  }
+
   return {
     all: allRes.count ?? 0,
     fruits: fruitRes.count ?? 0,
     source: "supabase",
+    env: scopeCountsEnvPayload(),
   };
 }
 

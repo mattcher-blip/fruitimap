@@ -39,7 +39,19 @@ export type CatalogSearchResult = {
 export type ScopeCounts = {
   fruits: number;
   all: number;
-  source: "supabase" | "demo";
+  source: "supabase" | "demo" | "error";
+  /** Temporär: genaue Fehlermeldung für Vercel-Debugging */
+  error?: string;
+  env?: {
+    urlSource: string | null;
+    keySource: string | null;
+    keyKind: string | null;
+    hasSupabaseUrl: boolean;
+    hasServiceRoleKey: boolean;
+    hasSecretKey: boolean;
+    hasAnonKey: boolean;
+    hasPublishableKey: boolean;
+  };
 };
 
 export type CatalogSpot = {
