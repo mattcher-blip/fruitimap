@@ -7,18 +7,84 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.5rem;
+  gap: 0.65rem 1.25rem;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 0.85rem 1.25rem;
+  padding: 0.7rem 1.25rem;
+}
+
+.brandRow {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: 0.65rem 0.85rem;
+  min-width: 0;
 }
 
 .brand {
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--leaf-deep);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  text-decoration: none;
+  color: #ea580c;
+}
+
+.brand:hover {
+  color: #f97316;
+}
+
+.brandIcon {
+  display: block;
+  flex-shrink: 0;
+  color: #ea580c;
+}
+
+.brandText {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1 1 10rem;
+  min-width: 0;
+  max-width: 22rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.searchIcon {
+  flex-shrink: 0;
+  color: #9a3412;
+  font-size: 0.95rem;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.searchInput {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--ink-muted);
 }
 
 .nav {
@@ -41,6 +107,41 @@
 }
 
 .active {
-  color: var(--leaf-deep);
-  background: var(--leaf-soft);
+  color: #9a3412;
+  background: #fff7ed;
+}
+
+@media (max-width: 720px) {
+  .inner {
+    padding: 0.6rem 0.85rem;
+    gap: 0.55rem;
+  }
+
+  .brandRow {
+    flex: 1 1 100%;
+  }
+
+  .search {
+    max-width: none;
+  }
+
+  .brandText {
+    font-size: 1.1rem;
+  }
+
+  .nav {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .link {
+    white-space: nowrap;
+  }
 }

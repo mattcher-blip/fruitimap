@@ -15,8 +15,13 @@ import {
   type SearchState,
 } from "@/lib/filters";
 import type { FruitSpot } from "@/lib/spots";
+import { FilterAccordion } from "./FilterAccordion";
 import { FilterWheel } from "./FilterWheel";
-import type { WheelMainId } from "./filter-wheel-config";
+import {
+  wheelCategoryById,
+  type ActiveFilterChip,
+  type WheelMainId,
+} from "./filter-wheel-config";
 import { SpotPanel } from "./SpotPanel";
 import styles from "./karte.module.css";
 
@@ -46,8 +51,12 @@ function toFruitSpot(spot: CatalogSpot): FruitSpot {
 export function KarteView() {
   const params = useSearchParams();
   const focusSpecies = params.get("species");
+  const headerQuery = params.get("q") ?? "";
 
-  const [search, setSearch] = useState<SearchState>(emptySearchState());
+  const [search, setSearch] = useState<SearchState>(() => ({
+    ...emptySearchState(),
+    query: headerQuery,
+  }));
   const [scope, setScope] = useState<FoodScope>("fruits");
   const [spots, setSpots] = useState<FruitSpot[]>([]);
   const [total, setTotal] = useState(0);
@@ -55,17 +64,24 @@ export function KarteView() {
   const [fruitsCount, setFruitsCount] = useState<number | null>(5305);
   const [allCount, setAllCount] = useState<number | null>(23801);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [dimension, setDimension] = useState<WheelMainId>("color");
+  const [accordionOpen, setAccordionOpen] = useState(false);
+  const [chips, setChips] = useState<ActiveFilterChip[]>([]);
   const [activeFineId, setActiveFineId] = useState<string | null>(null);
-  const [activeFilterLabel, setActiveFilterLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setSearch((prev) =>
+      prev.query === headerQuery ? prev : { ...prev, query: headerQuery },
+    );
+  }, [headerQuery]);
 
   const load = useCallback(
     (nextSearch: SearchState, nextScope: FoodScope) => {
       startTransition(async () => {
         setError(null);
         try {
-          // Zuerst Katalog-Filter serverseitig (echte Treffer), dann Spots dazu
           const catalog = await fetchCatalogSearch({
             scope: nextScope,
             search: nextSearch,
@@ -83,7 +99,6 @@ export function KarteView() {
             pageSize: 160,
           });
 
-          // Wenn viele Katalogtreffer: Spots auf diese Species beschränken
           const allowed = new Set(catalog.items.map((i) => i.id));
           let mapped = result.spots.map(toFruitSpot);
           if (!focusSpecies && catalog.items.length > 0 && catalog.items.length < 120) {
@@ -134,6 +149,18 @@ export function KarteView() {
     [spots, selectedId],
   );
 
+  const categoryChip = useMemo(
+    () => chips.find((c) => c.categoryId === dimension) ?? null,
+    [chips, dimension],
+  );
+
+  function selectDimension(id: WheelMainId) {
+    setDimension(id);
+    setAccordionOpen(false);
+    const existing = chips.find((c) => c.categoryId === id);
+    setActiveFineId(existing?.fineId ?? null);
+  }
+
   function applyWheelFilter(payload: {
     category: WheelMainId;
     filterKey: FilterKey;
@@ -141,8 +168,19 @@ export function KarteView() {
     fineId: string;
     label: string;
   }) {
+    const cat = wheelCategoryById(payload.category);
+    const chip: ActiveFilterChip = {
+      id: `${payload.category}:${payload.fineId}`,
+      categoryId: payload.category,
+      filterKey: payload.filterKey,
+      fineId: payload.fineId,
+      label: `${cat.label}: ${payload.label}`,
+    };
     setActiveFineId(payload.fineId);
-    setActiveFilterLabel(`${payload.category}: ${payload.label}`);
+    setChips((prev) => {
+      const without = prev.filter((c) => c.categoryId !== payload.category);
+      return [...without, chip];
+    });
     setSearch((prev) => ({
       query: prev.query,
       filters: {
@@ -152,12 +190,12 @@ export function KarteView() {
     }));
   }
 
-  function clearWheelFilter(_category: WheelMainId, filterKey: FilterKey) {
-    setActiveFineId(null);
-    setActiveFilterLabel(null);
+  function removeChip(chip: ActiveFilterChip) {
+    setChips((prev) => prev.filter((c) => c.id !== chip.id));
+    if (chip.categoryId === dimension) setActiveFineId(null);
     setSearch((prev) => {
       const next = { ...prev.filters };
-      delete next[filterKey];
+      delete next[chip.filterKey];
       return { query: prev.query, filters: next };
     });
   }
@@ -174,6 +212,14 @@ export function KarteView() {
         <div className={styles.mapChrome}>
           <div className={styles.chromeTop}>
             <div className={styles.chromeLeft}>
+              <FilterAccordion
+                open={accordionOpen}
+                onOpenChange={setAccordionOpen}
+                selectedDimension={dimension}
+                onSelectDimension={selectDimension}
+                chips={chips}
+                onRemoveChip={removeChip}
+              />
               <FoodScopeToggle
                 value={scope}
                 onChange={setScope}
@@ -186,9 +232,6 @@ export function KarteView() {
                 {source === "supabase" ? "Live" : "Demo"}
                 {pending ? " · lädt …" : ""}
               </p>
-              {activeFilterLabel && (
-                <p className={styles.activeFilter}>Aktiv: {activeFilterLabel}</p>
-              )}
               {error && <p className={styles.empty}>{error}</p>}
             </div>
             <div className={styles.chromeRight}>
@@ -206,9 +249,9 @@ export function KarteView() {
 
           <div className={styles.wheelDock}>
             <FilterWheel
-              activeFineId={activeFineId}
+              categoryId={dimension}
+              activeFineId={categoryChip?.fineId ?? activeFineId}
               onSelectFine={applyWheelFilter}
-              onClearCategory={clearWheelFilter}
             />
           </div>
         </div>

@@ -10,7 +10,6 @@ import {
 } from "react";
 import type { FilterKey, FilterValue } from "@/lib/filters";
 import {
-  WHEEL_MAIN,
   wheelCategoryById,
   type WheelFineOption,
   type WheelMainId,
@@ -26,6 +25,8 @@ type DialItem = {
 };
 
 type FilterWheelProps = {
+  /** Dimension aus dem Vorfilter-Akkordeon — steuert die Feinoptionen */
+  categoryId: WheelMainId;
   activeFineId: string | null;
   onSelectFine: (payload: {
     category: WheelMainId;
@@ -34,7 +35,6 @@ type FilterWheelProps = {
     fineId: string;
     label: string;
   }) => void;
-  onClearCategory?: (category: WheelMainId, filterKey: FilterKey) => void;
   className?: string;
 };
 
@@ -95,41 +95,32 @@ function dialHaptic() {
 }
 
 /**
- * Halbrund-Drehrad (FloraSpotter-Look) — zweistufig für Fruitimap-Filter.
- * Hauptebene: Kategorien · Unterebene: Feinwerte · live Filter.
+ * Halbrund-Drehrad (FloraSpotter-Größe/-Look).
+ * Zeigt Feinfilter der im Akkordeon gewählten Dimension.
  */
 export function FilterWheel({
+  categoryId,
   activeFineId,
   onSelectFine,
-  onClearCategory,
   className,
 }: FilterWheelProps) {
-  const [level, setLevel] = useState<"main" | "fine">("main");
-  const [mainId, setMainId] = useState<WheelMainId>("color");
+  const category = wheelCategoryById(categoryId);
   const [angle, setAngle] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [coasting, setCoasting] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  const items: DialItem[] = useMemo(() => {
-    if (level === "main") {
-      return WHEEL_MAIN.map((c) => ({
-        id: c.id,
-        label: c.label,
-        description: c.description,
-        color: c.color,
-        glyph: c.glyph,
-      }));
-    }
-    const cat = wheelCategoryById(mainId);
-    return cat.fine.map((f) => ({
-      id: f.id,
-      label: f.label,
-      description: `${cat.label}: ${f.label}`,
-      color: cat.color,
-      glyph: f.label.slice(0, 2),
-    }));
-  }, [level, mainId]);
+  const items: DialItem[] = useMemo(
+    () =>
+      category.fine.map((f) => ({
+        id: f.id,
+        label: f.label,
+        description: `${category.label}: ${f.label}`,
+        color: category.color,
+        glyph: f.label.replace(/[^A-Za-zÄÖÜäöüß0-9]/g, "").slice(0, 2) || "·",
+      })),
+    [category],
+  );
 
   const step = 180 / Math.max(1, items.length - 1);
   const dialMin = -(items.length - 1) * step;
@@ -159,13 +150,19 @@ export function FilterWheel({
 
   useEffect(() => () => cancelCoast(), []);
 
-  // Beim Wechsel Main/Fine Winkel zurücksetzen
   useEffect(() => {
     cancelCoast();
-    setDialAngle(0);
+    const preferred = activeFineId
+      ? Math.max(
+          0,
+          items.findIndex((i) => i.id === activeFineId),
+        )
+      : 0;
+    setDialAngle(-(preferred >= 0 ? preferred : 0) * step);
     setDragging(false);
     draggingRef.current = false;
-  }, [level, mainId, items.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryId, items.length]);
 
   function clampDialAngle(a: number, slack: number) {
     return Math.max(dialMin - slack, Math.min(dialMax + slack, a));
@@ -228,17 +225,13 @@ export function FilterWheel({
   function commitIndex(index: number) {
     const item = items[index];
     if (!item) return;
-    if (level === "main") {
-      setMainId(item.id as WheelMainId);
-      setLevel("fine");
-      return;
-    }
-    const cat = wheelCategoryById(mainId);
-    const fine = cat.fine.find((f) => f.id === item.id) as WheelFineOption | undefined;
+    const fine = category.fine.find((f) => f.id === item.id) as
+      | WheelFineOption
+      | undefined;
     if (!fine) return;
     onSelectFine({
-      category: mainId,
-      filterKey: cat.filterKey,
+      category: categoryId,
+      filterKey: category.filterKey,
       value: fine.value,
       fineId: fine.id,
       label: fine.label,
@@ -425,7 +418,6 @@ export function FilterWheel({
         className={
           collapsed ? "fruit-filter-dial is-collapsed" : "fruit-filter-dial"
         }
-        data-level={level}
       >
         <button
           type="button"
@@ -444,26 +436,12 @@ export function FilterWheel({
         <div id="fruit-filter-dial-shell" className="fruit-filter-dial-shell">
           <div className="fruit-filter-dial-glass" aria-hidden />
 
-          {level === "fine" && (
-            <button
-              type="button"
-              className="fruit-filter-dial-back"
-              onClick={() => {
-                const cat = wheelCategoryById(mainId);
-                onClearCategory?.(mainId, cat.filterKey);
-                setLevel("main");
-              }}
-            >
-              Zurück · Kategorien
-            </button>
-          )}
-
           <p
             className="fruit-filter-dial-label"
-            style={{ color: live.color }}
+            style={{ color: live?.color }}
             aria-live="polite"
           >
-            {live.label}
+            {live?.label}
           </p>
 
           <div className="fruit-filter-dial-pips" aria-hidden>
@@ -488,10 +466,8 @@ export function FilterWheel({
           </div>
 
           <div className="fruit-filter-dial-copy">
-            <p className="fruit-filter-dial-mode">
-              {level === "main" ? "Filter wählen" : "Feinabstimmung"}
-            </p>
-            <p className="fruit-filter-dial-desc">{live.description}</p>
+            <p className="fruit-filter-dial-mode">{category.label}</p>
+            <p className="fruit-filter-dial-desc">{live?.description}</p>
           </div>
 
           <div
@@ -501,7 +477,7 @@ export function FilterWheel({
                 : "fruit-filter-dial-viewport"
             }
             role="listbox"
-            aria-label="Fruitimap Filterrad"
+            aria-label={`${category.label}-Feinfilter`}
             aria-orientation="horizontal"
             aria-hidden={collapsed || undefined}
             tabIndex={collapsed ? -1 : 0}
@@ -535,8 +511,7 @@ export function FilterWheel({
               ))}
               {items.map((item, index) => {
                 const active =
-                  index === liveIndex ||
-                  (level === "fine" && activeFineId === item.id);
+                  index === liveIndex || activeFineId === item.id;
                 const deg = index * step;
                 return (
                   <button

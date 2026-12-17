@@ -1,12 +1,18 @@
 /* Kartenspotter-Dial Look (aus FloraSpotter portiert) — Fruitimap-Filter */
 
 .fruit-filter-wheel-host {
+  /* FloraSpotter Kartenspotter-Dial: volle Breite/Höhe, nicht zusammengedrückt */
+  width: 100%;
   padding-bottom: 0;
   pointer-events: none;
-  transform: translateY(1.25rem);
+  transform: translateY(1.1rem);
   overflow: hidden;
   transition: transform 300ms ease-out;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .fruit-filter-dial {
@@ -24,6 +30,7 @@
   align-items: center;
   pointer-events: none;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .fruit-filter-dial-shell {
@@ -75,6 +82,7 @@
   font: inherit;
   font-size: 1.1rem;
   line-height: 1;
+  pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
 }
 
