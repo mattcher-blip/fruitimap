@@ -22,7 +22,8 @@ import {
   type ActiveFilterChip,
   type WheelMainId,
 } from "./filter-wheel-config";
-import { SpotPanel } from "./SpotPanel";
+import { SpotListView } from "./SpotListView";
+import { ViewModeAccordion, type MapViewMode } from "./ViewModeAccordion";
 import styles from "./karte.module.css";
 
 const FruitMap = dynamic(
@@ -65,11 +66,24 @@ export function KarteView() {
   const [allCount, setAllCount] = useState<number | null>(23801);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dimension, setDimension] = useState<WheelMainId>("color");
-  const [accordionOpen, setAccordionOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<MapViewMode>("map");
   const [chips, setChips] = useState<ActiveFilterChip[]>([]);
   const [activeFineId, setActiveFineId] = useState<string | null>(null);
+  const [flyNonce, setFlyNonce] = useState(0);
+  const [returnToList, setReturnToList] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     setSearch((prev) =>
@@ -156,7 +170,7 @@ export function KarteView() {
 
   function selectDimension(id: WheelMainId) {
     setDimension(id);
-    setAccordionOpen(false);
+    setFilterOpen(false);
     const existing = chips.find((c) => c.categoryId === id);
     setActiveFineId(existing?.fineId ?? null);
   }
@@ -200,6 +214,28 @@ export function KarteView() {
     });
   }
 
+  function changeViewMode(mode: MapViewMode) {
+    setViewMode(mode);
+    setViewOpen(false);
+    if (mode === "map") setReturnToList(false);
+  }
+
+  function showOnMap(id: string) {
+    setSelectedId(id);
+    setReturnToList(true);
+    setViewMode("map");
+    setViewOpen(false);
+    setFlyNonce((n) => n + 1);
+  }
+
+  function backToWorld() {
+    setReturnToList(false);
+    setViewMode("map");
+    setFlyNonce(0);
+  }
+
+  const listOpen = viewMode === "list";
+
   return (
     <div className={styles.spotterShell}>
       <div className={styles.mapStage}>
@@ -207,14 +243,15 @@ export function KarteView() {
           spots={spots}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          flyNonce={flyNonce}
         />
 
         <div className={styles.mapChrome}>
           <div className={styles.chromeTop}>
             <div className={styles.chromeLeft}>
               <FilterAccordion
-                open={accordionOpen}
-                onOpenChange={setAccordionOpen}
+                open={filterOpen}
+                onOpenChange={setFilterOpen}
                 selectedDimension={dimension}
                 onSelectDimension={selectDimension}
                 chips={chips}
@@ -235,17 +272,48 @@ export function KarteView() {
               {error && <p className={styles.empty}>{error}</p>}
             </div>
             <div className={styles.chromeRight}>
+              <ViewModeAccordion
+                open={viewOpen}
+                onOpenChange={setViewOpen}
+                mode={viewMode}
+                onModeChange={changeViewMode}
+              />
               <BookTransitLinks speciesId={selected?.speciesId ?? focusSpecies} />
+              {returnToList && viewMode === "map" && (
+                <div className={styles.mapJumpBtns}>
+                  <button
+                    type="button"
+                    className={styles.jumpBtn}
+                    onClick={() => setViewMode("list")}
+                  >
+                    Zurück zur Übersicht
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.jumpBtnWorld}
+                    onClick={backToWorld}
+                  >
+                    Weltkarte
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          <aside className={styles.sidePanel}>
-            <SpotPanel
+          {isDesktop && (
+            <SpotListView
+              open={listOpen}
+              floating
               spots={spots}
               selectedId={selectedId}
+              totalCatalog={total}
+              source={source}
+              pending={pending}
+              onClose={() => changeViewMode("map")}
               onSelect={setSelectedId}
+              onShowOnMap={showOnMap}
             />
-          </aside>
+          )}
 
           <div className={styles.wheelDock}>
             <FilterWheel
@@ -256,6 +324,20 @@ export function KarteView() {
           </div>
         </div>
       </div>
+
+      {!isDesktop && (
+        <SpotListView
+          open={listOpen}
+          spots={spots}
+          selectedId={selectedId}
+          totalCatalog={total}
+          source={source}
+          pending={pending}
+          onClose={() => changeViewMode("map")}
+          onSelect={setSelectedId}
+          onShowOnMap={showOnMap}
+        />
+      )}
     </div>
   );
 }

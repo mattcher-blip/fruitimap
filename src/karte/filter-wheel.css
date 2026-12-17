@@ -1,11 +1,12 @@
 /* Kartenspotter-Dial Look (aus FloraSpotter portiert) — Fruitimap-Filter */
 
 .fruit-filter-wheel-host {
-  /* FloraSpotter Kartenspotter-Dial: volle Breite/Höhe, nicht zusammengedrückt */
+  /* FloraSpotter Kartenspotter-Dial: volle Breite/Höhe, über Bottom-Nav angehoben */
   width: 100%;
   padding-bottom: 0;
   pointer-events: none;
-  transform: translateY(1.1rem);
+  /* Sinkt leicht in den Clip — Bottom-Nav freiräumen über .wheelDock bottom */
+  transform: translateY(calc(3.5cm + 20px));
   overflow: hidden;
   transition: transform 300ms ease-out;
   z-index: 40;
@@ -47,7 +48,7 @@
 }
 
 .fruit-filter-wheel-host:has(.fruit-filter-dial.is-collapsed) {
-  transform: translateY(0.35rem);
+  transform: translateY(calc(3.5cm + 20px - 50px));
   overflow: hidden;
 }
 

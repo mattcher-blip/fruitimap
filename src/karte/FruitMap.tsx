@@ -15,6 +15,8 @@ type FruitMapProps = {
   spots: FruitSpot[];
   selectedId: string | null;
   onSelect: (spotId: string) => void;
+  /** Erhöhen, um zur aktuellen Selection zu fliegen (Listen-Jump) */
+  flyNonce?: number;
 };
 
 function toGeoJSON(spots: FruitSpot[]): GeoJSON.FeatureCollection {
@@ -42,7 +44,12 @@ function toGeoJSON(spots: FruitSpot[]): GeoJSON.FeatureCollection {
 /**
  * Echte Mapbox-Karte mit Clusterung/Markern — Logik analog FloraSpotter Kartenspotter.
  */
-export function FruitMap({ spots, selectedId, onSelect }: FruitMapProps) {
+export function FruitMap({
+  spots,
+  selectedId,
+  onSelect,
+  flyNonce = 0,
+}: FruitMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -260,6 +267,24 @@ export function FruitMap({ spots, selectedId, onSelect }: FruitMapProps) {
       }
     }
   }, [selectedId, spots]);
+
+  // Listen-Jump: Spot anfliegen
+  useEffect(() => {
+    if (!flyNonce || !selectedId) return;
+    const map = mapRef.current;
+    const spot = spots.find((s) => s.id === selectedId);
+    if (!map || !spot) return;
+    const run = () => {
+      map.easeTo({
+        center: [spot.coords.lng, spot.coords.lat],
+        zoom: Math.max(map.getZoom(), 11),
+        duration: 750,
+        padding: { top: 64, bottom: 240, left: 40, right: 40 },
+      });
+    };
+    if (map.isStyleLoaded()) run();
+    else map.once("load", run);
+  }, [flyNonce, selectedId, spots]);
 
   return (
     <div className={styles.mapShell}>
