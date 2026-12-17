@@ -434,8 +434,6 @@ export function FilterWheel({
         </button>
 
         <div id="fruit-filter-dial-shell" className="fruit-filter-dial-shell">
-          <div className="fruit-filter-dial-glass" aria-hidden />
-
           <p
             className="fruit-filter-dial-label"
             style={{ color: live?.color }}
@@ -463,11 +461,6 @@ export function FilterWheel({
                 }
               />
             ))}
-          </div>
-
-          <div className="fruit-filter-dial-copy">
-            <p className="fruit-filter-dial-mode">{category.label}</p>
-            <p className="fruit-filter-dial-desc">{live?.description}</p>
           </div>
 
           <div

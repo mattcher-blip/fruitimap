@@ -137,7 +137,7 @@
   border-color: color-mix(in srgb, #10b981 30%, transparent);
 }
 
-/* Drehrad unter der Karte im Dokumentfluss — nicht über der Fußleiste */
+/* Drehrad unter der Karte — transparent, ohne Sheet hinter dem Rad */
 .wheelSection {
   position: relative;
   z-index: 5;
@@ -145,8 +145,9 @@
   justify-content: center;
   align-items: flex-end;
   width: 100%;
-  margin-top: -0.35rem;
-  padding: 0 0.5rem 0.35rem;
+  margin-top: 0.15rem;
+  padding: 0 0.5rem 0.25rem;
+  background: transparent;
   pointer-events: none;
   flex-shrink: 0;
 }
