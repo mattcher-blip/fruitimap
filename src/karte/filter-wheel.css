@@ -1,0 +1,370 @@
+/* Kartenspotter-Dial Look (aus FloraSpotter portiert) — Fruitimap-Filter */
+
+.fruit-filter-wheel-host {
+  padding-bottom: 0;
+  pointer-events: none;
+  transform: translateY(1.25rem);
+  overflow: hidden;
+  transition: transform 300ms ease-out;
+  z-index: 40;
+}
+
+.fruit-filter-dial {
+  --fruit-dial-tick: min(46vw, 12.5rem);
+  --fruit-dial-dot: calc(var(--fruit-dial-tick) - 1.35rem);
+  --fruit-dial-peek: 40px;
+  --fruit-dial-chrome-top: 3.25rem;
+  position: relative;
+  z-index: 44;
+  width: min(100%, calc(var(--fruit-dial-tick) * 2 + 3.2rem));
+  max-width: 620px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fruit-filter-dial-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: visible;
+  transform: translateY(0);
+  transition: transform 300ms ease-out;
+  will-change: transform;
+}
+
+.fruit-filter-wheel-host:has(.fruit-filter-dial.is-collapsed) {
+  transform: translateY(0.35rem);
+  overflow: hidden;
+}
+
+.fruit-filter-dial.is-collapsed .fruit-filter-dial-shell {
+  transform: translateY(
+    calc(100% - var(--fruit-dial-peek) - var(--fruit-dial-chrome-top))
+  );
+}
+
+.fruit-filter-dial-collapse {
+  position: absolute;
+  top: calc(0.1rem + 36px);
+  right: 0.1rem;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid rgba(253, 224, 71, 0.85);
+  background: linear-gradient(160deg, #fde047 0%, #fbbf24 48%, #f59e0b 100%);
+  color: #422006;
+  box-shadow:
+    0 4px 16px rgba(245, 158, 11, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fruit-filter-dial.is-collapsed .fruit-filter-dial-collapse {
+  top: auto;
+  bottom: 0.15rem;
+  right: 0.15rem;
+}
+
+.fruit-filter-dial-glass {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  width: min(100%, calc(var(--fruit-dial-tick) * 2 + 2.4rem));
+  height: calc(var(--fruit-dial-tick) + 1.35rem);
+  transform: translateX(-50%);
+  border-radius: 9999px 9999px 0 0;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-bottom: none;
+  box-shadow:
+    0 -8px 28px rgba(15, 23, 42, 0.1),
+    0 -1px 0 rgba(255, 255, 255, 0.75) inset;
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fruit-filter-dial-label {
+  position: relative;
+  z-index: 5;
+  margin: 0 0 0.3rem;
+  min-height: 1.25rem;
+  max-width: min(92vw, 22rem);
+  padding: 0.22rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+
+.fruit-filter-dial-pips {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  margin-bottom: 0.15rem;
+  pointer-events: none;
+}
+
+.fruit-filter-dial-pip {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.22);
+}
+
+.fruit-filter-dial-pip.is-active {
+  transform: scale(1.35);
+  background: #ca8a04;
+}
+
+.fruit-filter-dial-copy {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--fruit-dial-tick) * 0.52 - 26px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  width: min(82%, 22rem);
+  max-width: calc(100% - 2.4rem);
+  margin: 0;
+  padding: 0 0.5rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.fruit-filter-dial-mode,
+.fruit-filter-dial-desc {
+  margin: 0;
+  width: 100%;
+  color: rgba(15, 23, 42, 0.78);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
+.fruit-filter-dial-back {
+  position: relative;
+  z-index: 6;
+  margin: 0 0 0.35rem;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c241f;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fruit-filter-dial-viewport {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: calc(var(--fruit-dial-tick) + 1.55rem);
+  overflow: hidden;
+  border-radius: 9999px 9999px 0 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  pointer-events: none;
+}
+
+.fruit-filter-dial-hit {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 0;
+  height: 42%;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.fruit-filter-dial-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.fruit-filter-dial-rotor {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transition: transform 280ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.fruit-filter-dial-viewport.is-dragging .fruit-filter-dial-rotor {
+  transition: none;
+}
+
+.fruit-filter-dial-tick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.fruit-filter-dial-tick::before {
+  content: "";
+  position: absolute;
+  left: -0.75px;
+  top: calc(-1 * var(--fruit-dial-tick));
+  width: 1.5px;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.fruit-filter-dial-tick--mid::before {
+  height: 0.9rem;
+  top: calc(-1 * var(--fruit-dial-tick) - 0.16rem);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.fruit-filter-dial-tick--major::before {
+  left: -1.25px;
+  top: calc(-1 * var(--fruit-dial-tick) - 0.4rem);
+  width: 2.5px;
+  height: 1.15rem;
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.fruit-filter-dial-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.85rem;
+  height: 2.85rem;
+  margin-left: -1.425rem;
+  margin-top: -1.425rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fruit-filter-dial-dot-core {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  color: #fff;
+  background: var(--dial-color);
+  box-shadow:
+    0 8px 18px color-mix(in srgb, var(--dial-color) 45%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  opacity: 0.78;
+  transition: transform 180ms ease, opacity 180ms ease;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.fruit-filter-dial-dot.is-active .fruit-filter-dial-dot-core {
+  opacity: 1;
+  transform: scale(1.38);
+  animation: fruit-filter-dial-pulse 1.7s ease-out infinite;
+}
+
+.fruit-filter-dial-needle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--fruit-dial-tick) + 0.15rem);
+  width: 3px;
+  height: 1rem;
+  margin-left: -1.5px;
+  border-radius: 999px;
+  background: #fde047;
+  box-shadow: 0 0 0 4px color-mix(in srgb, #fde047 28%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+@keyframes fruit-filter-dial-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--dial-color) 55%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  70% {
+    box-shadow:
+      0 0 0 12px transparent,
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 transparent,
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+}
+
+@media (max-width: 767px) {
+  .fruit-filter-dial {
+    --fruit-dial-tick: min(48vw, 11.75rem);
+    --fruit-dial-dot: calc(var(--fruit-dial-tick) - 1.2rem);
+  }
+
+  .fruit-filter-dial-dot {
+    width: 2.55rem;
+    height: 2.55rem;
+    margin-left: -1.275rem;
+    margin-top: -1.275rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fruit-filter-wheel-host,
+  .fruit-filter-dial-shell,
+  .fruit-filter-dial-collapse,
+  .fruit-filter-dial-rotor {
+    transition: none;
+  }
+
+  .fruit-filter-dial-dot.is-active .fruit-filter-dial-dot-core {
+    animation: none;
+  }
+}
