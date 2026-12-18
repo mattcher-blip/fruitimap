@@ -330,7 +330,6 @@ export function KarteView() {
             />
           )}
 
-          {/* Transparent über dem Kartenrand — ohne graue Sheet-Fläche darunter */}
           <div className={styles.wheelDock}>
             <FilterWheel
               categoryId={dimension}

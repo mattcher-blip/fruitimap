@@ -1,30 +1,26 @@
 .pageFull {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  margin: -0.5rem -0.75rem 0;
+  flex: 1 1 auto;
   min-height: 0;
-}
-
-@media (min-width: 900px) {
-  .pageFull {
-    margin: -0.75rem -1.25rem 0;
-  }
+  gap: 0;
+  margin: 0;
 }
 
 .spotterShell {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  gap: 0;
+  flex: 1 1 auto;
   min-height: 0;
+  gap: 0;
 }
 
+/* Karte füllt den Raum bis zur Fußleiste — keine graue Leerstelle */
 .mapStage {
   position: relative;
   flex: 1 1 auto;
-  min-height: min(58dvh, 36rem);
-  height: min(62dvh, 40rem);
+  min-height: 18rem;
+  width: 100%;
   border: 1px solid var(--line);
   border-radius: 0.45rem;
   overflow: hidden;
@@ -137,7 +133,7 @@
   border-color: color-mix(in srgb, #10b981 30%, transparent);
 }
 
-/* Drehrad am unteren Kartenrand — transparent, ohne Sheet/Backdrop */
+/* Drehrad am unteren Kartenrand (über Fußleiste im Layout) */
 .wheelDock {
   position: absolute;
   left: 0;
@@ -153,7 +149,6 @@
   pointer-events: none;
 }
 
-/* Spot panel leftovers (detail rows elsewhere) */
 .panel {
   padding: 0.75rem 0.85rem 0.9rem;
 }
@@ -234,8 +229,6 @@
   }
 
   .mapStage {
-    min-height: min(52dvh, 28rem);
-    height: min(56dvh, 32rem);
     border-radius: 0.35rem;
   }
 }
