@@ -31,22 +31,18 @@ export function FilterAccordion({
 
   return (
     <div className={styles.wrap}>
-      <div className={styles.header}>
-        <button
-          type="button"
-          className={styles.trigger}
-          aria-expanded={open}
-          onClick={() => onOpenChange(!open)}
-        >
-          <span className={styles.triggerLabel}>
-            Vorfilter
-            {!open && selected ? ` · ${selected.label}` : ""}
-          </span>
-          <span className={styles.chevron} aria-hidden>
-            {open ? "▴" : "▾"}
-          </span>
-        </button>
-      </div>
+      <button
+        type="button"
+        className={styles.trigger}
+        aria-expanded={open}
+        aria-label={`Filter: ${selected.label}`}
+        onClick={() => onOpenChange(!open)}
+      >
+        <span className={styles.triggerLabel}>{selected.label}</span>
+        <span className={styles.chevron} aria-hidden>
+          {open ? "▴" : "▾"}
+        </span>
+      </button>
 
       {chips.length > 0 && (
         <ul className={styles.chips} aria-label="Aktive Filter">
@@ -90,17 +86,17 @@ export function FilterAccordion({
                 aria-selected={active}
                 title={dim.description}
                 className={[
-                  styles.dim,
-                  active && styles.dimActive,
-                  hasChip && styles.dimSet,
+                  styles.row,
+                  active && styles.rowActive,
+                  hasChip && styles.rowSet,
                 ]
                   .filter(Boolean)
                   .join(" ")}
                 style={{ ["--dim-color" as string]: dim.color }}
                 onClick={() => onSelectDimension(dim.id)}
               >
-                <span className={styles.dimDot} aria-hidden />
-                <span className={styles.dimLabel}>{dim.label}</span>
+                <span className={styles.rowDot} aria-hidden />
+                <span className={styles.rowLabel}>{dim.label}</span>
               </button>
             );
           })}

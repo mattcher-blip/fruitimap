@@ -41,6 +41,17 @@
   height: 100%;
 }
 
+/* Mapbox-Controls (+/−/Kompass/Standort): nur Desktop */
+.mapShell :global(.mapboxgl-ctrl-top-right) {
+  display: none !important;
+}
+
+@media (min-width: 768px) {
+  .mapShell :global(.mapboxgl-ctrl-top-right) {
+    display: block !important;
+  }
+}
+
 .mapLoading {
   position: absolute;
   inset: 0;
