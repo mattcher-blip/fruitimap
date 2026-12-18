@@ -100,31 +100,37 @@
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  max-width: min(100%, 22rem);
-}
-
-.chromeLeft {
-  /* Einzeilige Vorfilter-Chips brauchen etwas mehr Breite */
-  max-width: min(100%, 38rem);
+  gap: 0.35rem;
+  max-width: min(100%, 14rem);
   min-width: 0;
 }
 
 .chromeRight {
   align-items: flex-end;
-  max-width: min(100%, 14rem);
+  max-width: min(100%, 13rem);
 }
 
 .sourceNote,
 .empty {
   margin: 0;
-  padding: 0.35rem 0.55rem;
-  border-radius: 0.35rem;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  font-size: 0.8rem;
-  color: var(--ink-muted);
+  padding: 0.28rem 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  font-size: 0.68rem;
+  font-weight: 550;
+  line-height: 1.25;
   width: fit-content;
+  max-width: 100%;
+}
+
+.empty {
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.45);
 }
 
 .mapJumpBtns {
@@ -139,21 +145,22 @@
 .jumpBtnWorld {
   margin: 0;
   padding: 0.4rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--ink);
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 650;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
 }
 
 .jumpBtnWorld {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: color-mix(in srgb, #10b981 30%, transparent);
+  background: rgba(16, 185, 129, 0.28);
+  border-color: rgba(110, 231, 183, 0.45);
 }
 
 /* Drehrad am unteren Kartenrand (über Fußleiste im Layout) */

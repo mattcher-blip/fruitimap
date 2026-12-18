@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
-import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { fetchCatalogSearch, fetchCatalogSpots, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, type FoodScope } from "@/lib/catalog/scope";
 import type { CatalogSpot } from "@/lib/catalog/types";
@@ -266,13 +265,6 @@ export function KarteView() {
                 chips={chips}
                 onRemoveChip={removeChip}
               />
-              <FoodScopeToggle
-                value={scope}
-                onChange={setScope}
-                fruitsCount={fruitsCount}
-                allCount={allCount}
-                disabled={pending}
-              />
               <p className={styles.sourceNote}>
                 {formatCount(total)} Treffer · {formatCount(spots.length)} Spots ·{" "}
                 {source === "supabase" ? "Live" : "Demo"}
@@ -286,6 +278,11 @@ export function KarteView() {
                 onOpenChange={setViewOpen}
                 mode={viewMode}
                 onModeChange={changeViewMode}
+                scope={scope}
+                onScopeChange={setScope}
+                fruitsCount={fruitsCount}
+                allCount={allCount}
+                scopeDisabled={pending}
               />
               {returnToList && viewMode === "map" && (
                 <div className={styles.mapJumpBtns}>

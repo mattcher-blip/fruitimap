@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  allFoodPlantsLabel,
+  formatCount,
+  type FoodScope,
+} from "@/lib/catalog/scope";
 import styles from "./ViewModeAccordion.module.css";
 
 export type MapViewMode = "map" | "list";
@@ -9,6 +14,11 @@ type ViewModeAccordionProps = {
   onOpenChange: (open: boolean) => void;
   mode: MapViewMode;
   onModeChange: (mode: MapViewMode) => void;
+  scope: FoodScope;
+  onScopeChange: (scope: FoodScope) => void;
+  fruitsCount?: number | null;
+  allCount?: number | null;
+  scopeDisabled?: boolean;
 };
 
 function MapIcon() {
@@ -39,7 +49,17 @@ export function ViewModeAccordion({
   onOpenChange,
   mode,
   onModeChange,
+  scope,
+  onScopeChange,
+  fruitsCount,
+  allCount,
+  scopeDisabled = false,
 }: ViewModeAccordionProps) {
+  const fruitsLabel =
+    typeof fruitsCount === "number"
+      ? `Essbare Früchte (${formatCount(fruitsCount)})`
+      : "Essbare Früchte";
+
   return (
     <div className={styles.wrap}>
       <button
@@ -49,12 +69,7 @@ export function ViewModeAccordion({
         aria-controls="fruit-view-mode-panel"
         onClick={() => onOpenChange(!open)}
       >
-        <span className={styles.triggerLabel}>
-          <span className={styles.sliders} aria-hidden>
-            ⚙
-          </span>
-          Ansicht
-        </span>
+        <span className={styles.triggerLabel}>Ansicht</span>
         <span className={styles.chevron} aria-hidden>
           {open ? "▴" : "▾"}
         </span>
@@ -62,7 +77,44 @@ export function ViewModeAccordion({
 
       {open && (
         <div id="fruit-view-mode-panel" className={styles.panel}>
-          <div className={styles.toggle} role="group" aria-label="Karten- oder Listenansicht">
+          <div
+            className={styles.scopeList}
+            role="group"
+            aria-label="Nahrungspflanzen-Filter"
+          >
+            <button
+              type="button"
+              className={
+                scope === "fruits"
+                  ? `${styles.scopeBtn} ${styles.scopeActive}`
+                  : styles.scopeBtn
+              }
+              aria-pressed={scope === "fruits"}
+              disabled={scopeDisabled}
+              onClick={() => onScopeChange("fruits")}
+            >
+              {fruitsLabel}
+            </button>
+            <button
+              type="button"
+              className={
+                scope === "all"
+                  ? `${styles.scopeBtn} ${styles.scopeActive}`
+                  : styles.scopeBtn
+              }
+              aria-pressed={scope === "all"}
+              disabled={scopeDisabled}
+              onClick={() => onScopeChange("all")}
+            >
+              {allFoodPlantsLabel(allCount)}
+            </button>
+          </div>
+
+          <div
+            className={styles.toggle}
+            role="group"
+            aria-label="Karten- oder Listenansicht"
+          >
             <button
               type="button"
               className={
@@ -74,7 +126,7 @@ export function ViewModeAccordion({
               onClick={() => onModeChange("map")}
             >
               <MapIcon />
-              <span>Kartenansicht</span>
+              <span>Karte</span>
             </button>
             <button
               type="button"
@@ -87,7 +139,7 @@ export function ViewModeAccordion({
               onClick={() => onModeChange("list")}
             >
               <ListIcon />
-              <span>Listenansicht</span>
+              <span>Liste</span>
             </button>
           </div>
         </div>
