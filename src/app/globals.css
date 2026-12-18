@@ -11,8 +11,8 @@
   --line: #d9ded9;
   --font-display: "Fraunces", "Georgia", serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
-  /* Fußleiste im Dokumentfluss: Bar + Abstände (+1rem unten) + Safe Area */
-  --fruit-bottom-chrome: calc(4.25rem + 1.75rem + env(safe-area-inset-bottom, 0px));
+  /* Fußleiste: Bar + Abstände (+2rem unten ggü. Basis) + Safe Area */
+  --fruit-bottom-chrome: calc(4.25rem + 2.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 *,

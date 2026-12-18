@@ -1,4 +1,4 @@
-/* Über der Karte (Karte läuft ~6rem darunter durch) */
+/* Über der Karte (Karte läuft ~7rem darunter durch) */
 .nav {
   position: relative;
   z-index: 100;
@@ -9,7 +9,8 @@
   margin-top: 0.35rem;
   padding-inline: 0.75rem;
   padding-top: 0.45rem;
-  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  /* +1rem Abstand nach unten; Safe-Area bleibt erhalten (Safari-Leiste) */
+  padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
   background: transparent;
   pointer-events: none;
 }

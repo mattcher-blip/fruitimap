@@ -11,6 +11,22 @@ const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 const MAP_STYLE = "mapbox://styles/mapbox/outdoors-v12";
 const CLUSTER_MAX_ZOOM = 14;
 
+/** Kartenspotter-Globe-Übersicht: gesamte Erdkugel im Viewport. */
+const GLOBE_HOME_CENTER: [number, number] = [10, 42];
+
+function globeOverviewZoomForViewport(): number {
+  if (typeof window === "undefined") return 1.25;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const minDim = Math.min(w, h);
+  const aspect = h / Math.max(w, 1);
+  if (minDim < 360) return 1.1;
+  if (minDim < 430) return 1.2;
+  if (minDim < 768) return 1.35;
+  if (aspect > 1.3) return 1.4;
+  return 1.5;
+}
+
 type FruitMapProps = {
   spots: FruitSpot[];
   selectedId: string | null;
@@ -59,12 +75,13 @@ export function FruitMap({
     if (!MAPBOX_TOKEN || !containerRef.current || mapRef.current) return;
 
     mapboxgl.accessToken = MAPBOX_TOKEN;
-    /* Startkamera 1:1 Kartenspotter (GLOBAL_MAP_HOME + projection globe) */
+    const startZoom = globeOverviewZoomForViewport();
+    /* Globe-Übersicht wie Kartenspotter — gesamte Erdkugel, kein Regional-Zoom */
     const map = new mapboxgl.Map({
       container: containerRef.current,
       style: MAP_STYLE,
-      center: [10, 48],
-      zoom: 2.25,
+      center: GLOBE_HOME_CENTER,
+      zoom: startZoom,
       projection: "globe",
       attributionControl: true,
       cooperativeGestures: true,
@@ -80,6 +97,8 @@ export function FruitMap({
     );
 
     map.on("load", () => {
+      map.jumpTo({ center: GLOBE_HOME_CENTER, zoom: startZoom });
+
       map.addSource("fruit-spots", {
         type: "geojson",
         data: toGeoJSON([]),
@@ -226,7 +245,7 @@ export function FruitMap({
     };
   }, []);
 
-  // Spot-Daten syncen
+  // Spot-Daten syncen — ohne fitBounds, damit die Globe-Startansicht erhalten bleibt
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -234,18 +253,6 @@ export function FruitMap({
       const source = map.getSource("fruit-spots") as mapboxgl.GeoJSONSource | undefined;
       if (!source) return;
       source.setData(toGeoJSON(spots));
-      if (spots.length === 0) return;
-      const bounds = new mapboxgl.LngLatBounds();
-      for (const spot of spots) {
-        bounds.extend([spot.coords.lng, spot.coords.lat]);
-      }
-      if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, {
-          padding: { top: 72, bottom: 180, left: 48, right: 48 },
-          maxZoom: 8,
-          duration: 650,
-        });
-      }
     };
     if (map.isStyleLoaded()) sync();
     else map.once("load", sync);
