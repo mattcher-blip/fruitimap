@@ -59,12 +59,13 @@ export function FruitMap({
     if (!MAPBOX_TOKEN || !containerRef.current || mapRef.current) return;
 
     mapboxgl.accessToken = MAPBOX_TOKEN;
+    /* Startkamera 1:1 Kartenspotter (GLOBAL_MAP_HOME + projection globe) */
     const map = new mapboxgl.Map({
       container: containerRef.current,
       style: MAP_STYLE,
-      center: [10.5, 48.5],
-      /* Näher herangezoomt — Weltkugel füllt den Viewport spürbar größer */
-      zoom: 5.35,
+      center: [10, 48],
+      zoom: 2.25,
+      projection: "globe",
       attributionControl: true,
       cooperativeGestures: true,
     });

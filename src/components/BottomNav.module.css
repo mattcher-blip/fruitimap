@@ -1,4 +1,4 @@
-/* Über der Karte (Karte läuft ~5rem darunter durch) — Position unverändert */
+/* Über der Karte (Karte läuft ~6rem darunter durch) */
 .nav {
   position: relative;
   z-index: 100;
@@ -9,7 +9,7 @@
   margin-top: 0.35rem;
   padding-inline: 0.75rem;
   padding-top: 0.45rem;
-  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   background: transparent;
   pointer-events: none;
 }
