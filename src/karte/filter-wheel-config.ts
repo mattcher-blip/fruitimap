@@ -1,11 +1,16 @@
 import type { FilterKey, FilterValue, RangeFilterValue } from "@/lib/filters";
-import {
-  DIMENSION_COLORS,
-  valueColorFor,
-  type DimensionColorId,
-} from "@/lib/fruit-colors";
+import { DIMENSION_COLORS, valueColorFor } from "@/lib/fruit-colors";
 
-export type WheelMainId = DimensionColorId;
+/** Vorfilter-Dimensionen (ohne Kontinent/Samen). */
+export type WheelMainId =
+  | "color"
+  | "taste"
+  | "usda_zones"
+  | "use"
+  | "growth_form"
+  | "size"
+  | "rarity"
+  | "shelf_life";
 
 export type WheelFineOption = {
   id: string;
@@ -84,21 +89,21 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "usda_zones",
     label: "USDA-Zone",
-    description: "Winterhärtezone wählen",
+    description: "Kälte- & Frosthärte (USDA-Winterhärtezone)",
     color: DIMENSION_COLORS.usda_zones,
     glyph: "US",
     filterKey: "usda_zones",
     fine: [
-      fine("z1-3", "Zone 1–3", ["1", "2", "3"], "usda_zones"),
-      fine("z4", "Zone 4", ["4"], "usda_zones"),
-      fine("z5", "Zone 5", ["5"], "usda_zones"),
-      fine("z6", "Zone 6", ["6"], "usda_zones"),
-      fine("z7", "Zone 7", ["7"], "usda_zones"),
-      fine("z8", "Zone 8", ["8"], "usda_zones"),
-      fine("z9", "Zone 9", ["9"], "usda_zones"),
-      fine("z10", "Zone 10", ["10"], "usda_zones"),
-      fine("z11", "Zone 11", ["11"], "usda_zones"),
-      fine("z12-13", "Zone 12–13", ["12", "13"], "usda_zones"),
+      fine("z1-3", "Zone 1–3 · sehr kalt", ["1", "2", "3"], "usda_zones"),
+      fine("z4", "Zone 4 · starker Frost", ["4"], "usda_zones"),
+      fine("z5", "Zone 5 · kalter Winter", ["5"], "usda_zones"),
+      fine("z6", "Zone 6 · frostig", ["6"], "usda_zones"),
+      fine("z7", "Zone 7 · milder Frost", ["7"], "usda_zones"),
+      fine("z8", "Zone 8 · leicht frostig", ["8"], "usda_zones"),
+      fine("z9", "Zone 9 · kaum Frost", ["9"], "usda_zones"),
+      fine("z10", "Zone 10 · frostarm", ["10"], "usda_zones"),
+      fine("z11", "Zone 11 · warm", ["11"], "usda_zones"),
+      fine("z12-13", "Zone 12–13 · tropisch", ["12", "13"], "usda_zones"),
     ],
   },
   {
@@ -152,10 +157,10 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   },
   {
     id: "rarity",
-    label: "Häufigkeit",
-    description: "selten bis häufig",
+    label: "Seltenheit",
+    description: "Seltenheit / Häufigkeit",
     color: DIMENSION_COLORS.rarity,
-    glyph: "Hf",
+    glyph: "Se",
     filterKey: "rarity",
     fine: [
       fine("abundant", "Sehr häufig", "abundant", "rarity"),
@@ -179,38 +184,10 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
       fine("long", "Lang (> 1 Monat)", { min: "30", max: "" } satisfies RangeFilterValue, "shelf_life"),
     ],
   },
-  {
-    id: "continent",
-    label: "Kontinent / Region",
-    description: "Verbreitungsregion",
-    color: DIMENSION_COLORS.continent,
-    glyph: "Ko",
-    filterKey: "continent",
-    fine: [
-      fine("europe", "Europa", "europe", "continent"),
-      fine("asia", "Asien", "asia", "continent"),
-      fine("africa", "Afrika", "africa", "continent"),
-      fine("n_america", "Nordamerika", "n_america", "continent"),
-      fine("s_america", "Südamerika", "s_america", "continent"),
-      fine("australasia", "Ozeanien", "australasia", "continent"),
-      fine("caribbean", "Karibik", "s_america", "continent"),
-    ],
-  },
-  {
-    id: "seed_count",
-    label: "Samenanzahl",
-    description: "Kerne und Samen",
-    color: DIMENSION_COLORS.seed_count,
-    glyph: "Sa",
-    filterKey: "seed_count",
-    fine: [
-      fine("none", "Samenlos", { min: "", max: "0" } satisfies RangeFilterValue, "seed_count"),
-      fine("one", "1 Kern (Steinfrucht)", { min: "1", max: "1" } satisfies RangeFilterValue, "seed_count"),
-      fine("few", "Wenige (2–5)", { min: "2", max: "5" } satisfies RangeFilterValue, "seed_count"),
-      fine("many", "Viele (> 5)", { min: "6", max: "" } satisfies RangeFilterValue, "seed_count"),
-    ],
-  },
 ];
+
+/** Vorfilter-Dimensionen (ohne Geografie/Samen — die laufen über Karte bzw. Frucht-Modal). */
+export const PREFILTER_DIMS = WHEEL_MAIN;
 
 export function wheelCategoryById(id: WheelMainId): WheelMainCategory {
   return WHEEL_MAIN.find((c) => c.id === id) ?? WHEEL_MAIN[0];

@@ -93,6 +93,12 @@
   max-width: min(100%, 22rem);
 }
 
+.chromeLeft {
+  /* Einzeilige Vorfilter-Chips brauchen etwas mehr Breite */
+  max-width: min(100%, 38rem);
+  min-width: 0;
+}
+
 .chromeRight {
   align-items: flex-end;
   max-width: min(100%, 14rem);

@@ -1,6 +1,11 @@
 "use client";
 
-import { WHEEL_MAIN, type ActiveFilterChip, type WheelMainId } from "./filter-wheel-config";
+import {
+  PREFILTER_DIMS,
+  wheelCategoryById,
+  type ActiveFilterChip,
+  type WheelMainId,
+} from "./filter-wheel-config";
 import styles from "./FilterAccordion.module.css";
 
 type FilterAccordionProps = {
@@ -20,59 +25,82 @@ export function FilterAccordion({
   chips,
   onRemoveChip,
 }: FilterAccordionProps) {
-  const selected = WHEEL_MAIN.find((c) => c.id === selectedDimension) ?? WHEEL_MAIN[0];
+  const selected =
+    PREFILTER_DIMS.find((c) => c.id === selectedDimension) ?? PREFILTER_DIMS[0];
+  const activeDimIds = new Set(chips.map((c) => c.categoryId));
 
   return (
     <div className={styles.wrap}>
-      <button
-        type="button"
-        className={styles.trigger}
-        aria-expanded={open}
-        onClick={() => onOpenChange(!open)}
-      >
-        <span className={styles.triggerLabel}>
-          Vorfilter · {selected.label}
-        </span>
-        <span className={styles.chevron} aria-hidden>
-          {open ? "▴" : "▾"}
-        </span>
-      </button>
+      <div className={styles.header}>
+        <button
+          type="button"
+          className={styles.trigger}
+          aria-expanded={open}
+          onClick={() => onOpenChange(!open)}
+        >
+          <span className={styles.triggerLabel}>
+            Vorfilter
+            {!open && selected ? ` · ${selected.label}` : ""}
+          </span>
+          <span className={styles.chevron} aria-hidden>
+            {open ? "▴" : "▾"}
+          </span>
+        </button>
+      </div>
 
       {chips.length > 0 && (
         <ul className={styles.chips} aria-label="Aktive Filter">
-          {chips.map((chip) => (
-            <li key={chip.id}>
-              <button
-                type="button"
-                className={styles.chip}
-                onClick={() => onRemoveChip(chip)}
-                aria-label={`${chip.label} entfernen`}
-              >
-                <span>{chip.label}</span>
-                <span className={styles.chipX} aria-hidden>
-                  ×
-                </span>
-              </button>
-            </li>
-          ))}
+          {chips.map((chip) => {
+            const color = wheelCategoryById(chip.categoryId).color;
+            return (
+              <li key={chip.id}>
+                <button
+                  type="button"
+                  className={styles.chip}
+                  style={{ ["--chip-color" as string]: color }}
+                  onClick={() => onRemoveChip(chip)}
+                  aria-label={`${chip.label} entfernen`}
+                >
+                  <span className={styles.chipDot} aria-hidden />
+                  <span className={styles.chipLabel}>{chip.label}</span>
+                  <span className={styles.chipX} aria-hidden>
+                    ×
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {open && (
-        <div className={styles.panel} role="listbox" aria-label="Filter-Dimensionen">
-          {WHEEL_MAIN.map((dim) => {
+        <div
+          className={styles.panel}
+          role="listbox"
+          aria-label="Filter-Dimensionen"
+        >
+          {PREFILTER_DIMS.map((dim) => {
             const active = dim.id === selectedDimension;
+            const hasChip = activeDimIds.has(dim.id);
             return (
               <button
                 key={dim.id}
                 type="button"
                 role="option"
                 aria-selected={active}
-                className={active ? `${styles.dim} ${styles.dimActive}` : styles.dim}
+                title={dim.description}
+                className={[
+                  styles.dim,
+                  active && styles.dimActive,
+                  hasChip && styles.dimSet,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 style={{ ["--dim-color" as string]: dim.color }}
                 onClick={() => onSelectDimension(dim.id)}
               >
-                {dim.label}
+                <span className={styles.dimDot} aria-hidden />
+                <span className={styles.dimLabel}>{dim.label}</span>
               </button>
             );
           })}
