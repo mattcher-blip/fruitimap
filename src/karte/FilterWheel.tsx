@@ -154,17 +154,35 @@ export function FilterWheel({
 
   useEffect(() => () => cancelCoast(), []);
 
+  /** Immer mittleren Eintrag oben zentrieren (z. B. Farbe → Blau), sofern kein Chip aktiv. */
+  function middleIndex() {
+    if (items.length <= 1) return 0;
+    return Math.floor((items.length - 1) / 2);
+  }
+
   useEffect(() => {
     cancelCoast();
-    const preferred = activeFineId
-      ? Math.max(
-          0,
-          items.findIndex((i) => i.id === activeFineId),
-        )
-      : 0;
-    setDialAngle(-(preferred >= 0 ? preferred : 0) * step);
+    const fromChip = activeFineId
+      ? items.findIndex((i) => i.id === activeFineId)
+      : -1;
+    const startIndex = fromChip >= 0 ? fromChip : middleIndex();
+    setDialAngle(-startIndex * step);
     setDragging(false);
     draggingRef.current = false;
+
+    const item = items[startIndex];
+    const fine = item
+      ? category.fine.find((f) => f.id === item.id)
+      : undefined;
+    if (fine) {
+      onSelectFine({
+        category: categoryId,
+        filterKey: category.filterKey,
+        value: fine.value,
+        fineId: fine.id,
+        label: fine.label,
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryId, items.length]);
 

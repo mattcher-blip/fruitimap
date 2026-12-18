@@ -5,6 +5,7 @@
   min-height: 0;
   gap: 0;
   margin: 0;
+  overflow: visible;
 }
 
 .spotterShell {
@@ -13,18 +14,23 @@
   flex: 1 1 auto;
   min-height: 0;
   gap: 0;
+  overflow: visible;
+  position: relative;
+  z-index: 1;
 }
 
-/* Karte füllt den Raum bis zur Fußleiste — keine graue Leerstelle */
+/* Karte: ~1rem mehr nach oben/links/rechts, ~5rem hinter die Fußleiste */
 .mapStage {
   position: relative;
+  z-index: 1;
   flex: 1 1 auto;
   min-height: 18rem;
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
+  width: calc(100% + 2rem);
+  margin: -0.75rem -1rem -5rem;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
-  background: #e8eee9;
+  background: #0b1220;
 }
 
 .mapShell,
@@ -229,6 +235,7 @@
   }
 
   .mapStage {
-    border-radius: 0.35rem;
+    width: calc(100% + 1.6rem);
+    margin: -0.5rem -0.8rem -5rem;
   }
 }

@@ -1,17 +1,20 @@
-/* Im Dokumentfluss unter der Seite — kein fixed Overlay über Karte/Drehrad */
+/* Über der Karte (Karte läuft ~5rem darunter durch) — Position unverändert */
 .nav {
   position: relative;
-  z-index: 20;
+  z-index: 100;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   width: 100%;
   margin-top: 0.35rem;
-  /* ~3rem höher: nur kleiner Abstand + Safe-Area, Labels nicht abschneiden */
   padding-inline: 0.75rem;
   padding-top: 0.45rem;
   padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
-  background: var(--bg, #f4f5f3);
+  background: transparent;
+  pointer-events: none;
+}
+
+.nav .chrome {
   pointer-events: auto;
 }
 
@@ -27,6 +30,7 @@
   box-shadow:
     0 -2px 16px -10px rgba(10, 31, 20, 0.08),
     0 6px 24px -8px rgba(15, 23, 42, 0.14);
+  pointer-events: auto;
 }
 
 .bar {
