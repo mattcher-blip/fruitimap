@@ -94,7 +94,8 @@
 
 .fruit-filter-dial.is-collapsed .fruit-filter-dial-collapse {
   top: auto;
-  bottom: 0.15rem;
+  /* Nur der gelbe Pfeil: 2rem höher im zugeklappten Zustand */
+  bottom: calc(0.15rem + 2rem);
   right: 0.15rem;
 }
 

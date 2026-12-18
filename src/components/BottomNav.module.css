@@ -18,7 +18,7 @@
   pointer-events: auto;
 }
 
-/* Nur die App-Tab-Leiste (5 Kategorien) — 2rem nach unten, Wrapper bleibt */
+/* Nur die App-Tab-Leiste (5 Kategorien) — Wrapper bleibt unverändert */
 .chrome {
   width: 100%;
   max-width: 42rem;
@@ -32,7 +32,7 @@
     0 -2px 16px -10px rgba(10, 31, 20, 0.08),
     0 6px 24px -8px rgba(15, 23, 42, 0.14);
   pointer-events: auto;
-  transform: translateY(2rem);
+  transform: translateY(3rem);
 }
 
 .bar {
