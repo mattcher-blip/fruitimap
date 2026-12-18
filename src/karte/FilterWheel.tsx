@@ -155,7 +155,7 @@ export function FilterWheel({
 
   useEffect(() => () => cancelCoast(), []);
 
-  /** Immer mittleren Eintrag oben zentrieren (z. B. Farbe → Blau), sofern kein Chip aktiv. */
+  /** Visuell mittleren Eintrag oben zentrieren (kein Auto-Filter). */
   function middleIndex() {
     if (items.length <= 1) return 0;
     return Math.floor((items.length - 1) / 2);
@@ -170,22 +170,9 @@ export function FilterWheel({
     setDialAngle(-startIndex * step);
     setDragging(false);
     draggingRef.current = false;
-
-    const item = items[startIndex];
-    const fine = item
-      ? category.fine.find((f) => f.id === item.id)
-      : undefined;
-    if (fine) {
-      onSelectFine({
-        category: categoryId,
-        filterKey: category.filterKey,
-        value: fine.value,
-        fineId: fine.id,
-        label: fine.label,
-      });
-    }
+    /* Kein onSelectFine hier — Filter erst bei Tippen / Einrasten (commitIndex). */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryId, items.length]);
+  }, [categoryId, items.length, activeFineId, step]);
 
   function clampDialAngle(a: number, slack: number) {
     return Math.max(dialMin - slack, Math.min(dialMax + slack, a));

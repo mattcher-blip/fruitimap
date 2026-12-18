@@ -16,6 +16,7 @@ import type { FruitSpot } from "@/lib/spots";
 import { FilterAccordion } from "./FilterAccordion";
 import { FilterWheel } from "./FilterWheel";
 import {
+  PREFILTER_DIMS,
   wheelCategoryById,
   type ActiveFilterChip,
   type WheelMainId,
@@ -173,8 +174,16 @@ export function KarteView() {
   function selectDimension(id: WheelMainId) {
     setDimension(id);
     setFilterOpen(false);
-    const existing = chips.find((c) => c.categoryId === id);
-    setActiveFineId(existing?.fineId ?? null);
+    /* Kategoriewechsel: alten Rad-Filter verwerfen — neuer greift erst nach Nutzerwahl */
+    setActiveFineId(null);
+    setChips([]);
+    setSearch((prev) => {
+      const next = { ...prev.filters };
+      for (const dim of PREFILTER_DIMS) {
+        delete next[dim.filterKey];
+      }
+      return { query: prev.query, filters: next };
+    });
   }
 
   function applyWheelFilter(payload: {
