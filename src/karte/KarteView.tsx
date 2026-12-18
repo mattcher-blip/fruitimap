@@ -265,11 +265,6 @@ export function KarteView() {
                 chips={chips}
                 onRemoveChip={removeChip}
               />
-              <p className={styles.sourceNote}>
-                {formatCount(total)} Treffer · {formatCount(spots.length)} Spots ·{" "}
-                {source === "supabase" ? "Live" : "Demo"}
-                {pending ? " · lädt …" : ""}
-              </p>
               {error && <p className={styles.empty}>{error}</p>}
             </div>
             <div className={styles.chromeRight}>
@@ -284,6 +279,11 @@ export function KarteView() {
                 allCount={allCount}
                 scopeDisabled={pending}
               />
+              <p className={styles.sourceNote}>
+                {formatCount(total)} Treffer · {formatCount(spots.length)} Spots ·{" "}
+                {source === "supabase" ? "Live" : "Demo"}
+                {pending ? " · lädt …" : ""}
+              </p>
               {returnToList && viewMode === "map" && (
                 <div className={styles.mapJumpBtns}>
                   <button
