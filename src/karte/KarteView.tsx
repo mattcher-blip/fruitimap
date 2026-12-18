@@ -246,11 +246,11 @@ export function KarteView() {
 
         <div className={styles.mapChrome}>
           <div className={styles.chromeTop}>
-            <p className={styles.chromeTitle}>
-              Suche nach Eigenschaften der Früchte
-            </p>
             <div className={styles.chromeColumns}>
               <div className={styles.chromeLeft}>
+                <p className={styles.chromeTitle}>
+                  Suche nach Eigenschaften der Früchte
+                </p>
                 <FilterAccordion
                   open={filterOpen}
                   onOpenChange={setFilterOpen}
