@@ -1,4 +1,8 @@
-/* Über der Karte (Karte läuft ~7rem darunter durch) */
+/*
+ * Über der Karte (Bleed darunter).
+ * Kein fixed/inset-bottom — im Dokumentfluss, damit bottom/padding greifen.
+ * Weniger padding-bottom = Leiste sitzt tiefer am Viewport (Safe-Area bleibt).
+ */
 .nav {
   position: relative;
   z-index: 100;
@@ -7,12 +11,14 @@
   flex-shrink: 0;
   width: 100%;
   margin-top: 0.35rem;
+  margin-bottom: 0;
   padding-inline: 0.75rem;
   padding-top: 0.45rem;
-  /* +1rem Abstand nach unten; Safe-Area bleibt erhalten (Safari-Leiste) */
-  padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+  /* 2rem tiefer als zuvor (2.5rem → 0.5rem); Safe-Area nicht abschneiden */
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   background: transparent;
   pointer-events: none;
+  transform: none;
 }
 
 .nav .chrome {
