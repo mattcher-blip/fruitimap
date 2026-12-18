@@ -52,8 +52,9 @@
 }
 
 .fruit-filter-dial.is-collapsed .fruit-filter-dial-shell {
+  /* 1rem weniger absenken → Rad bleibt höher über der Fußleiste */
   transform: translateY(
-    calc(100% - var(--fruit-dial-peek) - var(--fruit-dial-chrome-top))
+    calc(100% - var(--fruit-dial-peek) - var(--fruit-dial-chrome-top) - 1rem)
   );
 }
 
@@ -94,8 +95,8 @@
 
 .fruit-filter-dial.is-collapsed .fruit-filter-dial-collapse {
   top: auto;
-  /* Nur der gelbe Pfeil: 2rem höher im zugeklappten Zustand */
-  bottom: calc(0.15rem + 2rem);
+  /* Gelber Pfeil: 3rem höher — frei über der Fußleiste antippbar */
+  bottom: calc(0.15rem + 3rem);
   right: 0.15rem;
 }
 
