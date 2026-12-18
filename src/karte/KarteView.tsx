@@ -206,16 +206,6 @@ export function KarteView() {
     }));
   }
 
-  function removeChip(chip: ActiveFilterChip) {
-    setChips((prev) => prev.filter((c) => c.id !== chip.id));
-    if (chip.categoryId === dimension) setActiveFineId(null);
-    setSearch((prev) => {
-      const next = { ...prev.filters };
-      delete next[chip.filterKey];
-      return { query: prev.query, filters: next };
-    });
-  }
-
   function changeViewMode(mode: MapViewMode) {
     setViewMode(mode);
     setViewOpen(false);
@@ -256,52 +246,55 @@ export function KarteView() {
 
         <div className={styles.mapChrome}>
           <div className={styles.chromeTop}>
-            <div className={styles.chromeLeft}>
-              <FilterAccordion
-                open={filterOpen}
-                onOpenChange={setFilterOpen}
-                selectedDimension={dimension}
-                onSelectDimension={selectDimension}
-                chips={chips}
-                onRemoveChip={removeChip}
-              />
-              {error && <p className={styles.empty}>{error}</p>}
-            </div>
-            <div className={styles.chromeRight}>
-              <ViewModeAccordion
-                open={viewOpen}
-                onOpenChange={setViewOpen}
-                mode={viewMode}
-                onModeChange={changeViewMode}
-                scope={scope}
-                onScopeChange={setScope}
-                fruitsCount={fruitsCount}
-                allCount={allCount}
-                scopeDisabled={pending}
-              />
-              <p className={styles.sourceNote}>
-                {formatCount(total)} Treffer · {formatCount(spots.length)} Spots ·{" "}
-                {source === "supabase" ? "Live" : "Demo"}
-                {pending ? " · lädt …" : ""}
-              </p>
-              {returnToList && viewMode === "map" && (
-                <div className={styles.mapJumpBtns}>
-                  <button
-                    type="button"
-                    className={styles.jumpBtn}
-                    onClick={() => setViewMode("list")}
-                  >
-                    Zurück zur Übersicht
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.jumpBtnWorld}
-                    onClick={backToWorld}
-                  >
-                    Weltkarte
-                  </button>
-                </div>
-              )}
+            <p className={styles.chromeTitle}>
+              Suche nach Eigenschaften der Früchte
+            </p>
+            <div className={styles.chromeColumns}>
+              <div className={styles.chromeLeft}>
+                <FilterAccordion
+                  open={filterOpen}
+                  onOpenChange={setFilterOpen}
+                  selectedDimension={dimension}
+                  onSelectDimension={selectDimension}
+                />
+                {error && <p className={styles.empty}>{error}</p>}
+              </div>
+              <div className={styles.chromeRight}>
+                <ViewModeAccordion
+                  open={viewOpen}
+                  onOpenChange={setViewOpen}
+                  mode={viewMode}
+                  onModeChange={changeViewMode}
+                  scope={scope}
+                  onScopeChange={setScope}
+                  fruitsCount={fruitsCount}
+                  allCount={allCount}
+                  scopeDisabled={pending}
+                />
+                <p className={styles.sourceNote}>
+                  {formatCount(total)} Treffer · {formatCount(spots.length)} Spots ·{" "}
+                  {source === "supabase" ? "Live" : "Demo"}
+                  {pending ? " · lädt …" : ""}
+                </p>
+                {returnToList && viewMode === "map" && (
+                  <div className={styles.mapJumpBtns}>
+                    <button
+                      type="button"
+                      className={styles.jumpBtn}
+                      onClick={() => setViewMode("list")}
+                    >
+                      Zurück zur Übersicht
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.jumpBtnWorld}
+                      onClick={backToWorld}
+                    >
+                      Weltkarte
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

@@ -82,18 +82,47 @@
   z-index: 2;
 }
 
-/* Strikt zweispaltig: links Filter, rechts Ansicht & Treffer */
+/* Titel + zweispaltig: links Filter, rechts Ansicht & Treffer */
 .chromeTop {
   position: absolute;
-  top: 0.75rem;
+  top: 0.55rem;
   left: 0.75rem;
   right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.chromeTitle {
+  margin: 0;
+  padding: 0.2rem 0.55rem;
+  width: fit-content;
+  max-width: min(100%, 22rem);
+  align-self: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(10px) saturate(1.35);
+  -webkit-backdrop-filter: blur(10px) saturate(1.35);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+}
+
+.chromeColumns {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
-  pointer-events: none;
+  width: 100%;
 }
 
 .chromeLeft,

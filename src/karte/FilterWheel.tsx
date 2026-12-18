@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { FilterKey, FilterValue } from "@/lib/filters";
 import {
+  dialCaption,
   wheelCategoryById,
   type WheelFineOption,
   type WheelMainId,
@@ -118,7 +119,7 @@ export function FilterWheel({
       category.fine.map((f) => ({
         id: f.id,
         label: f.label,
-        description: `${category.label}: ${f.label}`,
+        description: dialCaption(category, f.label),
         frameColor: category.color,
         valueColor: f.valueColor,
         glyph: f.label.replace(/[^A-Za-zÄÖÜäöüß0-9]/g, "").slice(0, 2) || "·",
@@ -493,10 +494,9 @@ export function FilterWheel({
           </div>
 
           <div className="fruit-filter-dial-copy">
-            <p className="fruit-filter-dial-mode" style={{ color: frameColor }}>
-              {category.label}
+            <p className="fruit-filter-dial-desc" style={{ color: frameColor }}>
+              {live?.description}
             </p>
-            <p className="fruit-filter-dial-desc">{live?.description}</p>
           </div>
 
           <div

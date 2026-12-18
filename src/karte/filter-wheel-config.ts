@@ -23,6 +23,8 @@ export type WheelFineOption = {
 export type WheelMainCategory = {
   id: WheelMainId;
   label: string;
+  /** Natürliche Phrase fürs Wählrad, z. B. „Fruchtfarbe“ */
+  phraseLabel: string;
   description: string;
   /** Rahmen-/Hauptfarbe der Dimension */
   color: string;
@@ -49,6 +51,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "color",
     label: "Farbe",
+    phraseLabel: "Fruchtfarbe",
     description: "Fruchtfarbe wählen",
     color: DIMENSION_COLORS.color,
     glyph: "Fa",
@@ -69,6 +72,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "taste",
     label: "Geschmack",
+    phraseLabel: "Geschmack",
     description: "Geschmacksprofil fein abstimmen",
     color: DIMENSION_COLORS.taste,
     glyph: "Ge",
@@ -89,6 +93,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "usda_zones",
     label: "USDA-Zone",
+    phraseLabel: "USDA-Zone",
     description: "Kälte- & Frosthärte (USDA-Winterhärtezone)",
     color: DIMENSION_COLORS.usda_zones,
     glyph: "US",
@@ -109,6 +114,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "use",
     label: "Verwendung",
+    phraseLabel: "Verwendung",
     description: "Kulinarische Nutzung",
     color: DIMENSION_COLORS.use,
     glyph: "Ve",
@@ -127,6 +133,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "growth_form",
     label: "Wuchsform",
+    phraseLabel: "Wuchsform",
     description: "Wuchsform der Pflanze",
     color: DIMENSION_COLORS.growth_form,
     glyph: "Wu",
@@ -143,6 +150,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "size",
     label: "Größe",
+    phraseLabel: "Größe",
     description: "Fruchtgröße in cm",
     color: DIMENSION_COLORS.size,
     glyph: "Gr",
@@ -158,6 +166,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "rarity",
     label: "Seltenheit",
+    phraseLabel: "Seltenheit",
     description: "Seltenheit / Häufigkeit",
     color: DIMENSION_COLORS.rarity,
     glyph: "Se",
@@ -173,6 +182,7 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
   {
     id: "shelf_life",
     label: "Haltbarkeit",
+    phraseLabel: "Haltbarkeit",
     description: "Lagerdauer",
     color: DIMENSION_COLORS.shelf_life,
     glyph: "Ha",
@@ -191,6 +201,15 @@ export const PREFILTER_DIMS = WHEEL_MAIN;
 
 export function wheelCategoryById(id: WheelMainId): WheelMainCategory {
   return WHEEL_MAIN.find((c) => c.id === id) ?? WHEEL_MAIN[0];
+}
+
+/** Wählrad-Untertitel: „Fruchtfarbe: blau“, „Geschmack: süß“, … */
+export function dialCaption(category: WheelMainCategory, fineLabel: string): string {
+  const value =
+    fineLabel.length > 0
+      ? fineLabel.charAt(0).toLocaleLowerCase("de-DE") + fineLabel.slice(1)
+      : fineLabel;
+  return `${category.phraseLabel}: ${value}`;
 }
 
 export type ActiveFilterChip = {
