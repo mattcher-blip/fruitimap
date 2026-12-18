@@ -5,6 +5,7 @@
  * - Filter über species_profiles / Taxonomie / Regionen
  */
 
+import { colorsMatchFilter } from "@/lib/fruit-colors";
 import type { SearchState } from "@/lib/filters";
 import { getSteckbriefById, listSteckbriefe } from "@/lib/species";
 
@@ -202,8 +203,10 @@ export function filterSpots(spots: FruitSpot[], search: SearchState): FruitSpot[
       }
     }
     if (typeof f.color === "string" && f.color) {
-      const c = f.color.toLowerCase();
-      if (!steckbrief?.profile.colors.some((x) => x.toLowerCase().includes(c))) {
+      if (
+        !steckbrief ||
+        !colorsMatchFilter(steckbrief.profile.colors, f.color)
+      ) {
         return false;
       }
     }

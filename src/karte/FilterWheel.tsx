@@ -20,7 +20,10 @@ type DialItem = {
   id: string;
   label: string;
   description: string;
-  color: string;
+  /** Dimension-Rahmenfarbe */
+  frameColor: string;
+  /** Feinwert-Signetfarbe */
+  valueColor: string;
   glyph: string;
 };
 
@@ -116,7 +119,8 @@ export function FilterWheel({
         id: f.id,
         label: f.label,
         description: `${category.label}: ${f.label}`,
-        color: category.color,
+        frameColor: category.color,
+        valueColor: f.valueColor,
         glyph: f.label.replace(/[^A-Za-zÄÖÜäöüß0-9]/g, "").slice(0, 2) || "·",
       })),
     [category],
@@ -411,9 +415,14 @@ export function FilterWheel({
   }, [angle, items, step]);
 
   const hostClass = ["fruit-filter-wheel-host", className].filter(Boolean).join(" ");
+  const frameColor = category.color;
+  const liveValueColor = live?.valueColor ?? frameColor;
 
   return (
-    <div className={hostClass}>
+    <div
+      className={hostClass}
+      style={{ ["--dial-frame" as string]: frameColor }}
+    >
       <div
         className={
           collapsed ? "fruit-filter-dial is-collapsed" : "fruit-filter-dial"
@@ -438,7 +447,7 @@ export function FilterWheel({
 
           <p
             className="fruit-filter-dial-label"
-            style={{ color: live?.color }}
+            style={{ color: liveValueColor }}
             aria-live="polite"
           >
             {live?.label}
@@ -456,8 +465,8 @@ export function FilterWheel({
                 style={
                   index === liveIndex
                     ? {
-                        background: item.color,
-                        boxShadow: `0 0 0 3px ${item.color}33`,
+                        background: item.valueColor,
+                        boxShadow: `0 0 0 3px ${item.valueColor}33`,
                       }
                     : undefined
                 }
@@ -466,7 +475,9 @@ export function FilterWheel({
           </div>
 
           <div className="fruit-filter-dial-copy">
-            <p className="fruit-filter-dial-mode">{category.label}</p>
+            <p className="fruit-filter-dial-mode" style={{ color: frameColor }}>
+              {category.label}
+            </p>
             <p className="fruit-filter-dial-desc">{live?.description}</p>
           </div>
 
@@ -528,7 +539,8 @@ export function FilterWheel({
                     }
                     style={{
                       transform: `rotate(${deg}deg) translateY(calc(-1 * var(--fruit-dial-dot))) rotate(${-(deg + angle)}deg)`,
-                      ["--dial-color" as string]: item.color,
+                      ["--dial-frame" as string]: item.frameColor,
+                      ["--dial-color" as string]: item.valueColor,
                     }}
                     onClick={(event) => {
                       if (collapsed) return;

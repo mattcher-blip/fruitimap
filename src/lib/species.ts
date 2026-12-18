@@ -93,6 +93,14 @@ export type SpeciesProfile = {
   rarity: RarityLevel | null;
   unique_feature: string | null;
   related_species_ids: string[];
+  /** Sammler-/Kultur-Felder (optional — anzeigen wenn vorhanden) */
+  years_to_fruit?: number | null;
+  self_fertile?: boolean | null;
+  seed_type?: "recalcitrant" | "orthodox" | "intermediate" | null;
+  germination_days_min?: number | null;
+  germination_days_max?: number | null;
+  germination_rate_pct?: number | null;
+  fruiting_season?: string | null;
 };
 
 export type SpeciesMedia = {
@@ -236,6 +244,13 @@ export const DEMO_STECKBRIEFE: SpeciesSteckbrief[] = [
       rarity: "common",
       unique_feature: "Tausende Sorten mit extrem breitem Geschmacksspektrum",
       related_species_ids: ["sp-pyrus-communis"],
+      years_to_fruit: 4,
+      self_fertile: false,
+      seed_type: "orthodox",
+      germination_days_min: 60,
+      germination_days_max: 120,
+      germination_rate_pct: 55,
+      fruiting_season: "August–Oktober",
     },
     regions: [
       {

@@ -3,6 +3,7 @@
  * Treffer verknüpfen species_id mit Steckbrief, Karte, Notizen, Wishlist, Rezepte/Pairing.
  */
 
+import { colorsMatchFilter } from "@/lib/fruit-colors";
 import { listSteckbriefe, type SpeciesSteckbrief } from "@/lib/species";
 import type { SearchState } from "@/lib/filters";
 
@@ -163,9 +164,7 @@ export function filterScanMatches(
       if (!f.growth_form.some((g) => p.growth_forms.includes(g as never))) return false;
     }
     if (typeof f.color === "string" && f.color) {
-      if (!p.colors.some((c) => c.toLowerCase().includes(f.color!.toString().toLowerCase()))) {
-        return false;
-      }
+      if (!colorsMatchFilter(p.colors, f.color)) return false;
     }
     if (Array.isArray(f.taste) && f.taste.length > 0) {
       if (!f.taste.some((t) => p.tastes.includes(t))) return false;

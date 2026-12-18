@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SearchState } from "@/lib/filters";
+import { colorFilterTokens, colorsMatchFilter } from "@/lib/fruit-colors";
 import {
   getSteckbriefById,
   listSteckbriefe,
@@ -210,9 +211,8 @@ function applyDemoFilters(
     if (typeof f.rarity === "string" && f.rarity) {
       if (item.profile.rarity !== f.rarity) return false;
     }
-    if (typeof f.color === "string" && f.color) {
-      const c = f.color.toLowerCase();
-      if (!item.profile.colors.some((x) => x.toLowerCase().includes(c))) return false;
+  if (typeof f.color === "string" && f.color) {
+    if (!colorsMatchFilter(item.profile.colors, f.color)) return false;
     }
     if (typeof f.use === "string" && f.use) {
       if (!item.profile.uses.some((u) => u.toLowerCase().includes(f.use!.toString().toLowerCase()))) {
@@ -330,7 +330,13 @@ function applySearchFilters(
     next = next.ilike("distribution", `%${f.distribution}%`);
   }
   if (typeof f.color === "string" && f.color) {
-    next = next.contains("colors", [f.color]);
+    // Aliase (rot/red/…) — overlaps trifft jeden Token im colors-Array
+    const tokens = colorFilterTokens(f.color);
+    if (tokens.length === 1) {
+      next = next.contains("colors", [tokens[0]]);
+    } else if (tokens.length > 1) {
+      next = next.overlaps("colors", tokens);
+    }
   }
   if (typeof f.use === "string" && f.use) {
     next = next.contains("uses", [f.use]);
