@@ -6,7 +6,7 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const INAT_SLEEP_MS = 1100;
@@ -22,6 +22,12 @@ type CliOptions = {
 type SpeciesRow = {
   id: string;
   scientific_name: string;
+};
+
+type MediaMiss = {
+  speciesId: string;
+  scientificName: string;
+  offset: number;
 };
 
 type MediaHit = {
@@ -348,6 +354,91 @@ async function upsertMedia(
   }
 }
 
+function csvCell(value: string | number): string {
+  const text = String(value);
+  if (/[",\n\r]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
+  return text;
+}
+
+function parseMissCsv(raw: string): MediaMiss[] {
+  const lines = raw.split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length <= 1) return [];
+  return lines.slice(1).flatMap((line) => {
+    const cells: string[] = [];
+    let current = "";
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') {
+          current += '"';
+          i += 1;
+        } else if (ch === '"') {
+          quoted = false;
+        } else {
+          current += ch;
+        }
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === ",") {
+        cells.push(current);
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    cells.push(current);
+    const [speciesId, scientificName, offsetRaw] = cells;
+    const offset = Number(offsetRaw);
+    if (!speciesId || !scientificName || !Number.isFinite(offset)) return [];
+    return [{ speciesId, scientificName, offset }];
+  });
+}
+
+function writeMissCsv(processedIds: Set<string>, misses: MediaMiss[]) {
+  const dir = resolve(process.cwd(), "logs");
+  const file = resolve(dir, "media-misses.csv");
+  mkdirSync(dir, { recursive: true });
+  const previous = existsSync(file) ? parseMissCsv(readFileSync(file, "utf8")) : [];
+  const kept = previous.filter((row) => !processedIds.has(row.speciesId));
+  const merged = [...kept, ...misses];
+  const body = [
+    "species_id,scientific_name,offset",
+    ...merged.map(
+      (row) =>
+        `${csvCell(row.speciesId)},${csvCell(row.scientificName)},${csvCell(row.offset)}`,
+    ),
+  ].join("\n");
+  writeFileSync(file, `${body}\n`, "utf8");
+}
+
+async function upsertMediaGap(
+  sb: SupabaseClient,
+  speciesId: string,
+  scientificName: string,
+) {
+  const { error } = await sb.from("species_media_gaps").upsert(
+    {
+      species_id: speciesId,
+      scientific_name: scientificName,
+      status: "missing",
+      checked_sources: ["inaturalist", "wikimedia"],
+      last_checked_at: new Date().toISOString(),
+    },
+    { onConflict: "species_id" },
+  );
+  if (error) {
+    throw new Error(`Gap-Upsert fehlgeschlagen: ${error.message}`);
+  }
+}
+
+async function clearMediaGap(sb: SupabaseClient, speciesId: string) {
+  const { error } = await sb.from("species_media_gaps").delete().eq("species_id", speciesId);
+  if (error) {
+    throw new Error(`Gap-Löschen fehlgeschlagen: ${error.message}`);
+  }
+}
+
 async function speciesHasCover(sb: SupabaseClient, speciesId: string): Promise<boolean> {
   const { data, error } = await sb
     .from("species_media")
@@ -406,20 +497,32 @@ async function main() {
 
   let found = 0;
   let missed = 0;
+  const processedIds = new Set<string>();
+  const misses: MediaMiss[] = [];
   for (const row of species) {
+    processedIds.add(row.id);
     const hit = await resolveHit(row.scientific_name, synonyms.get(row.id) ?? []);
     if (!hit) {
       missed += 1;
+      await upsertMediaGap(sb, row.id, row.scientific_name);
+      misses.push({
+        speciesId: row.id,
+        scientificName: row.scientific_name,
+        offset: options.offset,
+      });
       console.log(`— ${row.scientific_name}: kein freies Fruchtfoto`);
       continue;
     }
     const isCover = !(await speciesHasCover(sb, row.id));
     await upsertMedia(sb, row.id, hit, isCover);
+    await clearMediaGap(sb, row.id);
     found += 1;
     console.log(
       `✓ ${row.scientific_name}: ${hit.source} ${hit.license}${hit.needsReview ? " · Review" : ""}`,
     );
   }
+
+  writeMissCsv(processedIds, misses);
 
   console.log(
     `Fertig. Offset ${options.offset}, Limit ${options.limit}, Treffer ${found}, ohne Foto ${missed}.`,
