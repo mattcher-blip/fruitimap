@@ -63,7 +63,7 @@ export function BookLeafActions({
     <div className={styles.actions} aria-label="Merklisten">
       <button
         type="button"
-        className={isBookmarked ? `${styles.actionBtn} ${styles.actionOn}` : styles.actionBtn}
+        className={`${styles.actionBtn} ${styles.actionBookmark}${isBookmarked ? ` ${styles.actionOn}` : ""}`}
         aria-pressed={isBookmarked}
         onClick={toggleBookmark}
       >
@@ -71,7 +71,7 @@ export function BookLeafActions({
       </button>
       <button
         type="button"
-        className={styles.actionBtn}
+        className={`${styles.actionBtn} ${styles.actionJump}`}
         disabled={!bookmark}
         onClick={() => {
           if (!bookmark) return;
@@ -83,7 +83,7 @@ export function BookLeafActions({
       </button>
       <button
         type="button"
-        className={onWishlist ? `${styles.actionBtn} ${styles.actionOn}` : styles.actionBtn}
+        className={`${styles.actionBtn} ${styles.actionWish}${onWishlist ? ` ${styles.actionOn}` : ""}`}
         aria-pressed={onWishlist}
         disabled={busy}
         onClick={() => void toggleWish()}
@@ -92,7 +92,7 @@ export function BookLeafActions({
       </button>
       <button
         type="button"
-        className={styles.actionBtn}
+        className={`${styles.actionBtn} ${styles.actionMap}`}
         onClick={() => {
           void (async () => {
             const stream = readBookStreamState();

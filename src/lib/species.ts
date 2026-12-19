@@ -112,10 +112,14 @@ export type SpeciesMedia = {
   url: string;
   caption: string | null;
   is_primary: boolean;
+  is_cover?: boolean;
   source_name?: string | null;
+  source?: string | null;
+  external_id?: string | null;
   license?: string | null;
   attribution?: string | null;
   taxon_id?: string | null;
+  needs_review?: boolean;
 };
 
 /** Aggregierte Steckbrief-Ansicht (Join über Schema-Tabellen). */

@@ -16,6 +16,7 @@ import {
   resolveDataTier,
   resolveReviewStatus,
 } from "@/lib/data-tiers";
+import { isPhotoMediaType } from "@/lib/fruit-media";
 import { getSamplePage } from "@/lib/sample-pages";
 import { BookLeafActions } from "./BookLeafActions";
 import { useBookReaderNav } from "./BookReaderContext";
@@ -78,9 +79,7 @@ export function ArtSteckbrief({
     ? resolveFruitColorBar(profile.colors)
     : "rgba(186, 214, 240, 0.42)";
   const usda = new Set(profile.usda_hardiness_zones);
-  const hasPhoto = media.some(
-    (item) => item.media_type === "image" || item.media_type === "illustration",
-  );
+  const hasPhoto = media.some((item) => isPhotoMediaType(item.media_type));
   const dataTier = resolveDataTier(species.scientific_name, profile.data_tier);
   const reviewStatus = resolveReviewStatus(profile, profile.review_status);
   const gaps = missingTraits(profile, hasPhoto);
@@ -138,23 +137,19 @@ export function ArtSteckbrief({
 
       <header className={styles.leafHead}>
         <div className={styles.headTop}>
-          {sample ? (
-            <p className={styles.sampleBadge}>Musterseite</p>
-          ) : (
-            <p className={styles.pageKicker}>
-              {meta.pageNumber > 0 ? (
-                <>
-                  Seite {formatCount(meta.pageNumber)}
-                  <span> / {formatCount(meta.pageCount)}</span>
-                </>
-              ) : (
-                <>
-                  Außerhalb des Filters
-                  <span> · {formatCount(meta.pageCount)} Treffer</span>
-                </>
-              )}
-            </p>
-          )}
+          <p className={styles.pageKicker}>
+            {meta.pageNumber > 0 ? (
+              <>
+                Seite {formatCount(meta.pageNumber)}
+                <span> / {formatCount(meta.pageCount)}</span>
+              </>
+            ) : (
+              <>
+                Außerhalb des Filters
+                <span> · {formatCount(meta.pageCount)} Treffer</span>
+              </>
+            )}
+          </p>
         </div>
         <p className={styles.kicker}>
           {family.scientific_name}
@@ -164,13 +159,6 @@ export function ArtSteckbrief({
         <h1 className={styles.title}>{species.scientific_name}</h1>
         {species.authorship && <p className={styles.author}>{species.authorship}</p>}
       </header>
-
-      {interactive && (
-        <BookLeafActions
-          speciesId={species.id}
-          scientificName={species.scientific_name}
-        />
-      )}
 
       {!sample && (
         <>
@@ -357,6 +345,13 @@ export function ArtSteckbrief({
           )}
         </div>
       </details>
+
+      {interactive && (
+        <BookLeafActions
+          speciesId={species.id}
+          scientificName={species.scientific_name}
+        />
+      )}
 
       <footer className={styles.leafFoot}>
         {meta.prevId ? (

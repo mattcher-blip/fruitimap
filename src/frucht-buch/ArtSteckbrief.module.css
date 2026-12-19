@@ -85,7 +85,6 @@
 
 .pageKicker,
 .kicker,
-.sampleBadge,
 .miniLabel,
 .traitLabel,
 .pageLink,
@@ -106,18 +105,6 @@
 .pageKicker span {
   letter-spacing: 0.08em;
   color: var(--leaf-muted);
-}
-
-.sampleBadge {
-  margin: 0;
-  padding: 0.18rem 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--leaf-accent) 55%, transparent);
-  border-radius: 0.25rem;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--leaf-accent);
 }
 
 .kicker {
@@ -200,6 +187,25 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--leaf-muted);
+}
+
+.plateCaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.55rem;
+}
+
+.plateReview {
+  padding: 0.08rem 0.38rem;
+  border: 1px solid color-mix(in srgb, var(--leaf-accent) 40%, transparent);
+  border-radius: 0.25rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--leaf-accent);
 }
 
 .fallback {

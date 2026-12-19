@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
 import type { SpeciesMedia } from "@/lib/species";
 import styles from "./ArtSteckbrief.module.css";
 
@@ -8,27 +9,6 @@ type FruitPlateProps = {
   media: SpeciesMedia[];
   scientificName: string;
 };
-
-function isUsableImageUrl(url: string): boolean {
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-function pickPlate(media: SpeciesMedia[]): SpeciesMedia | null {
-  const usable = media.filter(
-    (item) =>
-      (item.media_type === "image" || item.media_type === "illustration") &&
-      isUsableImageUrl(item.url),
-  );
-  return usable.find((item) => item.is_primary) ?? usable[0] ?? null;
-}
 
 function BotanicalFallback({ scientificName }: { scientificName: string }) {
   return (
@@ -55,12 +35,14 @@ function BotanicalFallback({ scientificName }: { scientificName: string }) {
 }
 
 export function FruitPlate({ media, scientificName }: FruitPlateProps) {
-  const plate = pickPlate(media);
+  const plate = pickFruitPlate(media);
   const [failed, setFailed] = useState(false);
 
   if (!plate || failed) {
     return <BotanicalFallback scientificName={scientificName} />;
   }
+
+  const credit = fruitPlateCredit(plate);
 
   return (
     <figure className={styles.plate}>
@@ -71,9 +53,12 @@ export function FruitPlate({ media, scientificName }: FruitPlateProps) {
         alt={plate.caption || scientificName}
         onError={() => setFailed(true)}
       />
-      {(plate.caption || plate.attribution || plate.license) && (
+      {(credit || plate.needs_review) && (
         <figcaption className={styles.plateCaption}>
-          {[plate.caption, plate.attribution, plate.license].filter(Boolean).join(" · ")}
+          {credit}
+          {plate.needs_review ? (
+            <span className={styles.plateReview}>Beleg prüfen</span>
+          ) : null}
         </figcaption>
       )}
     </figure>

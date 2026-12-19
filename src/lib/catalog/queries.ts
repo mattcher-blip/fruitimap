@@ -17,6 +17,7 @@ import {
   type RarityLevel,
   type SpeciesSteckbrief,
 } from "@/lib/species";
+import { isPhotoMediaType, PHOTO_MEDIA_TYPES } from "@/lib/fruit-media";
 import { applySamplePageOverlay } from "@/lib/sample-pages";
 import { getSupabaseEnvDiagnostics } from "@/lib/supabase/env";
 import {
@@ -413,9 +414,7 @@ function toListItem(
 }
 
 function demoToListItem(item: SpeciesSteckbrief, search: SearchState): SpeciesListItem {
-  const hasPhoto = item.media.some(
-    (m) => m.media_type === "image" || m.media_type === "illustration",
-  );
+  const hasPhoto = item.media.some((m) => isPhotoMediaType(m.media_type));
   return {
     id: item.species.id,
     scientificName: item.species.scientific_name,
@@ -581,7 +580,7 @@ function applyPhotoFilter(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
   if (!photoOnly) return query;
-  return query.in("species.species_media.media_type", ["image", "illustration"]);
+  return query.in("species.species_media.media_type", [...PHOTO_MEDIA_TYPES]);
 }
 
 function profileSelect(photoJoin: boolean): string {
@@ -614,7 +613,7 @@ async function speciesIdsWithPhoto(
       .from("species_media")
       .select("species_id")
       .in("species_id", chunk)
-      .in("media_type", ["image", "illustration"]);
+      .in("media_type", [...PHOTO_MEDIA_TYPES]);
     if (error) throw new Error(`Medien-Laden fehlgeschlagen: ${error.message}`);
     for (const row of data ?? []) found.add(row.species_id as string);
   }
@@ -672,7 +671,7 @@ export async function getTraitCoverage(
   const photoRes = await sb
     .from("species_media")
     .select("species_id", { count: "exact", head: true })
-    .in("media_type", ["image", "illustration"]);
+    .in("media_type", [...PHOTO_MEDIA_TYPES]);
   if (!photoRes.error) withPhoto = photoRes.count ?? 0;
 
   let tier1 = 0;
@@ -1335,12 +1334,20 @@ export async function getSteckbriefLive(
     sb
       .from("species_media")
       .select(
-        "id, species_id, media_type, url, caption, is_primary, sort_order, source_name, license, attribution, taxon_id",
+        "id, species_id, media_type, url, caption, is_primary, is_cover, sort_order, source, source_name, external_id, license, attribution, taxon_id, needs_review",
       )
       .eq("species_id", speciesId)
       .order("sort_order", { ascending: true })
       .then(async (res) => {
         if (!res.error) return res;
+        const provenance = await sb
+          .from("species_media")
+          .select(
+            "id, species_id, media_type, url, caption, is_primary, sort_order, source_name, license, attribution, taxon_id",
+          )
+          .eq("species_id", speciesId)
+          .order("sort_order", { ascending: true });
+        if (!provenance.error) return provenance;
         return sb
           .from("species_media")
           .select("id, species_id, media_type, url, caption, is_primary, sort_order")
@@ -1456,10 +1463,14 @@ export async function getSteckbriefLive(
         url: string;
         caption: string | null;
         is_primary: boolean;
+        is_cover?: boolean | null;
+        source?: string | null;
         source_name?: string | null;
+        external_id?: string | null;
         license?: string | null;
         attribution?: string | null;
         taxon_id?: string | null;
+        needs_review?: boolean | null;
       };
       return {
         id: m.id,
@@ -1468,10 +1479,14 @@ export async function getSteckbriefLive(
         url: m.url ?? "",
         caption: m.caption ?? null,
         is_primary: Boolean(m.is_primary),
+        is_cover: Boolean(m.is_cover),
+        source: m.source ?? null,
         source_name: m.source_name ?? null,
+        external_id: m.external_id ?? null,
         license: m.license ?? null,
         attribution: m.attribution ?? null,
         taxon_id: m.taxon_id ?? null,
+        needs_review: m.needs_review ?? undefined,
       };
     }),
     related: (relatedRes.data ?? []).map((r) => ({
