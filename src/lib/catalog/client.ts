@@ -2,6 +2,8 @@
 
 import type { FoodScope } from "./scope";
 import type {
+  BookLeafMeta,
+  BookPageRef,
   CatalogSearchResult,
   CatalogSpotResult,
   ScopeCounts,
@@ -41,6 +43,9 @@ export async function fetchCatalogSearch(params: {
       scope: params.scope,
       query: params.search.query,
       filters: params.search.filters,
+      photoOnly: Boolean(params.search.photoOnly),
+      speciesIds: params.search.speciesIds,
+      traitMode: params.search.traitMode ?? "resilient",
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 24,
     }),
@@ -59,6 +64,11 @@ export async function fetchCatalogSpots(params: {
     filters: JSON.stringify(params.search.filters ?? {}),
     pageSize: String(params.pageSize ?? 80),
   });
+  if (params.search.photoOnly) qs.set("photo", "1");
+  if (params.search.traitMode === "strict") qs.set("traits", "strict");
+  if (params.search.speciesIds?.length) {
+    qs.set("ids", params.search.speciesIds.join(","));
+  }
   if (params.speciesId) qs.set("species", params.speciesId);
   return getJson<CatalogSpotResult>(`/api/catalog/spots?${qs.toString()}`);
 }
@@ -90,6 +100,18 @@ export async function fetchIdentify(params: {
 export async function fetchSteckbrief(speciesId: string): Promise<{
   data: SpeciesSteckbrief;
   source: string;
+  meta: BookLeafMeta;
 }> {
   return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}`);
+}
+
+export async function fetchBookPage(
+  page: number,
+  fruitLeaf = true,
+): Promise<BookPageRef> {
+  const qs = new URLSearchParams({
+    page: String(page),
+    scope: fruitLeaf ? "fruits" : "all",
+  });
+  return getJson(`/api/catalog/book-page?${qs.toString()}`);
 }

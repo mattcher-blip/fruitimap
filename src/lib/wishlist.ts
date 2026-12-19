@@ -233,6 +233,25 @@ export async function updateWishlistItem(
   return updated;
 }
 
+export async function toggleSpeciesWishlist(speciesId: string): Promise<boolean> {
+  const items = await listWishlist();
+  const existing = items.filter((item) => item.species_id === speciesId);
+  if (existing.length > 0) {
+    for (const item of existing) {
+      await deleteWishlistItem(item.id);
+    }
+    return false;
+  }
+  await createWishlistItem({
+    species_id: speciesId,
+    notes: "",
+    priority: 2,
+    wish_type: "fruit",
+    status: "wanted",
+  });
+  return true;
+}
+
 export async function deleteWishlistItem(id: string): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   if (supabase && isSupabaseConfigured()) {

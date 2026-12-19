@@ -1,0 +1,344 @@
+"use client";
+
+import { useState } from "react";
+import {
+  TASTE_OPTIONS,
+  USDA_ZONE_OPTIONS,
+  type FilterValue,
+  type SearchState,
+} from "@/lib/filters";
+import { formatCount } from "@/lib/catalog/scope";
+import type { TraitCoverage } from "@/lib/catalog/types";
+import { hasSparseTraitFilter } from "@/lib/data-tiers";
+import type { BookBookmark } from "./book-storage";
+import styles from "./book-catalog-bar.module.css";
+
+const COLOR_CHIPS = [
+  { value: "rot", label: "Rot" },
+  { value: "orange", label: "Orange" },
+  { value: "gelb", label: "Gelb" },
+  { value: "grün", label: "Grün" },
+  { value: "blau", label: "Blau" },
+  { value: "violett", label: "Violett" },
+  { value: "braun", label: "Braun" },
+  { value: "weiß", label: "Weiß" },
+  { value: "schwarz", label: "Schwarz" },
+] as const;
+
+type ChipMenu = "color" | "taste" | "usda" | null;
+
+type BookCatalogBarProps = {
+  search: SearchState;
+  onSearchChange: (next: SearchState) => void;
+  bookmark: BookBookmark | null;
+  wishlistIds: string[];
+  bookmarkOnly: boolean;
+  wishlistOnly: boolean;
+  onBookmarkOnly: (next: boolean) => void;
+  onWishlistOnly: (next: boolean) => void;
+  onShowOnMap: () => void;
+  coverage?: TraitCoverage | null;
+};
+
+function colorLabel(value: FilterValue | undefined): string {
+  if (typeof value !== "string" || !value) return "Farbe";
+  const hit = COLOR_CHIPS.find((c) => c.value === value);
+  return hit ? `Farbe · ${hit.label}` : `Farbe · ${value}`;
+}
+
+function tasteLabel(value: FilterValue | undefined): string {
+  if (!Array.isArray(value) || value.length === 0) return "Geschmack";
+  const labels = value
+    .map((v) => TASTE_OPTIONS.find((o) => o.value === v)?.label ?? v)
+    .join(", ");
+  return `Geschmack · ${labels}`;
+}
+
+function usdaLabel(value: FilterValue | undefined): string {
+  if (!Array.isArray(value) || value.length === 0) return "USDA";
+  return `USDA · ${value.join(", ")}`;
+}
+
+export function BookCatalogBar({
+  search,
+  onSearchChange,
+  bookmark,
+  wishlistIds,
+  bookmarkOnly,
+  wishlistOnly,
+  onBookmarkOnly,
+  onWishlistOnly,
+  onShowOnMap,
+  coverage,
+}: BookCatalogBarProps) {
+  const [menu, setMenu] = useState<ChipMenu>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const color = typeof search.filters.color === "string" ? search.filters.color : "";
+  const tastes = Array.isArray(search.filters.taste) ? search.filters.taste : [];
+  const zones = Array.isArray(search.filters.usda_zones)
+    ? search.filters.usda_zones
+    : [];
+  const family =
+    typeof search.filters.family === "string" ? search.filters.family : "";
+  const genus = typeof search.filters.genus === "string" ? search.filters.genus : "";
+  const countries =
+    typeof search.filters.countries === "string" ? search.filters.countries : "";
+
+  function patch(partial: Partial<SearchState>) {
+    onSearchChange({ ...search, ...partial });
+  }
+
+  function setFilter(key: "color" | "taste" | "usda_zones" | "family" | "genus" | "countries", value: FilterValue | undefined) {
+    const filters = { ...search.filters };
+    if (
+      value == null ||
+      value === "" ||
+      (Array.isArray(value) && value.length === 0)
+    ) {
+      delete filters[key];
+    } else {
+      filters[key] = value;
+    }
+    onSearchChange({ ...search, filters });
+  }
+
+  return (
+    <section className={styles.bar} aria-label="Suche und Filter">
+      <div className={styles.row}>
+        <label className={styles.searchWrap}>
+          <span className={styles.srOnly}>Schnellsuche</span>
+          <input
+            className={styles.search}
+            type="search"
+            value={search.query}
+            onChange={(e) => patch({ query: e.target.value })}
+            placeholder="Art, Trivialname, Synonym …"
+            autoComplete="off"
+          />
+        </label>
+        <button type="button" className={styles.mapBtn} onClick={onShowOnMap}>
+          Auf Karte zeigen
+        </button>
+      </div>
+
+      <div className={styles.chips} role="toolbar" aria-label="Schnellfilter">
+        <button
+          type="button"
+          className={color ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          aria-expanded={menu === "color"}
+          onClick={() => setMenu((m) => (m === "color" ? null : "color"))}
+        >
+          {colorLabel(search.filters.color)}
+        </button>
+        <button
+          type="button"
+          className={
+            tastes.length ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-expanded={menu === "taste"}
+          onClick={() => setMenu((m) => (m === "taste" ? null : "taste"))}
+        >
+          {tasteLabel(search.filters.taste)}
+        </button>
+        <button
+          type="button"
+          className={
+            zones.length ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-expanded={menu === "usda"}
+          onClick={() => setMenu((m) => (m === "usda" ? null : "usda"))}
+        >
+          {usdaLabel(search.filters.usda_zones)}
+        </button>
+        <button
+          type="button"
+          className={
+            search.photoOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-pressed={Boolean(search.photoOnly)}
+          onClick={() => patch({ photoOnly: !search.photoOnly })}
+        >
+          Nur mit Foto
+        </button>
+        <button
+          type="button"
+          className={
+            search.traitMode !== "strict"
+              ? `${styles.chip} ${styles.chipActive}`
+              : styles.chip
+          }
+          aria-pressed={search.traitMode !== "strict"}
+          onClick={() =>
+            patch({
+              traitMode: search.traitMode === "strict" ? "resilient" : "strict",
+            })
+          }
+        >
+          {search.traitMode === "strict"
+            ? "Ungeprüfte Merkmale zeigen"
+            : "Ungeprüfte Merkmale sichtbar"}
+        </button>
+        <button
+          type="button"
+          className={
+            bookmarkOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-pressed={bookmarkOnly}
+          disabled={!bookmark}
+          title={bookmark ? bookmark.scientificName : "Noch kein Lesezeichen"}
+          onClick={() => onBookmarkOnly(!bookmarkOnly)}
+        >
+          Lesezeichen
+        </button>
+        <button
+          type="button"
+          className={
+            wishlistOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-pressed={wishlistOnly}
+          disabled={wishlistIds.length === 0}
+          onClick={() => onWishlistOnly(!wishlistOnly)}
+        >
+          Wunschliste
+        </button>
+        <button
+          type="button"
+          className={moreOpen ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((v) => !v)}
+        >
+          Mehr Filter
+        </button>
+      </div>
+
+      {menu === "color" && (
+        <div className={styles.menu} role="listbox" aria-label="Farbe">
+          {COLOR_CHIPS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              role="option"
+              aria-selected={color === opt.value}
+              className={
+                color === opt.value
+                  ? `${styles.menuBtn} ${styles.menuBtnActive}`
+                  : styles.menuBtn
+              }
+              onClick={() => {
+                setFilter("color", color === opt.value ? undefined : opt.value);
+                setMenu(null);
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {menu === "taste" && (
+        <div className={styles.menu} role="listbox" aria-label="Geschmack">
+          {TASTE_OPTIONS.map((opt) => {
+            const on = tastes.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={on}
+                className={
+                  on ? `${styles.menuBtn} ${styles.menuBtnActive}` : styles.menuBtn
+                }
+                onClick={() => {
+                  const next = on
+                    ? tastes.filter((t) => t !== opt.value)
+                    : [...tastes, opt.value];
+                  setFilter("taste", next);
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {menu === "usda" && (
+        <div className={styles.menu} role="listbox" aria-label="USDA-Zone">
+          {USDA_ZONE_OPTIONS.map((opt) => {
+            const on = zones.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={on}
+                className={
+                  on ? `${styles.menuBtn} ${styles.menuBtnActive}` : styles.menuBtn
+                }
+                onClick={() => {
+                  const next = on
+                    ? zones.filter((z) => z !== opt.value)
+                    : [...zones, opt.value];
+                  setFilter("usda_zones", next);
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {coverage && (
+        <p className={styles.coverage} role="status">
+          Farbe {formatCount(coverage.withColor)}/{formatCount(coverage.total)}
+          {" · "}
+          Foto {formatCount(coverage.withPhoto)}/{formatCount(coverage.total)}
+          {" · "}
+          Geschmack {formatCount(coverage.withTaste)}/{formatCount(coverage.total)}
+          {" · "}
+          USDA {formatCount(coverage.withUsda)}/{formatCount(coverage.total)}
+          {" · "}
+          Haltbarkeit {formatCount(coverage.withShelfLife)}/{formatCount(coverage.total)}
+          {" · "}
+          Tier 1 {formatCount(coverage.tier1)}
+          {hasSparseTraitFilter(search)
+            ? search.traitMode === "strict"
+              ? " · Nur geprüfte Tags zählen als Treffer."
+              : " · Fehlende Farb- und Foto-Einträge bleiben als Review sichtbar."
+            : " · Einträge ohne Farbe oder Foto sind markiert."}
+        </p>
+      )}
+
+      {moreOpen && (
+        <div className={styles.more} aria-label="Mehr Filter">
+          <label className={styles.field}>
+            <span>Familie</span>
+            <input
+              value={family}
+              onChange={(e) => setFilter("family", e.target.value)}
+              placeholder="z. B. Rosaceae"
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Gattung</span>
+            <input
+              value={genus}
+              onChange={(e) => setFilter("genus", e.target.value)}
+              placeholder="z. B. Malus"
+            />
+          </label>
+          <label className={styles.field}>
+            <span>Länder</span>
+            <input
+              value={countries}
+              onChange={(e) => setFilter("countries", e.target.value)}
+              placeholder="Land / Region"
+            />
+          </label>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,6 +1,12 @@
 import type { FoodScope } from "./scope";
 import type { SearchState } from "@/lib/filters";
 import type {
+  DataTier,
+  MatchKind,
+  MissingTrait,
+  ReviewStatus,
+} from "@/lib/data-tiers";
+import type {
   GrowthForm,
   RarityLevel,
   SpeciesSteckbrief,
@@ -18,6 +24,22 @@ export type SpeciesListItem = {
   rarity: RarityLevel | null;
   distribution: string | null;
   colors: string[];
+  dataTier: DataTier;
+  reviewStatus: ReviewStatus;
+  hasPhoto: boolean;
+  missingTraits: MissingTrait[];
+  matchKind?: MatchKind;
+};
+
+export type TraitCoverage = {
+  total: number;
+  withColor: number;
+  withTaste: number;
+  withUsda: number;
+  withShelfLife: number;
+  withPhoto: number;
+  tier1: number;
+  needsReview: number;
 };
 
 export type CatalogSearchParams = {
@@ -34,6 +56,8 @@ export type CatalogSearchResult = {
   pageSize: number;
   scope: FoodScope;
   source: "supabase" | "demo";
+  coverage?: TraitCoverage;
+  unreviewedIncluded?: number;
 };
 
 export type ScopeCounts = {
@@ -78,4 +102,18 @@ export type CatalogSpotResult = {
 export type SteckbriefResult = {
   data: SpeciesSteckbrief | null;
   source: "supabase" | "demo";
+};
+
+export type BookLeafMeta = {
+  pageNumber: number;
+  pageCount: number;
+  prevId: string | null;
+  nextId: string | null;
+};
+
+export type BookPageRef = {
+  speciesId: string;
+  scientificName: string;
+  pageNumber: number;
+  pageCount: number;
 };

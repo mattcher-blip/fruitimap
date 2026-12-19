@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSteckbriefLive } from "@/lib/catalog/queries";
+import { getBookLeafMeta, getSteckbriefLive } from "@/lib/catalog/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,8 @@ export async function GET(_request: Request, context: RouteContext) {
     if (!result.data) {
       return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
     }
-    return NextResponse.json(result);
+    const meta = await getBookLeafMeta(id, result.data.profile.used_parts);
+    return NextResponse.json({ ...result, meta });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unbekannter Fehler";
     return NextResponse.json({ error: message }, { status: 500 });

@@ -93,6 +93,8 @@ export type SpeciesProfile = {
   rarity: RarityLevel | null;
   unique_feature: string | null;
   related_species_ids: string[];
+  data_tier?: 1 | 2;
+  review_status?: "reviewed" | "needs_review";
   /** Sammler-/Kultur-Felder (optional — anzeigen wenn vorhanden) */
   years_to_fruit?: number | null;
   self_fertile?: boolean | null;
@@ -110,6 +112,10 @@ export type SpeciesMedia = {
   url: string;
   caption: string | null;
   is_primary: boolean;
+  source_name?: string | null;
+  license?: string | null;
+  attribution?: string | null;
+  taxon_id?: string | null;
 };
 
 /** Aggregierte Steckbrief-Ansicht (Join über Schema-Tabellen). */

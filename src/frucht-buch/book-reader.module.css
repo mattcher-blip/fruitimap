@@ -1,0 +1,124 @@
+.reader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: min(100%, 42rem);
+  margin: 0.2rem auto 0;
+}
+
+.navBtn {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba(92, 74, 42, 0.2);
+  border-radius: 999px;
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.navBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.jumpForm {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.jumpLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.jumpInput {
+  width: 4.2rem;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid rgba(92, 74, 42, 0.2);
+  border-radius: 0.35rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+
+.stage {
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+.track {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  transition: transform 0.12s ease-out;
+}
+
+.slot {
+  flex: 0 0 min(100%, 42rem);
+  width: min(100%, 42rem);
+}
+
+.slotSide {
+  display: none;
+}
+
+.error {
+  margin: 0 auto;
+  width: min(100%, 42rem);
+  font-size: 0.85rem;
+  color: #9f1239;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.actionBtn {
+  min-height: 2.1rem;
+  padding: 0.32rem 0.7rem;
+  border: 1px solid rgba(47, 107, 58, 0.24);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--leaf-deep);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actionBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.actionOn {
+  border-color: #047857;
+  background: color-mix(in srgb, #047857 12%, #fff);
+}

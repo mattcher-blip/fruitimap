@@ -23,7 +23,14 @@ export async function GET(request: Request) {
   const pageSize = Number(url.searchParams.get("pageSize") ?? "24");
   const filters = parseFilters(url.searchParams.get("filters"));
 
-  const search: SearchState = { query, filters };
+  const ids = url.searchParams.get("ids");
+  const search: SearchState = {
+    query,
+    filters,
+    photoOnly: url.searchParams.get("photo") === "1",
+    speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
+    traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
+  };
 
   try {
     const result = await searchCatalog({
@@ -46,12 +53,21 @@ export async function POST(request: Request) {
       scope?: string;
       query?: string;
       filters?: Record<FilterKey, FilterValue>;
+      photoOnly?: boolean;
+      speciesIds?: string[];
+      traitMode?: "resilient" | "strict";
       page?: number;
       pageSize?: number;
     };
     const result = await searchCatalog({
       scope: parseFoodScope(body.scope ?? null),
-      search: { query: body.query ?? "", filters: body.filters ?? {} },
+      search: {
+        query: body.query ?? "",
+        filters: body.filters ?? {},
+        photoOnly: Boolean(body.photoOnly),
+        speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
+        traitMode: body.traitMode === "strict" ? "strict" : "resilient",
+      },
       page: body.page ?? 1,
       pageSize: body.pageSize ?? 24,
     });

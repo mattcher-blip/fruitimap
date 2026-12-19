@@ -214,9 +214,20 @@ export const SEARCH_FILTERS: FilterDef[] = [
 export type FilterValue = string | string[] | RangeFilterValue;
 export type FilterValues = Partial<Record<FilterKey, FilterValue>>;
 
+export type TraitMode = "resilient" | "strict";
+
 export type SearchState = {
   query: string;
   filters: FilterValues;
+  /** Nur Arten mit hinterlegtem Foto */
+  photoOnly?: boolean;
+  /** Einschränkung auf bestimmte Arten (Lesezeichen / Wunschliste) */
+  speciesIds?: string[];
+  /**
+   * resilient: fehlende Merkmal-Tags bleiben als Review sichtbar.
+   * strict: nur Arten mit gesetztem, passendem Tag.
+   */
+  traitMode?: TraitMode;
 };
 
 export function emptyFilterValues(): FilterValues {
@@ -224,7 +235,16 @@ export function emptyFilterValues(): FilterValues {
 }
 
 export function emptySearchState(): SearchState {
-  return { query: "", filters: emptyFilterValues() };
+  return { query: "", filters: emptyFilterValues(), traitMode: "resilient" };
+}
+
+export function intersectSpeciesIds(
+  current: string[] | undefined,
+  next: string[],
+): string[] {
+  if (!current) return next;
+  const allow = new Set(next);
+  return current.filter((id) => allow.has(id));
 }
 
 export function freeFilters(): FilterDef[] {

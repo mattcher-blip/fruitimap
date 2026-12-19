@@ -100,6 +100,8 @@ Die Heuristik ist absichtlich konservativ und soll später durch kuratierte Part
 | `species_profiles.uses` / `used_parts` | WCFP Human-Food + Frucht-Filter-Guess |
 | `species_profiles.rarity` | WCFP IUCN-Code → `rare`/`uncommon`/`common` |
 | `colors`, `tastes`, `size`, `shelf_life`, `seed_count`, `unique_feature` | Staging-Spalten (leer) — manuelle/sekundäre Quellen |
+| `data_tier` / `review_status` | Tier 1 = Top-Arten; fehlende Filter-Tags = `needs_review` (siehe `docs/data-tiers.md`) |
+| `species_media` | Batch-Schema in `etl/MEDIA_BATCH.md` (Quelle, Lizenz, Taxon-ID) |
 
 Join-Schlüssel im Staging: `wcvp_plant_name_id`, `ipni_id`, `scientific_name` (UUIDs entstehen beim späteren Supabase-Load).
 
@@ -165,3 +167,5 @@ Reihenfolge: Taxonomie → Regionen → Profile. Staging-Join über `wcvp_plant_
 2. Schema in Supabase anwenden, dann `python upload_to_supabase.py --dry-run` und anschließend ohne Flag hochladen
 3. Frucht-Filter mit kuratierter Part-Used-Liste schärfen
 4. USDA-Zonen und Geschmack/Farbe aus Sekundärquellen anreichern
+5. Migration `003_data_tiers_media_provenance.sql` anwenden
+6. Medien über `etl/MEDIA_BATCH.md` vorbereiten
