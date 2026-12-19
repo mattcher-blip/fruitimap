@@ -21,7 +21,9 @@ type BookFrontMatterProps = {
   bookmark: BookBookmark | null;
   lastPage: BookLastPage | null;
   onOpenCatalog: () => void;
+  onOpenSample: () => void;
   onCloseCover: () => void;
+  samplePending?: boolean;
 };
 
 export function BookFrontMatter({
@@ -30,7 +32,9 @@ export function BookFrontMatter({
   bookmark,
   lastPage,
   onOpenCatalog,
+  onOpenSample,
   onCloseCover,
+  samplePending,
 }: BookFrontMatterProps) {
   const router = useRouter();
   const [jumping, setJumping] = useState(false);
@@ -69,7 +73,7 @@ export function BookFrontMatter({
   }
 
   return (
-    <div className={styles.stage}>
+    <div className={`${styles.stage} ${styles.coverStage}`}>
       <article className={styles.page} aria-labelledby="book-front-title">
         {page === "widmung" && (
           <>
@@ -79,9 +83,8 @@ export function BookFrontMatter({
             </h2>
             <div className={styles.prose}>
               <p className={styles.dedication}>
-                Für alle, die Früchte nicht nur schmecken, sondern verstehen
-                wollen — ihre Farben, ihre Herkunft und die stille Arbeit der
-                Pflanzen, aus denen sie wachsen.
+                Für alle, die Früchte verstehen wollen — Farbe, Herkunft und
+                die Arbeit der Pflanze dahinter.
               </p>
             </div>
           </>
@@ -95,17 +98,11 @@ export function BookFrontMatter({
             </h2>
             <div className={styles.prose}>
               <p>
-                Fruitimap ist als Lexikon angelegt. Jede Art erscheint auf einer
-                eigenen Seite, mit Namen, Herkunft und den Merkmalen, die beim
-                Wiedererkennen helfen.
+                Fruitimap ist ein Atlas der essbaren Früchte. Jede Art steht auf
+                einer eigenen Seite, mit Namen, Herkunft und Merkmalen.
               </p>
               <p>
-                Blättern Sie in Ruhe. Die Sprache bleibt knapp, die Anordnung
-                gleichmäßig — so wie man es von einem Nachschlagewerk erwartet.
-              </p>
-              <p>
-                Von hier aus erreichen Sie die erste Artenseite, Ihr Lesezeichen
-                oder das Inhaltsverzeichnis der Arten.
+                Blättern, suchen oder filtern — der Einstieg bleibt gleich.
               </p>
             </div>
           </>
@@ -117,13 +114,25 @@ export function BookFrontMatter({
             <h2 id="book-front-title" className={styles.pageTitle}>
               Weiterlesen
             </h2>
-            <div className={styles.prose}>
-              <p>
-                Springen Sie direkt zur ersten Artenseite oder dorthin, wo Sie
-                zuletzt gelesen haben.
-              </p>
-            </div>
             <div className={styles.jumpList}>
+              <button
+                type="button"
+                className={styles.jumpBtn}
+                disabled={jumping || samplePending}
+                onClick={onOpenSample}
+              >
+                <span className={styles.jumpLabel}>Abiu-Musterseite</span>
+                <span className={styles.jumpHint}>Pouteria caimito</span>
+              </button>
+              <button
+                type="button"
+                className={styles.jumpBtn}
+                disabled={jumping}
+                onClick={onOpenCatalog}
+              >
+                <span className={styles.jumpLabel}>Suche</span>
+                <span className={styles.jumpHint}>Arten finden und filtern</span>
+              </button>
               <button
                 type="button"
                 className={styles.jumpBtn}
@@ -131,9 +140,7 @@ export function BookFrontMatter({
                 onClick={() => void jumpToPageOne()}
               >
                 <span className={styles.jumpLabel}>Seite 1</span>
-                <span className={styles.jumpHint}>
-                  Zur ersten Artenseite des Frucht-Buchs
-                </span>
+                <span className={styles.jumpHint}>Erste Artenseite</span>
               </button>
               <button
                 type="button"
@@ -154,22 +161,11 @@ export function BookFrontMatter({
                 disabled={!bookmark || jumping}
                 onClick={jumpToBookmark}
               >
-                <span className={styles.jumpLabel}>Zum Lesezeichen springen</span>
+                <span className={styles.jumpLabel}>Lesezeichen</span>
                 <span className={styles.jumpHint}>
                   {bookmark
                     ? bookmark.scientificName
                     : "Noch kein Lesezeichen gesetzt"}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={styles.jumpBtn}
-                disabled={jumping}
-                onClick={onOpenCatalog}
-              >
-                <span className={styles.jumpLabel}>Inhaltsverzeichnis</span>
-                <span className={styles.jumpHint}>
-                  Alle Arten durchsuchen und filtern
                 </span>
               </button>
             </div>

@@ -117,3 +117,11 @@ export type BookPageRef = {
   pageNumber: number;
   pageCount: number;
 };
+
+export type BookStreamResult = {
+  ids: string[];
+  total: number;
+  scope: FoodScope;
+  source: "supabase" | "demo";
+  coverage?: TraitCoverage;
+};

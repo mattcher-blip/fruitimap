@@ -2,7 +2,79 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  width: 100%;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  min-height: calc(100dvh - 8.5rem - var(--fruit-bottom-chrome, 8rem));
+  padding: 0.55rem 0.7rem 1.15rem;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(56, 140, 210, 0.14), transparent 48%),
+    radial-gradient(ellipse at 80% 92%, rgba(232, 168, 48, 0.08), transparent 42%),
+    #0b1220;
+}
+
+.scopeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+  width: min(100%, 44rem);
+  margin: 0 auto;
+}
+
+.scopeRow :global(button) {
+  border-color: rgba(186, 214, 240, 0.28);
+  background: rgba(8, 13, 22, 0.88);
+  color: rgba(214, 230, 246, 0.82);
+}
+
+.scopeRow :global(button[aria-pressed="true"]) {
+  border-color: #f0b429;
+  background: rgba(240, 180, 41, 0.16);
+  color: #f0b429;
+}
+
+.streamMeta {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f0b429;
+}
+
+.emptyLeaf {
+  width: min(100%, 44rem);
+  margin: 0.35rem auto 1.25rem;
+  padding: 1.2rem 1.25rem;
+  border: 1px solid rgba(186, 214, 240, 0.22);
+  border-radius: 0.85rem;
+  background: rgba(8, 13, 22, 0.92);
+  color: #f4f7fb;
+}
+
+.emptyKicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f0b429;
+}
+
+.emptyTitle {
+  margin: 0 0 0.55rem;
+  font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.emptyText {
+  margin: 0 0 0.85rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: rgba(236, 243, 250, 0.9);
 }
 
 .toolbar {
@@ -11,20 +83,20 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  width: min(100%, 42rem);
+  width: min(100%, 44rem);
   margin: 0.2rem auto 0;
 }
 
 .navBtn {
   min-height: 2.2rem;
   padding: 0.35rem 0.75rem;
-  border: 1px solid rgba(92, 74, 42, 0.2);
-  border-radius: 999px;
-  background: #fffdf8;
-  color: var(--ink);
+  border: 1px solid rgba(186, 214, 240, 0.28);
+  border-radius: 0.3rem;
+  background: rgba(8, 13, 22, 0.88);
+  color: #f4f7fb;
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -44,18 +116,18 @@
   align-items: center;
   gap: 0.3rem;
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-muted);
+  font-weight: 700;
+  color: rgba(214, 230, 246, 0.82);
 }
 
 .jumpInput {
   width: 4.2rem;
   min-height: 2.2rem;
   padding: 0.25rem 0.4rem;
-  border: 1px solid rgba(92, 74, 42, 0.2);
-  border-radius: 0.35rem;
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid rgba(186, 214, 240, 0.28);
+  border-radius: 0.3rem;
+  background: #0c1420;
+  color: #f4f7fb;
   font: inherit;
   text-align: center;
 }
@@ -78,8 +150,8 @@
 }
 
 .slot {
-  flex: 0 0 min(100%, 42rem);
-  width: min(100%, 42rem);
+  flex: 0 0 min(100%, 44rem);
+  width: min(100%, 44rem);
 }
 
 .slotSide {
@@ -88,28 +160,28 @@
 
 .error {
   margin: 0 auto;
-  width: min(100%, 42rem);
+  width: min(100%, 44rem);
   font-size: 0.85rem;
-  color: #9f1239;
+  color: #fda4af;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.4rem;
 }
 
 .actionBtn {
-  min-height: 2.1rem;
-  padding: 0.32rem 0.7rem;
-  border: 1px solid rgba(47, 107, 58, 0.24);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--leaf-deep);
+  min-height: 2.15rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba(186, 214, 240, 0.28);
+  border-radius: 0.3rem;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f7fb;
   font: inherit;
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -119,6 +191,7 @@
 }
 
 .actionOn {
-  border-color: #047857;
-  background: color-mix(in srgb, #047857 12%, #fff);
+  border-color: #f0b429;
+  background: rgba(240, 180, 41, 0.16);
+  color: #f0b429;
 }

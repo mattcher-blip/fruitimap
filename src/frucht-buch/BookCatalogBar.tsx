@@ -38,6 +38,7 @@ type BookCatalogBarProps = {
   onWishlistOnly: (next: boolean) => void;
   onShowOnMap: () => void;
   coverage?: TraitCoverage | null;
+  tone?: "light" | "book";
 };
 
 function colorLabel(value: FilterValue | undefined): string {
@@ -70,6 +71,7 @@ export function BookCatalogBar({
   onWishlistOnly,
   onShowOnMap,
   coverage,
+  tone = "light",
 }: BookCatalogBarProps) {
   const [menu, setMenu] = useState<ChipMenu>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -104,7 +106,10 @@ export function BookCatalogBar({
   }
 
   return (
-    <section className={styles.bar} aria-label="Suche und Filter">
+    <section
+      className={tone === "book" ? `${styles.bar} ${styles.barBook}` : styles.bar}
+      aria-label="Suche und Filter"
+    >
       <div className={styles.row}>
         <label className={styles.searchWrap}>
           <span className={styles.srOnly}>Schnellsuche</span>
@@ -202,15 +207,15 @@ export function BookCatalogBar({
         >
           Wunschliste
         </button>
-        <button
-          type="button"
-          className={moreOpen ? `${styles.chip} ${styles.chipActive}` : styles.chip}
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((v) => !v)}
-        >
-          Mehr Filter
-        </button>
       </div>
+      <button
+        type="button"
+        className={moreOpen ? `${styles.moreToggle} ${styles.chipActive}` : styles.moreToggle}
+        aria-expanded={moreOpen}
+        onClick={() => setMoreOpen((v) => !v)}
+      >
+        Mehr Filter
+      </button>
 
       {menu === "color" && (
         <div className={styles.menu} role="listbox" aria-label="Farbe">

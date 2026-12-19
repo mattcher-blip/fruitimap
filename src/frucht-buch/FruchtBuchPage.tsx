@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { ProHint } from "@/components/ProHint";
 import moduleStyles from "@/components/ModulePage.module.css";
-import { fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
+import { fetchBookStream, fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, type FoodScope } from "@/lib/catalog/scope";
 import type { SpeciesListItem, TraitCoverage } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
@@ -18,7 +18,9 @@ import { BookFrontMatter } from "./BookFrontMatter";
 import { BookCatalogBar } from "./BookCatalogBar";
 import {
   readBookmark,
+  readBookStreamState,
   readLastPage,
+  writeBookStreamState,
   writeMapFromBook,
   type BookBookmark,
   type BookLastPage,
@@ -51,6 +53,8 @@ export function FruchtBuchPage() {
   const [bookmarkOnly, setBookmarkOnly] = useState(false);
   const [wishlistOnly, setWishlistOnly] = useState(false);
   const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
+  const [samplePending, setSamplePending] = useState(false);
+  const [streamHydrated, setStreamHydrated] = useState(false);
 
   const loadCounts = useCallback(() => {
     fetchScopeCounts()
@@ -92,6 +96,12 @@ export function FruchtBuchPage() {
   useEffect(() => {
     setBookmark(readBookmark());
     setLastPage(readLastPage());
+    const stored = readBookStreamState();
+    setSearch(stored.search);
+    setScope(stored.scope);
+    setBookmarkOnly(stored.bookmarkOnly);
+    setWishlistOnly(stored.wishlistOnly);
+    setStreamHydrated(true);
     listWishlist()
       .then((rows) => {
         setWishlistIds([...new Set(rows.map((row) => row.species_id))]);
@@ -125,6 +135,16 @@ export function FruchtBuchPage() {
   }, [search, bookmarkOnly, wishlistOnly, bookmark, wishlistIds]);
 
   useEffect(() => {
+    if (!streamHydrated) return;
+    writeBookStreamState({
+      scope,
+      search,
+      bookmarkOnly,
+      wishlistOnly,
+    });
+  }, [scope, search, bookmarkOnly, wishlistOnly, streamHydrated]);
+
+  useEffect(() => {
     if (bookView !== "catalog") return;
     const handle = window.setTimeout(() => {
       loadPage(effectiveSearch, scope, 1);
@@ -139,14 +159,71 @@ export function FruchtBuchPage() {
     router.push("/karte?from=book");
   }
 
+  async function openBookStream() {
+    setSamplePending(true);
+    try {
+      const stored = readBookStreamState();
+      const result = await fetchBookStream({
+        scope: stored.scope,
+        search: stored.search,
+      });
+      const first = result.ids[0];
+      if (first) {
+        router.push(`/frucht-buch/${first}`);
+        return;
+      }
+      setView("catalog");
+    } catch {
+      setView("catalog");
+    } finally {
+      setSamplePending(false);
+    }
+  }
+
+  async function openAbiuSample() {
+    setSamplePending(true);
+    writeBookStreamState({
+      scope: "fruits",
+      search: emptySearchState(),
+      bookmarkOnly: false,
+      wishlistOnly: false,
+    });
+    try {
+      const result = await fetchCatalogSearch({
+        scope: "fruits",
+        search: { ...emptySearchState(), query: "Pouteria caimito" },
+        page: 1,
+        pageSize: 8,
+      });
+      const hit =
+        result.items.find((item) => item.scientificName === "Pouteria caimito") ??
+        result.items[0];
+      if (hit) {
+        router.push(`/frucht-buch/${hit.id}`);
+        return;
+      }
+      setView("catalog");
+    } catch {
+      setView("catalog");
+    } finally {
+      setSamplePending(false);
+    }
+  }
+
   if (bookView === "cover") {
     return (
       <main>
         <BookCover
+          speciesCount={fruitsCount}
+          samplePending={samplePending}
           onOpen={() => {
             setFrontPage("widmung");
             setView("front");
           }}
+          onSearch={() => {
+            void openBookStream();
+          }}
+          onOpenSample={() => void openAbiuSample()}
         />
       </main>
     );
@@ -160,7 +237,11 @@ export function FruchtBuchPage() {
           onPageChange={setFrontPage}
           bookmark={bookmark}
           lastPage={lastPage}
-          onOpenCatalog={() => setView("catalog")}
+          samplePending={samplePending}
+          onOpenCatalog={() => {
+            void openBookStream();
+          }}
+          onOpenSample={() => void openAbiuSample()}
           onCloseCover={() => setView("cover")}
         />
       </main>

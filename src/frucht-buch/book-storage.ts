@@ -1,7 +1,7 @@
 /** Lokales Lesezeichen und Buch-Stand für das Frucht-Buch. */
 
+import { emptySearchState, type SearchState } from "@/lib/filters";
 import type { FoodScope } from "@/lib/catalog/scope";
-import type { SearchState } from "@/lib/filters";
 
 export type BookBookmark = {
   speciesId: string;
@@ -9,10 +9,18 @@ export type BookBookmark = {
 };
 
 export const MAP_FROM_BOOK_KEY = "fruitimap.map.fromBook";
+export const BOOK_STREAM_KEY = "fruitimap.book.stream";
 
 export type MapFromBookPayload = {
   scope: FoodScope;
   search: SearchState;
+};
+
+export type BookStreamState = {
+  scope: FoodScope;
+  search: SearchState;
+  bookmarkOnly: boolean;
+  wishlistOnly: boolean;
 };
 
 const BOOKMARK_KEY = "fruitimap.book.bookmark";
@@ -74,6 +82,45 @@ export function readLastPage(): BookLastPage | null {
 export function writeLastPage(lastPage: BookLastPage) {
   if (!canUseStorage()) return;
   window.localStorage.setItem(LAST_PAGE_KEY, JSON.stringify(lastPage));
+}
+
+export function emptyBookStreamState(): BookStreamState {
+  return {
+    scope: "fruits",
+    search: emptySearchState(),
+    bookmarkOnly: false,
+    wishlistOnly: false,
+  };
+}
+
+export function readBookStreamState(): BookStreamState {
+  if (!canUseStorage()) return emptyBookStreamState();
+  try {
+    const raw = window.sessionStorage.getItem(BOOK_STREAM_KEY);
+    if (!raw) return emptyBookStreamState();
+    const parsed = JSON.parse(raw) as BookStreamState;
+    return {
+      scope: parsed.scope === "all" ? "all" : "fruits",
+      search: {
+        query: parsed.search?.query ?? "",
+        filters: parsed.search?.filters ?? {},
+        photoOnly: Boolean(parsed.search?.photoOnly),
+        speciesIds: Array.isArray(parsed.search?.speciesIds)
+          ? parsed.search.speciesIds
+          : undefined,
+        traitMode: parsed.search?.traitMode === "strict" ? "strict" : "resilient",
+      },
+      bookmarkOnly: Boolean(parsed.bookmarkOnly),
+      wishlistOnly: Boolean(parsed.wishlistOnly),
+    };
+  } catch {
+    return emptyBookStreamState();
+  }
+}
+
+export function writeBookStreamState(state: BookStreamState) {
+  if (!canUseStorage()) return;
+  window.sessionStorage.setItem(BOOK_STREAM_KEY, JSON.stringify(state));
 }
 
 export function writeMapFromBook(payload: MapFromBookPayload) {

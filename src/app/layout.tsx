@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Source_Sans_3 } from "next/font/google";
+import { Archivo, Fraunces, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -14,6 +14,13 @@ const sourceSans = Source_Sans_3({
   display: "swap",
 });
 
+const archivo = Archivo({
+  subsets: ["latin"],
+  variable: "--font-atlas",
+  display: "swap",
+  weight: ["500", "600", "700", "800"],
+});
+
 export const metadata: Metadata = {
   title: "Fruitimap",
   description: "Karte, Scanner und Frucht-Buch für die Welt der Früchte.",
@@ -26,7 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="de">
-      <body className={`${fraunces.variable} ${sourceSans.variable}`}>
+      <body className={`${fraunces.variable} ${sourceSans.variable} ${archivo.variable}`}>
         {children}
       </body>
     </html>

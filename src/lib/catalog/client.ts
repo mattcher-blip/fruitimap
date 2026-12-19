@@ -4,6 +4,7 @@ import type { FoodScope } from "./scope";
 import type {
   BookLeafMeta,
   BookPageRef,
+  BookStreamResult,
   CatalogSearchResult,
   CatalogSpotResult,
   ScopeCounts,
@@ -105,10 +106,44 @@ export async function fetchSteckbrief(speciesId: string): Promise<{
   return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}`);
 }
 
+export async function fetchBookStream(params: {
+  scope: FoodScope;
+  search: SearchState;
+}): Promise<BookStreamResult> {
+  return getJson<BookStreamResult>("/api/catalog/book-stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      scope: params.scope,
+      query: params.search.query,
+      filters: params.search.filters,
+      photoOnly: Boolean(params.search.photoOnly),
+      speciesIds: params.search.speciesIds,
+      traitMode: params.search.traitMode ?? "resilient",
+    }),
+  });
+}
+
 export async function fetchBookPage(
   page: number,
   fruitLeaf = true,
+  stream?: { scope: FoodScope; search: SearchState },
 ): Promise<BookPageRef> {
+  if (stream) {
+    return getJson<BookPageRef>("/api/catalog/book-page", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        page,
+        scope: stream.scope,
+        query: stream.search.query,
+        filters: stream.search.filters,
+        photoOnly: Boolean(stream.search.photoOnly),
+        speciesIds: stream.search.speciesIds,
+        traitMode: stream.search.traitMode ?? "resilient",
+      }),
+    });
+  }
   const qs = new URLSearchParams({
     page: String(page),
     scope: fruitLeaf ? "fruits" : "all",

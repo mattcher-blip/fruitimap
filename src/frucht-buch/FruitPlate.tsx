@@ -34,33 +34,33 @@ function BotanicalFallback({ scientificName }: { scientificName: string }) {
   return (
     <div className={styles.fallback} role="img" aria-label={`Kein Foto für ${scientificName}`}>
       <svg viewBox="0 0 160 160" className={styles.fallbackArt} aria-hidden>
-        <ellipse cx="80" cy="132" rx="38" ry="8" fill="rgba(47, 107, 58, 0.12)" />
+        <ellipse cx="80" cy="132" rx="38" ry="8" fill="rgba(240, 180, 41, 0.12)" />
         <path
           d="M80 28c18 22 34 34 34 58 0 22-15 38-34 38S46 108 46 86c0-24 16-36 34-58Z"
-          fill="#d7e6d4"
-          stroke="#2f6b3a"
+          fill="#1a2a22"
+          stroke="#f0b429"
           strokeWidth="1.6"
         />
         <path
           d="M80 42c0 28 0 52 0 78"
-          stroke="#2f6b3a"
+          stroke="#f0b429"
           strokeWidth="1.2"
           fill="none"
         />
         <path
           d="M80 70c-14 4-24 14-28 26M80 82c14 4 24 12 28 24"
-          stroke="#3d7a48"
+          stroke="#d6b45a"
           strokeWidth="1.1"
           fill="none"
         />
         <path
           d="M80 28c8-10 18-14 28-12-8 8-12 16-12 24"
-          fill="#7aa36a"
-          stroke="#2f6b3a"
+          fill="#3d5a38"
+          stroke="#f0b429"
           strokeWidth="1.1"
         />
       </svg>
-      <p className={styles.fallbackLabel}>Keine Abbildung hinterlegt · Foto fehlt</p>
+      <p className={styles.fallbackLabel}>Botanischer Fallback · Foto-Slot</p>
     </div>
   );
 }

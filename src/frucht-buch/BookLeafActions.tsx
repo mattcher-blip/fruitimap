@@ -6,7 +6,9 @@ import { listWishlist, toggleSpeciesWishlist } from "@/lib/wishlist";
 import {
   clearBookmark,
   readBookmark,
+  readBookStreamState,
   writeBookmark,
+  writeMapFromBook,
   type BookBookmark,
 } from "./book-storage";
 import { useBookReaderNav } from "./BookReaderContext";
@@ -87,6 +89,42 @@ export function BookLeafActions({
         onClick={() => void toggleWish()}
       >
         {onWishlist ? "Von Wunschliste nehmen" : "Auf Wunschliste"}
+      </button>
+      <button
+        type="button"
+        className={styles.actionBtn}
+        onClick={() => {
+          void (async () => {
+            const stream = readBookStreamState();
+            const bookmark = readBookmark();
+            let speciesIds = stream.search.speciesIds;
+            if (stream.bookmarkOnly && bookmark) {
+              speciesIds = [bookmark.speciesId];
+            }
+            if (stream.wishlistOnly) {
+              try {
+                const rows = await listWishlist();
+                const wishIds = [...new Set(rows.map((row) => row.species_id))];
+                speciesIds = speciesIds
+                  ? speciesIds.filter((id) => wishIds.includes(id))
+                  : wishIds;
+              } catch {
+                speciesIds = speciesIds ?? [];
+              }
+            }
+            writeMapFromBook({
+              scope: stream.scope,
+              search: speciesIds
+                ? { ...stream.search, speciesIds }
+                : stream.search,
+            });
+            router.push(
+              `/karte?from=book&species=${encodeURIComponent(speciesId)}`,
+            );
+          })();
+        }}
+      >
+        Auf Karte zeigen
       </button>
     </div>
   );

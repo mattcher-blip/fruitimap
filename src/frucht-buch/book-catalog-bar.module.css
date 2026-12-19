@@ -91,6 +91,20 @@
   color: #065f46;
 }
 
+.moreToggle {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0.32rem 0.65rem;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .menu {
   display: flex;
   flex-wrap: wrap;
@@ -160,4 +174,80 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.barBook {
+  width: min(100%, 44rem);
+  margin: 0 auto;
+  border-color: rgba(186, 214, 240, 0.22);
+  background: rgba(8, 13, 22, 0.92);
+  color: #f4f7fb;
+  font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
+}
+
+.barBook .search {
+  border-color: rgba(186, 214, 240, 0.28);
+  border-radius: 0.3rem;
+  background: #0c1420;
+  color: #f4f7fb;
+}
+
+.barBook .search:focus {
+  outline-color: #f0b429;
+}
+
+.barBook .mapBtn {
+  border-radius: 0.3rem;
+  background: #f0b429;
+  color: #12151c;
+}
+
+.barBook .mapBtn:hover {
+  background: #ffd15a;
+}
+
+.barBook .chip {
+  border-color: rgba(186, 214, 240, 0.28);
+  border-radius: 0.3rem;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f7fb;
+}
+
+.barBook .chipActive {
+  border-color: #f0b429;
+  background: rgba(240, 180, 41, 0.16);
+  color: #f0b429;
+}
+
+.barBook .moreToggle {
+  border-color: rgba(186, 214, 240, 0.28);
+  border-radius: 0.3rem;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f7fb;
+}
+
+.barBook .menuBtn {
+  border-color: rgba(186, 214, 240, 0.22);
+  background: #0c1420;
+  color: #f4f7fb;
+}
+
+.barBook .menuBtnActive {
+  border-color: #f0b429;
+  background: rgba(240, 180, 41, 0.16);
+  color: #f0b429;
+}
+
+.barBook .field {
+  color: rgba(186, 214, 240, 0.78);
+}
+
+.barBook .field input {
+  border-color: rgba(186, 214, 240, 0.28);
+  background: #0c1420;
+  color: #f4f7fb;
+}
+
+.barBook .coverage {
+  color: rgba(214, 230, 246, 0.78);
 }

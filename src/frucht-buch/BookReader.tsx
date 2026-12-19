@@ -10,12 +10,35 @@ import {
   type PointerEvent,
 } from "react";
 import { useRouter } from "next/navigation";
-import { fetchBookPage, fetchSteckbrief } from "@/lib/catalog/client";
-import type { BookLeafMeta } from "@/lib/catalog/types";
+import { FoodScopeToggle } from "@/components/FoodScopeToggle";
+import {
+  fetchBookPage,
+  fetchBookStream,
+  fetchScopeCounts,
+  fetchSteckbrief,
+} from "@/lib/catalog/client";
+import { formatCount, type FoodScope } from "@/lib/catalog/scope";
+import type { BookLeafMeta, TraitCoverage } from "@/lib/catalog/types";
+import { hasSparseTraitFilter } from "@/lib/data-tiers";
+import {
+  emptySearchState,
+  intersectSpeciesIds,
+  type SearchState,
+} from "@/lib/filters";
 import type { SpeciesSteckbrief } from "@/lib/species";
+import { listWishlist } from "@/lib/wishlist";
 import { ArtSteckbrief } from "./ArtSteckbrief";
+import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
-import { writeLastPage } from "./book-storage";
+import {
+  readBookmark,
+  readBookStreamState,
+  writeBookStreamState,
+  writeLastPage,
+  writeMapFromBook,
+  type BookBookmark,
+  type BookStreamState,
+} from "./book-storage";
 import styles from "./book-reader.module.css";
 
 type LeafBundle = {
@@ -28,11 +51,37 @@ type BookReaderProps = {
   initialMeta: BookLeafMeta;
 };
 
-function fruitLeafOf(data: SpeciesSteckbrief): boolean {
-  return data.profile.used_parts.some((part) => {
-    const n = part.toLowerCase();
-    return n === "fruit" || n === "fruits";
-  });
+function metaFromIds(ids: string[], speciesId: string): BookLeafMeta {
+  const index = ids.indexOf(speciesId);
+  if (index < 0) {
+    return {
+      pageNumber: 0,
+      pageCount: ids.length,
+      prevId: null,
+      nextId: ids[0] ?? null,
+    };
+  }
+  return {
+    pageNumber: index + 1,
+    pageCount: Math.max(ids.length, 1),
+    prevId: index > 0 ? ids[index - 1] : null,
+    nextId: index < ids.length - 1 ? ids[index + 1] : null,
+  };
+}
+
+function effectiveSearchOf(
+  state: BookStreamState,
+  bookmark: BookBookmark | null,
+  wishlistIds: string[],
+): SearchState {
+  let speciesIds: string[] | undefined;
+  if (state.bookmarkOnly && bookmark) {
+    speciesIds = [bookmark.speciesId];
+  }
+  if (state.wishlistOnly) {
+    speciesIds = intersectSpeciesIds(speciesIds, wishlistIds);
+  }
+  return speciesIds ? { ...state.search, speciesIds } : state.search;
 }
 
 export function BookReader({ initialData, initialMeta }: BookReaderProps) {
@@ -41,6 +90,9 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const startX = useRef<number | null>(null);
   const dragXRef = useRef(0);
   const ssrSpeciesId = useRef(initialData.species.id);
+  const currentIdRef = useRef(initialData.species.id);
+  const streamIdsRef = useRef<string[]>([]);
+  const showLeafRef = useRef<(speciesId: string) => Promise<void>>(async () => undefined);
   const [current, setCurrent] = useState<LeafBundle>({
     data: initialData,
     meta: initialMeta,
@@ -51,17 +103,39 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragX, setDragX] = useState(0);
+  const [stream, setStream] = useState<BookStreamState>({
+    scope: "fruits",
+    search: emptySearchState(),
+    bookmarkOnly: false,
+    wishlistOnly: false,
+  });
+  const [streamReady, setStreamReady] = useState(false);
+  const [streamIds, setStreamIds] = useState<string[]>([]);
+  const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
+  const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [fruitsCount, setFruitsCount] = useState<number | null>(null);
+  const [allCount, setAllCount] = useState<number | null>(null);
+  const [emptyStream, setEmptyStream] = useState(false);
 
   const remember = useCallback((bundle: LeafBundle) => {
     cache.current.set(bundle.data.species.id, bundle);
   }, []);
 
   const loadLeaf = useCallback(
-    async (speciesId: string): Promise<LeafBundle> => {
+    async (speciesId: string, ids = streamIdsRef.current): Promise<LeafBundle> => {
       const hit = cache.current.get(speciesId);
-      if (hit) return hit;
+      const meta = ids.length ? metaFromIds(ids, speciesId) : hit?.meta;
+      if (hit && meta) {
+        const bundle = { data: hit.data, meta };
+        remember(bundle);
+        return bundle;
+      }
       const result = await fetchSteckbrief(speciesId);
-      const bundle = { data: result.data, meta: result.meta };
+      const bundle = {
+        data: result.data,
+        meta: meta ?? result.meta,
+      };
       remember(bundle);
       return bundle;
     },
@@ -79,12 +153,13 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         }
         const bundle = await loadLeaf(speciesId);
         setCurrent(bundle);
-        setJump(String(bundle.meta.pageNumber));
+        setJump(String(Math.max(bundle.meta.pageNumber, 1)));
+        setEmptyStream(false);
         window.history.replaceState(null, "", `/frucht-buch/${speciesId}`);
         writeLastPage({
           speciesId,
           scientificName: bundle.data.species.scientific_name,
-          pageNumber: bundle.meta.pageNumber,
+          pageNumber: bundle.meta.pageNumber || 1,
         });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Seite konnte nicht geladen werden");
@@ -95,6 +170,11 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     },
     [current.data.species.id, loadLeaf],
   );
+
+  useEffect(() => {
+    currentIdRef.current = current.data.species.id;
+    showLeafRef.current = showLeaf;
+  }, [current.data.species.id, showLeaf]);
 
   const readerNav = useMemo(
     () => ({
@@ -124,6 +204,64 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   }, [initialData, initialMeta, remember]);
 
   useEffect(() => {
+    setBookmark(readBookmark());
+    setStream(readBookStreamState());
+    listWishlist()
+      .then((rows) => setWishlistIds([...new Set(rows.map((row) => row.species_id))]))
+      .catch(() => setWishlistIds([]));
+    fetchScopeCounts()
+      .then((counts) => {
+        setFruitsCount(counts.fruits);
+        setAllCount(counts.all);
+      })
+      .catch(() => undefined);
+    setStreamReady(true);
+  }, []);
+
+  const effectiveSearch = useMemo(
+    () => effectiveSearchOf(stream, bookmark, wishlistIds),
+    [stream, bookmark, wishlistIds],
+  );
+
+  useEffect(() => {
+    if (!streamReady) return;
+    writeBookStreamState(stream);
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      fetchBookStream({ scope: stream.scope, search: effectiveSearch })
+        .then(async (result) => {
+          if (cancelled) return;
+          streamIdsRef.current = result.ids;
+          setStreamIds(result.ids);
+          setCoverage(result.coverage ?? null);
+          if (result.ids.length === 0) {
+            setEmptyStream(true);
+            setPrev(null);
+            setNext(null);
+            return;
+          }
+          setEmptyStream(false);
+          const currentId = currentIdRef.current;
+          if (!result.ids.includes(currentId)) {
+            await showLeafRef.current(result.ids[0]);
+            return;
+          }
+          const meta = metaFromIds(result.ids, currentId);
+          setCurrent((prevLeaf) => ({ ...prevLeaf, meta }));
+          setJump(String(meta.pageNumber));
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : "Buchstrom konnte nicht geladen werden");
+        });
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [streamReady, stream, effectiveSearch]);
+
+  useEffect(() => {
     let cancelled = false;
     async function prefetch() {
       const prevId = current.meta.prevId;
@@ -142,11 +280,11 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         if (!keep.has(key)) cache.current.delete(key);
       }
     }
-    void prefetch();
+    if (!emptyStream) void prefetch();
     return () => {
       cancelled = true;
     };
-  }, [current, loadLeaf]);
+  }, [current, loadLeaf, emptyStream]);
 
   useEffect(() => {
     const onPop = () => {
@@ -162,6 +300,10 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   }
 
   function goNext() {
+    if (emptyStream && streamIds[0]) {
+      void showLeaf(streamIds[0]);
+      return;
+    }
     if (current.meta.nextId) void showLeaf(current.meta.nextId);
   }
 
@@ -172,7 +314,16 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     setPending(true);
     setError(null);
     try {
-      const ref = await fetchBookPage(page, fruitLeafOf(current.data));
+      if (streamIds.length > 0) {
+        const speciesId = streamIds[page - 1];
+        if (!speciesId) throw new Error("Seite nicht gefunden");
+        await showLeaf(speciesId);
+        return;
+      }
+      const ref = await fetchBookPage(page, stream.scope !== "all", {
+        scope: stream.scope,
+        search: effectiveSearch,
+      });
       await showLeaf(ref.speciesId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Seitensprung fehlgeschlagen");
@@ -203,9 +354,58 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     else setDragX(0);
   }
 
+  function showOnMap() {
+    writeMapFromBook({ scope: stream.scope, search: effectiveSearch });
+    router.push("/karte?from=book");
+  }
+
+  function resetFilters() {
+    setStream({
+      scope: stream.scope,
+      search: emptySearchState(),
+      bookmarkOnly: false,
+      wishlistOnly: false,
+    });
+  }
+
   return (
     <BookReaderContext.Provider value={readerNav}>
       <div className={styles.reader}>
+        <div className={styles.scopeRow}>
+          <FoodScopeToggle
+            value={stream.scope}
+            onChange={(scope: FoodScope) => setStream((prevState) => ({ ...prevState, scope }))}
+            fruitsCount={fruitsCount}
+            allCount={allCount}
+            disabled={pending}
+          />
+          <p className={styles.streamMeta}>
+            {emptyStream
+              ? "0 Seiten im Filter"
+              : `Seite ${formatCount(Math.max(current.meta.pageNumber, 1))} / ${formatCount(Math.max(current.meta.pageCount, streamIds.length || 1))}`}
+          </p>
+        </div>
+
+        <BookCatalogBar
+          tone="book"
+          search={stream.search}
+          onSearchChange={(search) =>
+            setStream((prevState) => ({ ...prevState, search }))
+          }
+          bookmark={bookmark}
+          wishlistIds={wishlistIds}
+          bookmarkOnly={stream.bookmarkOnly}
+          wishlistOnly={stream.wishlistOnly}
+          onBookmarkOnly={(bookmarkOnly) =>
+            setStream((prevState) => ({ ...prevState, bookmarkOnly }))
+          }
+          onWishlistOnly={(wishlistOnly) =>
+            setStream((prevState) => ({ ...prevState, wishlistOnly }))
+          }
+          onShowOnMap={showOnMap}
+          coverage={coverage}
+        />
+
         <div className={styles.toolbar}>
           <button
             type="button"
@@ -249,49 +449,72 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
 
         {error && <p className={styles.error}>{error}</p>}
 
-        <div
-          className={styles.stage}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => {
-            startX.current = null;
-            dragXRef.current = 0;
-            setDragX(0);
-          }}
-        >
+        {emptyStream ? (
+          <article className={styles.emptyLeaf}>
+            <p className={styles.emptyKicker}>Filter ohne Treffer</p>
+            <h1 className={styles.emptyTitle}>Keine Seite in diesem Strom</h1>
+            <p className={styles.emptyText}>
+              Die aktuelle Suche liefert keine Art. Unvollständige Tier-2-Merkmale
+              bleiben im resilienten Modus sichtbar; hier fehlen jedoch passende
+              Namen, Taxonomie oder Merklisten.
+            </p>
+            {coverage && hasSparseTraitFilter(stream.search) && (
+              <p className={styles.emptyText}>
+                Foto {formatCount(coverage.withPhoto)}/{formatCount(coverage.total)}
+                {" · "}
+                Farbe {formatCount(coverage.withColor)}/{formatCount(coverage.total)}
+                {" · "}fehlende Tags sind gekennzeichnet, nicht als Sackgasse gewertet.
+              </p>
+            )}
+            <button type="button" className={styles.navBtn} onClick={resetFilters}>
+              Filter zurücksetzen
+            </button>
+          </article>
+        ) : (
           <div
-            className={styles.track}
-            style={{ transform: `translateX(${dragX}px)` }}
+            className={styles.stage}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => {
+              startX.current = null;
+              dragXRef.current = 0;
+              setDragX(0);
+            }}
           >
-            {prev && (
-              <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
+            <div
+              className={styles.track}
+              style={{ transform: `translateX(${dragX}px)` }}
+            >
+              {prev && (
+                <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
+                  <ArtSteckbrief
+                    data={prev.data}
+                    meta={prev.meta}
+                    interactive={false}
+                  />
+                </div>
+              )}
+              <div className={styles.slot}>
                 <ArtSteckbrief
-                  data={prev.data}
-                  meta={prev.meta}
-                  interactive={false}
+                  data={current.data}
+                  meta={current.meta}
+                  onPrev={goPrev}
+                  onNext={goNext}
                 />
               </div>
-            )}
-            <div className={styles.slot}>
-              <ArtSteckbrief
-                data={current.data}
-                meta={current.meta}
-                onPrev={goPrev}
-                onNext={goNext}
-              />
+              {next && (
+                <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
+                  <ArtSteckbrief
+                    data={next.data}
+                    meta={next.meta}
+                    interactive={false}
+                  />
+                </div>
+              )}
             </div>
-            {next && (
-              <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
-                <ArtSteckbrief
-                  data={next.data}
-                  meta={next.meta}
-                  interactive={false}
-                />
-              </div>
-            )}
           </div>
-        </div>
+        )}
       </div>
     </BookReaderContext.Provider>
   );
