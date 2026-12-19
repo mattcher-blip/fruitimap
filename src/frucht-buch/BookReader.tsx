@@ -25,6 +25,7 @@ import {
   intersectSpeciesIds,
   type SearchState,
 } from "@/lib/filters";
+import { getSamplePage } from "@/lib/sample-pages";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { ArtSteckbrief } from "./ArtSteckbrief";
@@ -33,11 +34,14 @@ import { BookReaderContext } from "./BookReaderContext";
 import {
   readBookmark,
   readBookStreamState,
+  readBookTheme,
   writeBookStreamState,
+  writeBookTheme,
   writeLastPage,
   writeMapFromBook,
   type BookBookmark,
   type BookStreamState,
+  type BookTheme,
 } from "./book-storage";
 import styles from "./book-reader.module.css";
 
@@ -88,6 +92,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const router = useRouter();
   const cache = useRef(new Map<string, LeafBundle>());
   const startX = useRef<number | null>(null);
+  const startY = useRef<number | null>(null);
+  const axisLock = useRef<"x" | "y" | null>(null);
   const dragXRef = useRef(0);
   const ssrSpeciesId = useRef(initialData.species.id);
   const currentIdRef = useRef(initialData.species.id);
@@ -117,6 +123,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const [fruitsCount, setFruitsCount] = useState<number | null>(null);
   const [allCount, setAllCount] = useState<number | null>(null);
   const [emptyStream, setEmptyStream] = useState(false);
+  const [theme, setTheme] = useState<BookTheme>("light");
 
   const remember = useCallback((bundle: LeafBundle) => {
     cache.current.set(bundle.data.species.id, bundle);
@@ -215,6 +222,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         setAllCount(counts.all);
       })
       .catch(() => undefined);
+    setTheme(readBookTheme());
     setStreamReady(true);
   }, []);
 
@@ -331,15 +339,35 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     }
   }
 
+  function resetSwipe() {
+    startX.current = null;
+    startY.current = null;
+    axisLock.current = null;
+    dragXRef.current = 0;
+    setDragX(0);
+  }
+
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     const target = event.target as HTMLElement;
     if (target.closest("input, textarea, button, a, summary, select")) return;
     startX.current = event.clientX;
+    startY.current = event.clientY;
+    axisLock.current = null;
+    dragXRef.current = 0;
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (startX.current == null) return;
+    if (startX.current == null || startY.current == null) return;
     const dx = event.clientX - startX.current;
+    const dy = event.clientY - startY.current;
+    if (!axisLock.current) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+      if (axisLock.current === "x") {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+    }
+    if (axisLock.current !== "x") return;
     dragXRef.current = dx;
     setDragX(dx);
   }
@@ -347,11 +375,19 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   function onPointerUp() {
     if (startX.current == null) return;
     const dx = dragXRef.current;
+    const swiped = axisLock.current === "x";
     startX.current = null;
+    startY.current = null;
+    axisLock.current = null;
     dragXRef.current = 0;
-    if (dx > 70) goPrev();
-    else if (dx < -70) goNext();
+    if (swiped && dx > 56) goPrev();
+    else if (swiped && dx < -56) goNext();
     else setDragX(0);
+  }
+
+  function changeTheme(next: BookTheme) {
+    setTheme(next);
+    writeBookTheme(next);
   }
 
   function showOnMap() {
@@ -370,7 +406,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
 
   return (
     <BookReaderContext.Provider value={readerNav}>
-      <div className={styles.reader}>
+      <div className={styles.reader} data-book-theme={theme}>
         <div className={styles.scopeRow}>
           <FoodScopeToggle
             value={stream.scope}
@@ -379,11 +415,31 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
             allCount={allCount}
             disabled={pending}
           />
-          <p className={styles.streamMeta}>
-            {emptyStream
-              ? "0 Seiten im Filter"
-              : `Seite ${formatCount(Math.max(current.meta.pageNumber, 1))} / ${formatCount(Math.max(current.meta.pageCount, streamIds.length || 1))}`}
-          </p>
+          <div className={styles.scopeTools}>
+            <div className={styles.themeSwitch} role="group" aria-label="Buchdarstellung">
+              <button
+                type="button"
+                className={styles.themeBtn}
+                aria-pressed={theme === "light"}
+                onClick={() => changeTheme("light")}
+              >
+                Hell
+              </button>
+              <button
+                type="button"
+                className={styles.themeBtn}
+                aria-pressed={theme === "dark"}
+                onClick={() => changeTheme("dark")}
+              >
+                Dunkel
+              </button>
+            </div>
+            <p className={styles.streamMeta}>
+              {emptyStream
+                ? "0 Seiten im Filter"
+                : `Seite ${formatCount(Math.max(current.meta.pageNumber, 1))} / ${formatCount(Math.max(current.meta.pageCount, streamIds.length || 1))}`}
+            </p>
+          </div>
         </div>
 
         <BookCatalogBar
@@ -406,46 +462,48 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
           coverage={coverage}
         />
 
-        <div className={styles.toolbar}>
-          <button
-            type="button"
-            className={styles.navBtn}
-            disabled={!current.meta.prevId || pending}
-            onClick={goPrev}
-          >
-            Zurück
-          </button>
-          <form className={styles.jumpForm} onSubmit={(e) => void onJump(e)}>
-            <label className={styles.jumpLabel}>
-              Seite
-              <input
-                className={styles.jumpInput}
-                inputMode="numeric"
-                value={jump}
-                onChange={(e) => setJump(e.target.value)}
-                aria-label="Seitenzahl"
-              />
-            </label>
-            <button type="submit" className={styles.navBtn} disabled={pending}>
-              Springen
+        {!getSamplePage(current.data.species.scientific_name) && (
+          <div className={styles.toolbar}>
+            <button
+              type="button"
+              className={styles.navBtn}
+              disabled={!current.meta.prevId || pending}
+              onClick={goPrev}
+            >
+              Zurück
             </button>
-          </form>
-          <button
-            type="button"
-            className={styles.navBtn}
-            onClick={() => router.push("/frucht-buch?inhalt=1")}
-          >
-            Inhalt
-          </button>
-          <button
-            type="button"
-            className={styles.navBtn}
-            disabled={!current.meta.nextId || pending}
-            onClick={goNext}
-          >
-            Weiter
-          </button>
-        </div>
+            <form className={styles.jumpForm} onSubmit={(e) => void onJump(e)}>
+              <label className={styles.jumpLabel}>
+                Seite
+                <input
+                  className={styles.jumpInput}
+                  inputMode="numeric"
+                  value={jump}
+                  onChange={(e) => setJump(e.target.value)}
+                  aria-label="Seitenzahl"
+                />
+              </label>
+              <button type="submit" className={styles.navBtn} disabled={pending}>
+                Springen
+              </button>
+            </form>
+            <button
+              type="button"
+              className={styles.navBtn}
+              onClick={() => router.push("/frucht-buch?inhalt=1")}
+            >
+              Inhalt
+            </button>
+            <button
+              type="button"
+              className={styles.navBtn}
+              disabled={!current.meta.nextId || pending}
+              onClick={goNext}
+            >
+              Weiter
+            </button>
+          </div>
+        )}
 
         {error && <p className={styles.error}>{error}</p>}
 
@@ -476,11 +534,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerCancel={() => {
-              startX.current = null;
-              dragXRef.current = 0;
-              setDragX(0);
-            }}
+            onPointerCancel={resetSwipe}
           >
             <div
               className={styles.track}

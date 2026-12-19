@@ -10,6 +10,9 @@ export type BookBookmark = {
 
 export const MAP_FROM_BOOK_KEY = "fruitimap.map.fromBook";
 export const BOOK_STREAM_KEY = "fruitimap.book.stream";
+export const BOOK_THEME_KEY = "fruitimap.book.theme";
+
+export type BookTheme = "light" | "dark";
 
 export type MapFromBookPayload = {
   scope: FoodScope;
@@ -82,6 +85,20 @@ export function readLastPage(): BookLastPage | null {
 export function writeLastPage(lastPage: BookLastPage) {
   if (!canUseStorage()) return;
   window.localStorage.setItem(LAST_PAGE_KEY, JSON.stringify(lastPage));
+}
+
+export function readBookTheme(): BookTheme {
+  if (!canUseStorage()) return "light";
+  try {
+    return window.localStorage.getItem(BOOK_THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+export function writeBookTheme(theme: BookTheme) {
+  if (!canUseStorage()) return;
+  window.localStorage.setItem(BOOK_THEME_KEY, theme);
 }
 
 export function emptyBookStreamState(): BookStreamState {

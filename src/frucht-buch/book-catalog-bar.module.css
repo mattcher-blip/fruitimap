@@ -179,21 +179,21 @@
 .barBook {
   width: min(100%, 44rem);
   margin: 0 auto;
-  border-color: rgba(186, 214, 240, 0.22);
-  background: rgba(8, 13, 22, 0.92);
-  color: #f4f7fb;
+  border-color: rgba(28, 36, 31, 0.12);
+  background: #fffdf8;
+  color: #1c241f;
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
 }
 
 .barBook .search {
-  border-color: rgba(186, 214, 240, 0.28);
+  border-color: rgba(28, 36, 31, 0.16);
   border-radius: 0.3rem;
-  background: #0c1420;
-  color: #f4f7fb;
+  background: #fff;
+  color: #1c241f;
 }
 
 .barBook .search:focus {
-  outline-color: #f0b429;
+  outline-color: #b45309;
 }
 
 .barBook .mapBtn {
@@ -206,48 +206,97 @@
   background: #ffd15a;
 }
 
-.barBook .chip {
-  border-color: rgba(186, 214, 240, 0.28);
+.barBook .chip,
+.barBook .moreToggle {
+  border-color: rgba(28, 36, 31, 0.14);
   border-radius: 0.3rem;
+  background: #fff;
+  color: #1c241f;
+}
+
+.barBook .chipActive {
+  border-color: #b45309;
+  background: rgba(180, 83, 9, 0.1);
+  color: #9a3412;
+}
+
+.barBook .menuBtn {
+  border-color: rgba(28, 36, 31, 0.14);
+  background: #fff;
+  color: #1c241f;
+}
+
+.barBook .menuBtnActive {
+  border-color: #b45309;
+  background: rgba(180, 83, 9, 0.1);
+  color: #9a3412;
+}
+
+.barBook .field {
+  color: #5a675f;
+}
+
+.barBook .field input {
+  border-color: rgba(28, 36, 31, 0.16);
+  background: #fff;
+  color: #1c241f;
+}
+
+.barBook .coverage {
+  color: #5a675f;
+}
+
+:global([data-book-theme="dark"]) .barBook {
+  border-color: rgba(186, 214, 240, 0.22);
+  background: rgba(8, 13, 22, 0.92);
+  color: #f4f7fb;
+}
+
+:global([data-book-theme="dark"]) .barBook .search {
+  border-color: rgba(186, 214, 240, 0.28);
+  background: #0c1420;
+  color: #f4f7fb;
+}
+
+:global([data-book-theme="dark"]) .barBook .search:focus {
+  outline-color: #f0b429;
+}
+
+:global([data-book-theme="dark"]) .barBook .chip,
+:global([data-book-theme="dark"]) .barBook .moreToggle {
+  border-color: rgba(186, 214, 240, 0.28);
   background: rgba(255, 255, 255, 0.05);
   color: #f4f7fb;
 }
 
-.barBook .chipActive {
+:global([data-book-theme="dark"]) .barBook .chipActive {
   border-color: #f0b429;
   background: rgba(240, 180, 41, 0.16);
   color: #f0b429;
 }
 
-.barBook .moreToggle {
-  border-color: rgba(186, 214, 240, 0.28);
-  border-radius: 0.3rem;
-  background: rgba(255, 255, 255, 0.05);
-  color: #f4f7fb;
-}
-
-.barBook .menuBtn {
+:global([data-book-theme="dark"]) .barBook .menuBtn {
   border-color: rgba(186, 214, 240, 0.22);
   background: #0c1420;
   color: #f4f7fb;
 }
 
-.barBook .menuBtnActive {
+:global([data-book-theme="dark"]) .barBook .menuBtnActive {
   border-color: #f0b429;
   background: rgba(240, 180, 41, 0.16);
   color: #f0b429;
 }
 
-.barBook .field {
+:global([data-book-theme="dark"]) .barBook .field {
   color: rgba(186, 214, 240, 0.78);
 }
 
-.barBook .field input {
+:global([data-book-theme="dark"]) .barBook .field input {
   border-color: rgba(186, 214, 240, 0.28);
   background: #0c1420;
   color: #f4f7fb;
 }
 
-.barBook .coverage {
+:global([data-book-theme="dark"]) .barBook .coverage {
   color: rgba(214, 230, 246, 0.78);
 }

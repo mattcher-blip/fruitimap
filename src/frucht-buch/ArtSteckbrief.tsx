@@ -138,20 +138,23 @@ export function ArtSteckbrief({
 
       <header className={styles.leafHead}>
         <div className={styles.headTop}>
-          <p className={styles.pageKicker}>
-            {meta.pageNumber > 0 ? (
-              <>
-                Seite {formatCount(meta.pageNumber)}
-                <span> / {formatCount(meta.pageCount)}</span>
-              </>
-            ) : (
-              <>
-                Außerhalb des Filters
-                <span> · {formatCount(meta.pageCount)} Treffer</span>
-              </>
-            )}
-          </p>
-          {sample && <p className={styles.sampleBadge}>Musterseite</p>}
+          {sample ? (
+            <p className={styles.sampleBadge}>Musterseite</p>
+          ) : (
+            <p className={styles.pageKicker}>
+              {meta.pageNumber > 0 ? (
+                <>
+                  Seite {formatCount(meta.pageNumber)}
+                  <span> / {formatCount(meta.pageCount)}</span>
+                </>
+              ) : (
+                <>
+                  Außerhalb des Filters
+                  <span> · {formatCount(meta.pageCount)} Treffer</span>
+                </>
+              )}
+            </p>
+          )}
         </div>
         <p className={styles.kicker}>
           {family.scientific_name}
