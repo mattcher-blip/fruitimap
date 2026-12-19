@@ -279,9 +279,7 @@ export function KarteView() {
           <div className={styles.chromeTop}>
             <div className={styles.chromeColumns}>
               <div className={styles.chromeLeft}>
-                <p className={styles.chromeTitle}>
-                  Suche nach Eigenschaften der Früchte
-                </p>
+                <p className={styles.chromeTitle}>Suche Früchte nach:</p>
                 <FilterAccordion
                   open={filterOpen}
                   onOpenChange={setFilterOpen}
@@ -302,7 +300,7 @@ export function KarteView() {
                   allCount={allCount}
                   scopeDisabled={pending}
                 />
-                <p className={styles.sourceNote}>
+                <p className={styles.hitPill}>
                   {formatCount(total)} Treffer · {formatCount(spots.length)} Spots ·{" "}
                   {source === "supabase" ? "Live" : "Demo"}
                   {pending ? " · lädt …" : ""}
