@@ -3,6 +3,7 @@
  * Reihenfolge: iNaturalist (research, CC0/CC-BY/CC-BY-SA), Synonyme, dann Wikimedia Commons.
  *
  *   npx tsx scripts/fetch-fruit-media.ts --limit 25 --offset 0
+ *   npx tsx scripts/fetch-fruit-media.ts --include-seed --include-unprofiled
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -17,6 +18,8 @@ const ALLOWED_INAT_LICENSES = new Set(["cc0", "cc-by", "cc-by-sa"]);
 type CliOptions = {
   limit: number;
   offset: number;
+  includeSeed: boolean;
+  includeUnprofiled: boolean;
 };
 
 type SpeciesRow = {
@@ -68,6 +71,8 @@ function loadEnvFiles() {
 function parseArgs(argv: string[]): CliOptions {
   let limit = 25;
   let offset = 0;
+  let includeSeed = false;
+  let includeUnprofiled = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -81,6 +86,10 @@ function parseArgs(argv: string[]): CliOptions {
       i += 1;
     } else if (arg.startsWith("--offset=")) {
       offset = Number(arg.slice("--offset=".length));
+    } else if (arg === "--include-seed") {
+      includeSeed = true;
+    } else if (arg === "--include-unprofiled") {
+      includeUnprofiled = true;
     }
   }
   if (!Number.isFinite(limit) || limit < 1) {
@@ -89,7 +98,73 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isFinite(offset) || offset < 0) {
     throw new Error("--offset muss 0 oder größer sein");
   }
-  return { limit: Math.floor(limit), offset: Math.floor(offset) };
+  return {
+    limit: Math.floor(limit),
+    offset: Math.floor(offset),
+    includeSeed,
+    includeUnprofiled,
+  };
+}
+
+function fruitUsedParts(includeSeed: boolean): string[] {
+  return includeSeed ? ["fruit", "aril", "seed"] : ["fruit", "aril"];
+}
+
+function usedPartsMatch(parts: string[] | null | undefined, allowed: string[]): boolean {
+  const set = new Set((parts ?? []).map((part) => part.trim().toLowerCase()));
+  return allowed.some((part) => set.has(part));
+}
+
+async function fetchAllRows<T>(
+  load: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await load(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const chunk = data ?? [];
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function loadTargetSpecies(
+  sb: SupabaseClient,
+  options: CliOptions,
+): Promise<SpeciesRow[]> {
+  const allowed = fruitUsedParts(options.includeSeed);
+  const profiles = await fetchAllRows<{
+    species_id: string;
+    used_parts: string[] | null;
+  }>((from, to) =>
+    sb
+      .from("species_profiles")
+      .select("species_id, used_parts")
+      .order("species_id", { ascending: true })
+      .range(from, to),
+  );
+  const profileBySpecies = new Map(
+    profiles.map((row) => [row.species_id, row.used_parts ?? []]),
+  );
+
+  const species = await fetchAllRows<SpeciesRow>((from, to) =>
+    sb
+      .from("species")
+      .select("id, scientific_name")
+      .order("scientific_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+
+  const filtered = species.filter((row) => {
+    const parts = profileBySpecies.get(row.id);
+    if (!parts) return options.includeUnprofiled;
+    return usedPartsMatch(parts, allowed);
+  });
+
+  return filtered.slice(options.offset, options.offset + options.limit);
 }
 
 function sleep(ms: number) {
@@ -482,14 +557,13 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data, error } = await sb
-    .from("species")
-    .select("id, scientific_name")
-    .order("scientific_name", { ascending: true })
-    .range(options.offset, options.offset + options.limit - 1);
-  if (error) throw new Error(`Arten laden fehlgeschlagen: ${error.message}`);
-
-  const species = (data ?? []) as SpeciesRow[];
+  let species: SpeciesRow[];
+  try {
+    species = await loadTargetSpecies(sb, options);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(`Arten laden fehlgeschlagen: ${message}`);
+  }
   const synonyms = await loadSynonyms(
     sb,
     species.map((row) => row.id),
@@ -525,7 +599,9 @@ async function main() {
   writeMissCsv(processedIds, misses);
 
   console.log(
-    `Fertig. Offset ${options.offset}, Limit ${options.limit}, Treffer ${found}, ohne Foto ${missed}.`,
+    `Fertig. Offset ${options.offset}, Limit ${options.limit}, Treffer ${found}, ohne Foto ${missed}.` +
+      `${options.includeSeed ? " · inkl. seed" : ""}` +
+      `${options.includeUnprofiled ? " · inkl. ohne Profil" : ""}`,
   );
 }
 
