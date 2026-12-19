@@ -6,8 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { readMapFromBook } from "@/frucht-buch/book-storage";
 import { fetchCatalogSearch, fetchCatalogSpots, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, parseFoodScope, type FoodScope } from "@/lib/catalog/scope";
-import type { CatalogSpot, TraitCoverage } from "@/lib/catalog/types";
-import { hasSparseTraitFilter } from "@/lib/data-tiers";
+import type { CatalogSpot } from "@/lib/catalog/types";
 import {
   emptySearchState,
   type FilterKey,
@@ -65,7 +64,6 @@ export function KarteView() {
   const [bookHydrated, setBookHydrated] = useState(!fromBook);
   const [spots, setSpots] = useState<FruitSpot[]>([]);
   const [total, setTotal] = useState(0);
-  const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
   const [source, setSource] = useState<"supabase" | "demo">("demo");
   const [fruitsCount, setFruitsCount] = useState<number | null>(5305);
   const [allCount, setAllCount] = useState<number | null>(23801);
@@ -142,7 +140,6 @@ export function KarteView() {
 
           setSpots(mapped);
           setTotal(catalog.total);
-          setCoverage(catalog.coverage ?? null);
           setSource(result.source);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Spots laden fehlgeschlagen");
@@ -305,15 +302,6 @@ export function KarteView() {
                   {source === "supabase" ? "Live" : "Demo"}
                   {pending ? " · lädt …" : ""}
                 </p>
-                {coverage && (coverage.withColor === 0 || coverage.withPhoto === 0) && (
-                  <p className={styles.sourceNote}>
-                    {coverage.withColor === 0 ? "Farbe fehlt im Katalog. " : ""}
-                    {coverage.withPhoto === 0 ? "Foto fehlt im Katalog. " : ""}
-                    {hasSparseTraitFilter(search)
-                      ? "Ungeprüfte Arten bleiben sichtbar."
-                      : "Einträge ohne Farbe oder Foto sind ungeprüft."}
-                  </p>
-                )}
                 {returnToList && viewMode === "map" && (
                   <div className={styles.mapJumpBtns}>
                     <button
