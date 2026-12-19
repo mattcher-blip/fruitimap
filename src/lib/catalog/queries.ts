@@ -8,16 +8,21 @@ import {
   traitModeOf,
   type MatchKind,
 } from "@/lib/data-tiers";
-import { intersectSpeciesIds, type SearchState } from "@/lib/filters";
+import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
 import { colorFilterTokens, colorsMatchFilter } from "@/lib/fruit-colors";
 import {
   getSteckbriefById,
   listSteckbriefe,
   type GrowthForm,
   type RarityLevel,
+  type SpeciesMedia,
   type SpeciesSteckbrief,
 } from "@/lib/species";
-import { isPhotoMediaType, PHOTO_MEDIA_TYPES } from "@/lib/fruit-media";
+import {
+  isUsableImageUrl,
+  PHOTO_MEDIA_TYPES,
+  pickFruitPlate,
+} from "@/lib/fruit-media";
 import { applySamplePageOverlay } from "@/lib/sample-pages";
 import { getSupabaseEnvDiagnostics } from "@/lib/supabase/env";
 import {
@@ -30,6 +35,7 @@ import type {
   CatalogSearchResult,
   CatalogSpot,
   BookLeafMeta,
+  BookLeafMetaResult,
   BookPageRef,
   CatalogSpotResult,
   ScopeCounts,
@@ -112,7 +118,21 @@ type ProfileJoinRow = {
         name_en: string | null;
       };
     };
+    species_media?: MediaJoinRow[] | MediaJoinRow | null;
   };
+};
+
+type MediaJoinRow = {
+  id: string;
+  media_type: string;
+  url: string;
+  caption?: string | null;
+  is_primary?: boolean | null;
+  is_cover?: boolean | null;
+  sort_order?: number | null;
+  license?: string | null;
+  attribution?: string | null;
+  needs_review?: boolean | null;
 };
 
 const PROFILE_SELECT = `
@@ -149,6 +169,18 @@ const PROFILE_SELECT = `
     rank,
     is_accepted,
     genus_id,
+    species_media (
+      id,
+      media_type,
+      url,
+      caption,
+      is_primary,
+      is_cover,
+      sort_order,
+      license,
+      attribution,
+      needs_review
+    ),
     genera!inner (
       id,
       scientific_name,
@@ -169,16 +201,18 @@ const PROFILE_SELECT_BASE = PROFILE_SELECT.replace(
   "",
 );
 
-const PROFILE_SELECT_WITH_PHOTO = PROFILE_SELECT.replace(
-  "species!inner (",
-  `species!inner (
-    species_media!inner (
-      id,
-      media_type
-    ),`,
+const PROFILE_SELECT_CORE = PROFILE_SELECT.replace(
+  /    species_media \(\n(?:      .*\n)*    \),\n/,
+  "",
+);
+
+const PROFILE_SELECT_CORE_BASE = PROFILE_SELECT_CORE.replace(
+  "  data_tier,\n  review_status,\n",
+  "",
 );
 
 let tierColumnsAvailable: boolean | null = null;
+let mediaEmbedAvailable: boolean | null = null;
 
 const ID_IN_CHUNK = 50;
 
@@ -381,7 +415,7 @@ function matchKindFor(
 function toListItem(
   row: ProfileJoinRow,
   search: SearchState,
-  hasPhoto = false,
+  photoOverride?: boolean,
 ): SpeciesListItem {
   const sp = row.species;
   const genus = sp.genera;
@@ -393,6 +427,8 @@ function toListItem(
     shelf_life_days_min: row.shelf_life_days_min,
     shelf_life_days_max: row.shelf_life_days_max,
   };
+  const plate = plateFields(mediaRowsOf(row));
+  const hasPhoto = photoOverride ?? plate.hasPhoto;
   return {
     id: sp.id,
     scientificName: sp.scientific_name,
@@ -408,13 +444,17 @@ function toListItem(
     dataTier: resolveDataTier(sp.scientific_name, row.data_tier),
     reviewStatus: resolveReviewStatus(profile, row.review_status),
     hasPhoto,
+    photoUrl: hasPhoto ? plate.photoUrl : null,
+    photoLicense: hasPhoto ? plate.photoLicense : null,
+    photoAttribution: hasPhoto ? plate.photoAttribution : null,
+    photoNeedsReview: hasPhoto ? plate.photoNeedsReview : undefined,
     missingTraits: missingTraits(profile, hasPhoto),
     matchKind: matchKindFor(search, profile, hasPhoto),
   };
 }
 
 function demoToListItem(item: SpeciesSteckbrief, search: SearchState): SpeciesListItem {
-  const hasPhoto = item.media.some((m) => isPhotoMediaType(m.media_type));
+  const plate = plateFields(item.media);
   return {
     id: item.species.id,
     scientificName: item.species.scientific_name,
@@ -429,9 +469,13 @@ function demoToListItem(item: SpeciesSteckbrief, search: SearchState): SpeciesLi
     colors: item.profile.colors,
     dataTier: resolveDataTier(item.species.scientific_name, item.profile.data_tier),
     reviewStatus: resolveReviewStatus(item.profile, item.profile.review_status),
-    hasPhoto,
-    missingTraits: missingTraits(item.profile, hasPhoto),
-    matchKind: matchKindFor(search, item.profile, hasPhoto),
+    hasPhoto: plate.hasPhoto,
+    photoUrl: plate.photoUrl,
+    photoLicense: plate.photoLicense,
+    photoAttribution: plate.photoAttribution,
+    photoNeedsReview: plate.photoNeedsReview,
+    missingTraits: missingTraits(item.profile, plate.hasPhoto),
+    matchKind: matchKindFor(search, item.profile, plate.hasPhoto),
   };
 }
 
@@ -447,6 +491,92 @@ function applyScopeFilter<T extends { overlaps: (col: string, val: string[]) => 
     return query.overlaps("used_parts", [...FRUIT_USED_PARTS]);
   }
   return query;
+}
+
+function applyBookOrder(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
+  ascending = true,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any {
+  return query
+    .order("species(scientific_name)", { ascending })
+    .order("species_id", { ascending });
+}
+
+function compareBookKeys(
+  aName: string,
+  aId: string,
+  bName: string,
+  bId: string,
+): number {
+  const byName = aName.localeCompare(bName, "en");
+  if (byName !== 0) return byName;
+  return aId.localeCompare(bId);
+}
+
+function nestedScientificName(
+  species:
+    | { scientific_name?: string | null }
+    | { scientific_name?: string | null }[]
+    | null
+    | undefined,
+): string {
+  const row = Array.isArray(species) ? species[0] : species;
+  return row?.scientific_name ?? "";
+}
+
+function mediaRowsOf(row: ProfileJoinRow): SpeciesMedia[] {
+  const raw = row.species.species_media;
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return list.map((item) => ({
+    id: item.id,
+    species_id: row.species_id,
+    media_type: item.media_type,
+    url: item.url,
+    caption: item.caption ?? null,
+    is_primary: Boolean(item.is_primary),
+    is_cover: Boolean(item.is_cover),
+    license: item.license ?? null,
+    attribution: item.attribution ?? null,
+    needs_review: item.needs_review ?? undefined,
+  }));
+}
+
+function plateFields(media: SpeciesMedia[]): {
+  hasPhoto: boolean;
+  photoUrl: string | null;
+  photoLicense: string | null;
+  photoAttribution: string | null;
+  photoNeedsReview?: boolean;
+} {
+  const plate = pickFruitPlate(media);
+  if (!plate || !isUsableImageUrl(plate.url)) {
+    return {
+      hasPhoto: false,
+      photoUrl: null,
+      photoLicense: null,
+      photoAttribution: null,
+    };
+  }
+  return {
+    hasPhoto: true,
+    photoUrl: plate.url,
+    photoLicense: plate.license ?? null,
+    photoAttribution: plate.attribution ?? null,
+    photoNeedsReview: plate.needs_review === true,
+  };
+}
+
+function sortDemoBook(items: SpeciesSteckbrief[]): SpeciesSteckbrief[] {
+  return [...items].sort((a, b) =>
+    compareBookKeys(
+      a.species.scientific_name,
+      a.species.id,
+      b.species.scientific_name,
+      b.species.id,
+    ),
+  );
 }
 
 async function speciesIdsForQuery(
@@ -584,8 +714,18 @@ function applyPhotoFilter(
 }
 
 function profileSelect(photoJoin: boolean): string {
-  const base = tierColumnsAvailable === false ? PROFILE_SELECT_BASE : PROFILE_SELECT;
+  const withMedia = mediaEmbedAvailable !== false;
+  const base = withMedia
+    ? tierColumnsAvailable === false
+      ? PROFILE_SELECT_BASE
+      : PROFILE_SELECT
+    : tierColumnsAvailable === false
+      ? PROFILE_SELECT_CORE_BASE
+      : PROFILE_SELECT_CORE;
   if (!photoJoin) return base;
+  if (withMedia) {
+    return base.replace("    species_media (", "    species_media!inner (");
+  }
   return base.replace(
     "species!inner (",
     `species!inner (
@@ -594,6 +734,11 @@ function profileSelect(photoJoin: boolean): string {
       media_type
     ),`,
   );
+}
+
+function isMissingMediaEmbed(message: string | undefined): boolean {
+  if (!message) return false;
+  return /species_media|license|attribution|is_cover|needs_review/i.test(message);
 }
 
 function isMissingTierColumn(message: string | undefined): boolean {
@@ -917,8 +1062,10 @@ export async function searchCatalog(
   const sb = client ?? getSupabaseServerClient();
 
   if (!sb) {
-    const scoped = listSteckbriefe().filter((i) => matchesDemoScope(i, params.scope));
-    const filtered = applyDemoFilters(scoped, params.search);
+    const scoped = sortDemoBook(
+      listSteckbriefe().filter((i) => matchesDemoScope(i, params.scope)),
+    );
+    const filtered = sortDemoBook(applyDemoFilters(scoped, params.search));
     const slice = filtered.slice(offset, offset + pageSize);
     const items = slice.map((item) => demoToListItem(item, params.search));
     return {
@@ -961,6 +1108,13 @@ export async function searchCatalog(
     const probe = await sb.from("species_profiles").select("data_tier").limit(1);
     tierColumnsAvailable = !probe.error;
   }
+  if (mediaEmbedAvailable === null) {
+    const probe = await sb
+      .from("species")
+      .select("id, species_media(id, license, attribution)")
+      .limit(1);
+    mediaEmbedAvailable = !probe.error;
+  }
   const strictPhoto =
     Boolean(params.search.photoOnly) && traitModeOf(params.search.traitMode) === "strict";
   const select = profileSelect(strictPhoto);
@@ -993,7 +1147,7 @@ export async function searchCatalog(
       opts?.skipText ? [] : nameIds.length <= ID_IN_CHUNK ? nameIds : [],
     );
     query = applySpeciesIdFilter(query, opts?.ids ?? constrainedIds);
-    return query.order("species_id", { ascending: true });
+    return applyBookOrder(query);
   };
 
   const needsNameMerge = nameIds.length > ID_IN_CHUNK;
@@ -1034,15 +1188,27 @@ export async function searchCatalog(
     }
 
     const rows = [...byId.values()].sort((a, b) =>
-      a.species_id.localeCompare(b.species_id),
+      compareBookKeys(
+        a.species.scientific_name,
+        a.species_id,
+        b.species.scientific_name,
+        b.species_id,
+      ),
     );
     const slice = rows.slice(offset, offset + pageSize);
-    const photos = await speciesIdsWithPhoto(
-      sb,
-      slice.map((row) => row.species_id),
-    );
+    const photos =
+      mediaEmbedAvailable === false
+        ? await speciesIdsWithPhoto(
+            sb,
+            slice.map((row) => row.species_id),
+          )
+        : null;
     const items = slice.map((row) =>
-      toListItem(row, params.search, photos.has(row.species_id)),
+      toListItem(
+        row,
+        params.search,
+        photos ? photos.has(row.species_id) : undefined,
+      ),
     );
     return {
       items,
@@ -1063,16 +1229,23 @@ export async function searchCatalog(
       tierColumnsAvailable = false;
       return searchCatalog(params, sb);
     }
+    if (mediaEmbedAvailable !== false && isMissingMediaEmbed(error.message)) {
+      mediaEmbedAvailable = false;
+      return searchCatalog(params, sb);
+    }
     throw new Error(`Katalogsuche fehlgeschlagen: ${error.message}`);
   }
 
   const rows = (data ?? []) as unknown as ProfileJoinRow[];
-  const photos = await speciesIdsWithPhoto(
-    sb,
-    rows.map((row) => row.species_id),
-  );
+  const photos =
+    mediaEmbedAvailable === false
+      ? await speciesIdsWithPhoto(
+          sb,
+          rows.map((row) => row.species_id),
+        )
+      : null;
   const items = rows.map((row) =>
-    toListItem(row, params.search, photos.has(row.species_id)),
+    toListItem(row, params.search, photos ? photos.has(row.species_id) : undefined),
   );
   return {
     items,
@@ -1086,22 +1259,11 @@ export async function searchCatalog(
   };
 }
 
-function asSpeciesIdRows(
-  query: PromiseLike<unknown>,
-): PromiseLike<{
-  data: { species_id: string }[] | null;
-  error: { message: string } | null;
-}> {
-  return query as PromiseLike<{
-    data: { species_id: string }[] | null;
-    error: { message: string } | null;
-  }>;
-}
-
 function streamSelect(photoJoin: boolean): string {
   const base = `species_id,
   species!inner (
     id,
+    scientific_name,
     genera!inner (
       scientific_name,
       families!inner ( scientific_name )
@@ -1118,25 +1280,87 @@ function streamSelect(photoJoin: boolean): string {
   );
 }
 
-export async function listBookStreamIds(
-  params: CatalogSearchParams,
-  client?: SupabaseClient | null,
-): Promise<BookStreamResult> {
-  const sb = client ?? getSupabaseServerClient();
+const BOOK_TAXONOMY_SELECT = `species_id,
+  species!inner (
+    id,
+    scientific_name,
+    genera!inner (
+      scientific_name,
+      families!inner ( scientific_name )
+    )
+  )`;
 
-  if (!sb) {
-    const scoped = listSteckbriefe().filter((i) => matchesDemoScope(i, params.scope));
-    const filtered = applyDemoFilters(scoped, params.search);
-    const ids = filtered.map((item) => item.species.id);
-    return {
-      ids,
-      total: ids.length,
-      scope: params.scope,
-      source: "demo",
-      coverage: await getTraitCoverage(params.scope, null),
-    };
+const BOOK_PAGE_SELECT = `species_id,
+  species!inner (
+    id,
+    scientific_name,
+    species_media (
+      id,
+      media_type,
+      url,
+      caption,
+      is_primary,
+      is_cover,
+      sort_order,
+      license,
+      attribution,
+      needs_review
+    ),
+    genera!inner (
+      scientific_name,
+      families!inner ( scientific_name )
+    )
+  )`;
+
+type BookStreamRow = {
+  species_id: string;
+  species?:
+    | { scientific_name?: string | null }
+    | { scientific_name?: string | null }[]
+    | null;
+};
+
+function asBookStreamRows(
+  query: PromiseLike<unknown>,
+): PromiseLike<{
+  data: BookStreamRow[] | null;
+  error: { message: string } | null;
+}> {
+  return query as PromiseLike<{
+    data: BookStreamRow[] | null;
+    error: { message: string } | null;
+  }>;
+}
+
+function sortStreamRows(rows: BookStreamRow[]): string[] {
+  const byId = new Map<string, string>();
+  for (const row of rows) {
+    byId.set(row.species_id, nestedScientificName(row.species));
   }
+  return [...byId.entries()]
+    .sort((a, b) => compareBookKeys(a[1], a[0], b[1], b[0]))
+    .map(([id]) => id);
+}
 
+type CatalogQueryHandle = {
+  empty: boolean;
+  needsMerge: boolean;
+  constrainedIds?: string[];
+  nameIds: string[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  makeBaseQuery: (opts?: {
+    skipText?: boolean;
+    ids?: string[];
+    ascending?: boolean;
+  }) => any;
+};
+
+async function openCatalogQuery(
+  sb: SupabaseClient,
+  params: CatalogSearchParams,
+  select: string,
+  countHead = false,
+): Promise<CatalogQueryHandle> {
   let constrainedIds = params.search.speciesIds;
   let countryDistributionFallback = false;
   if (typeof params.search.filters.countries === "string" && params.search.filters.countries) {
@@ -1149,10 +1373,11 @@ export async function listBookStreamIds(
   }
   if (constrainedIds && constrainedIds.length === 0) {
     return {
-      ids: [],
-      total: 0,
-      scope: params.scope,
-      source: "supabase",
+      empty: true,
+      needsMerge: false,
+      constrainedIds,
+      nameIds: [],
+      makeBaseQuery: () => sb.from("species_profiles").select(select),
     };
   }
 
@@ -1165,11 +1390,15 @@ export async function listBookStreamIds(
   }
   const strictPhoto =
     Boolean(params.search.photoOnly) && traitModeOf(params.search.traitMode) === "strict";
-  const select = streamSelect(strictPhoto);
-  const coverage = await getTraitCoverage(params.scope, sb);
 
-  const makeBaseQuery = (opts?: { skipText?: boolean; ids?: string[] }) => {
-    let query = sb.from("species_profiles").select(select);
+  const makeBaseQuery = (opts?: {
+    skipText?: boolean;
+    ids?: string[];
+    ascending?: boolean;
+  }) => {
+    let query = countHead
+      ? sb.from("species_profiles").select(select, { count: "exact", head: true })
+      : sb.from("species_profiles").select(select);
     query = applyScopeFilter(query, params.scope);
     query = applyPhotoFilter(query, strictPhoto);
     if (
@@ -1195,16 +1424,114 @@ export async function listBookStreamIds(
       opts?.skipText ? [] : nameIds.length <= ID_IN_CHUNK ? nameIds : [],
     );
     query = applySpeciesIdFilter(query, opts?.ids ?? constrainedIds);
-    return query.order("species_id", { ascending: true });
+    return applyBookOrder(query, opts?.ascending !== false);
   };
 
-  const needsNameMerge = nameIds.length > ID_IN_CHUNK;
-  const needsIdChunks = Boolean(
-    constrainedIds && constrainedIds.length > ID_IN_CHUNK,
-  );
+  return {
+    empty: false,
+    needsMerge:
+      nameIds.length > ID_IN_CHUNK ||
+      Boolean(constrainedIds && constrainedIds.length > ID_IN_CHUNK),
+    constrainedIds,
+    nameIds,
+    makeBaseQuery,
+  };
+}
 
-  const idSet = new Set<string>();
-  if (needsNameMerge || needsIdChunks) {
+async function plateForSpecies(
+  sb: SupabaseClient | null,
+  speciesId: string,
+): Promise<ReturnType<typeof plateFields>> {
+  if (!sb) {
+    const demo = getSteckbriefById(speciesId);
+    return demo ? plateFields(demo.media) : plateFields([]);
+  }
+  const full = await sb
+    .from("species_media")
+    .select(
+      "id, species_id, media_type, url, caption, is_primary, is_cover, license, attribution, needs_review",
+    )
+    .eq("species_id", speciesId);
+  const rows = !full.error
+    ? full.data
+    : (
+        await sb
+          .from("species_media")
+          .select("id, species_id, media_type, url, caption, is_primary, license, attribution")
+          .eq("species_id", speciesId)
+      ).data;
+  const media: SpeciesMedia[] = (rows ?? []).map((item) => ({
+    id: item.id as string,
+    species_id: speciesId,
+    media_type: (item.media_type as string) ?? "image",
+    url: (item.url as string) ?? "",
+    caption: (item.caption as string | null) ?? null,
+    is_primary: Boolean(item.is_primary),
+    is_cover: Boolean((item as { is_cover?: boolean | null }).is_cover),
+    license: (item.license as string | null) ?? null,
+    attribution: (item.attribution as string | null) ?? null,
+    needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
+  }));
+  return plateFields(media);
+}
+
+function bookPageFromPlate(
+  speciesId: string,
+  scientificName: string,
+  pageNumber: number,
+  pageCount: number,
+  plate: ReturnType<typeof plateFields>,
+): BookPageRef {
+  return {
+    speciesId,
+    scientificName,
+    pageNumber,
+    pageCount,
+    hasPhoto: plate.hasPhoto,
+    photoUrl: plate.photoUrl,
+    photoLicense: plate.photoLicense,
+    photoAttribution: plate.photoAttribution,
+    photoNeedsReview: plate.photoNeedsReview,
+  };
+}
+
+export async function listBookStreamIds(
+  params: CatalogSearchParams,
+  client?: SupabaseClient | null,
+): Promise<BookStreamResult> {
+  const sb = client ?? getSupabaseServerClient();
+
+  if (!sb) {
+    const scoped = sortDemoBook(
+      listSteckbriefe().filter((i) => matchesDemoScope(i, params.scope)),
+    );
+    const filtered = sortDemoBook(applyDemoFilters(scoped, params.search));
+    const ids = filtered.map((item) => item.species.id);
+    return {
+      ids,
+      total: ids.length,
+      scope: params.scope,
+      source: "demo",
+      coverage: await getTraitCoverage(params.scope, null),
+    };
+  }
+
+  const strictPhoto =
+    Boolean(params.search.photoOnly) && traitModeOf(params.search.traitMode) === "strict";
+  const handle = await openCatalogQuery(sb, params, streamSelect(strictPhoto));
+  if (handle.empty) {
+    return {
+      ids: [],
+      total: 0,
+      scope: params.scope,
+      source: "supabase",
+    };
+  }
+  const coverage = await getTraitCoverage(params.scope, sb);
+  const { makeBaseQuery, needsMerge, constrainedIds, nameIds } = handle;
+
+  const collected: BookStreamRow[] = [];
+  if (needsMerge) {
     const idChunks =
       constrainedIds && constrainedIds.length > ID_IN_CHUNK
         ? Array.from(
@@ -1215,35 +1542,35 @@ export async function listBookStreamIds(
         : [constrainedIds];
 
     for (const ids of idChunks) {
-      const textRows = await fetchAllRows<{ species_id: string }>((from, to) =>
-        asSpeciesIdRows(makeBaseQuery({ ids: ids ?? undefined }).range(from, to)),
+      const textRows = await fetchAllRows<BookStreamRow>((from, to) =>
+        asBookStreamRows(makeBaseQuery({ ids: ids ?? undefined }).range(from, to)),
       );
-      for (const row of textRows) idSet.add(row.species_id);
+      collected.push(...textRows);
 
-      if (needsNameMerge) {
+      if (nameIds.length > ID_IN_CHUNK) {
         for (let i = 0; i < nameIds.length; i += ID_IN_CHUNK) {
           const nameChunk = nameIds.slice(i, i + ID_IN_CHUNK);
           const allowed = ids
             ? nameChunk.filter((id) => ids.includes(id))
             : nameChunk;
           if (allowed.length === 0) continue;
-          const nameRows = await fetchAllRows<{ species_id: string }>((from, to) =>
-            asSpeciesIdRows(
+          const nameRows = await fetchAllRows<BookStreamRow>((from, to) =>
+            asBookStreamRows(
               makeBaseQuery({ skipText: true, ids: allowed }).range(from, to),
             ),
           );
-          for (const row of nameRows) idSet.add(row.species_id);
+          collected.push(...nameRows);
         }
       }
     }
   } else {
-    const rows = await fetchAllRows<{ species_id: string }>((from, to) =>
-      asSpeciesIdRows(makeBaseQuery().range(from, to)),
+    const rows = await fetchAllRows<BookStreamRow>((from, to) =>
+      asBookStreamRows(makeBaseQuery().range(from, to)),
     );
-    for (const row of rows) idSet.add(row.species_id);
+    collected.push(...rows);
   }
 
-  const ids = [...idSet].sort((a, b) => a.localeCompare(b));
+  const ids = sortStreamRows(collected);
   return {
     ids,
     total: ids.length,
@@ -1299,6 +1626,10 @@ export async function getSteckbriefLive(
       tierColumnsAvailable = false;
       return getSteckbriefLive(speciesId, sb);
     }
+    if (mediaEmbedAvailable !== false && isMissingMediaEmbed(error.message)) {
+      mediaEmbedAvailable = false;
+      return getSteckbriefLive(speciesId, sb);
+    }
     throw new Error(`Steckbrief-Laden fehlgeschlagen: ${error.message}`);
   }
   if (!profileRow) {
@@ -1340,10 +1671,18 @@ export async function getSteckbriefLive(
       .order("sort_order", { ascending: true })
       .then(async (res) => {
         if (!res.error) return res;
+        const credited = await sb
+          .from("species_media")
+          .select(
+            "id, species_id, media_type, url, caption, is_primary, is_cover, sort_order, source_name, license, attribution, needs_review",
+          )
+          .eq("species_id", speciesId)
+          .order("sort_order", { ascending: true });
+        if (!credited.error) return credited;
         const provenance = await sb
           .from("species_media")
           .select(
-            "id, species_id, media_type, url, caption, is_primary, sort_order, source_name, license, attribution, taxon_id",
+            "id, species_id, media_type, url, caption, is_primary, sort_order, source_name, license, attribution",
           )
           .eq("species_id", speciesId)
           .order("sort_order", { ascending: true });
@@ -1498,74 +1837,183 @@ export async function getSteckbriefLive(
   return { data: applySamplePageOverlay(data), source: "supabase" };
 }
 
+function streamParamsFromLeaf(
+  fruitLeaf: boolean,
+  stream?: CatalogSearchParams,
+): CatalogSearchParams {
+  if (stream) return stream;
+  return {
+    scope: fruitLeaf ? "fruits" : "all",
+    search: emptySearchState(),
+  };
+}
+
+export async function getBookLeafMetaForSearch(
+  speciesId: string,
+  params: CatalogSearchParams,
+  client?: SupabaseClient | null,
+): Promise<BookLeafMetaResult> {
+  const sb = client ?? getSupabaseServerClient();
+
+  if (!sb) {
+    const scoped = sortDemoBook(
+      listSteckbriefe().filter((item) => matchesDemoScope(item, params.scope)),
+    );
+    const filtered = sortDemoBook(applyDemoFilters(scoped, params.search));
+    const index = filtered.findIndex((item) => item.species.id === speciesId);
+    return {
+      pageNumber: index >= 0 ? index + 1 : 0,
+      pageCount: filtered.length,
+      prevId: index > 0 ? filtered[index - 1].species.id : null,
+      nextId:
+        index >= 0 && index < filtered.length - 1
+          ? filtered[index + 1].species.id
+          : filtered[0]?.species.id ?? null,
+      source: "demo",
+      coverage: await getTraitCoverage(params.scope, null),
+    };
+  }
+
+  const coverage = await getTraitCoverage(params.scope, sb);
+  const handle = await openCatalogQuery(
+    sb,
+    params,
+    BOOK_TAXONOMY_SELECT,
+  );
+
+  if (handle.empty) {
+    return {
+      pageNumber: 0,
+      pageCount: 0,
+      prevId: null,
+      nextId: null,
+      source: "supabase",
+      coverage,
+    };
+  }
+
+  if (handle.needsMerge) {
+    const listed = await listBookStreamIds(params, sb);
+    if (listed.ids.length === 0) {
+      return {
+        pageNumber: 0,
+        pageCount: 0,
+        prevId: null,
+        nextId: null,
+        source: "supabase",
+        coverage: listed.coverage ?? coverage,
+      };
+    }
+    const meta = bookMetaFromStream(listed.ids, speciesId);
+    return { ...meta, source: "supabase", coverage: listed.coverage ?? coverage };
+  }
+
+  const countHandle = await openCatalogQuery(
+    sb,
+    params,
+    BOOK_TAXONOMY_SELECT,
+    true,
+  );
+  const countRes = await countHandle.makeBaseQuery();
+  if (countRes.error) {
+    throw new Error(`Seitenzahl fehlgeschlagen: ${countRes.error.message}`);
+  }
+  const pageCount = countRes.count ?? 0;
+
+  const currentRes = await handle
+    .makeBaseQuery()
+    .eq("species_id", speciesId)
+    .maybeSingle();
+  if (currentRes.error) {
+    throw new Error(`Seitenlage fehlgeschlagen: ${currentRes.error.message}`);
+  }
+  const currentRow = currentRes.data as BookStreamRow | null;
+  if (!currentRow) {
+    const first = await handle.makeBaseQuery().limit(1).maybeSingle();
+    return {
+      pageNumber: 0,
+      pageCount,
+      prevId: null,
+      nextId: (first.data?.species_id as string | undefined) ?? null,
+      source: "supabase",
+      coverage,
+    };
+  }
+
+  const currentName = nestedScientificName(currentRow.species);
+  const [beforeNameRes, sameOrBeforeRes, prevSameRes, prevNameRes, nextSameRes, nextNameRes] =
+    await Promise.all([
+      countHandle.makeBaseQuery().lt("species.scientific_name", currentName),
+      countHandle
+        .makeBaseQuery()
+        .eq("species.scientific_name", currentName)
+        .lte("species_id", speciesId),
+      handle
+        .makeBaseQuery({ ascending: false })
+        .eq("species.scientific_name", currentName)
+        .lt("species_id", speciesId)
+        .limit(1)
+        .maybeSingle(),
+      handle
+        .makeBaseQuery({ ascending: false })
+        .lt("species.scientific_name", currentName)
+        .limit(1)
+        .maybeSingle(),
+      handle
+        .makeBaseQuery()
+        .eq("species.scientific_name", currentName)
+        .gt("species_id", speciesId)
+        .order("species_id", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      handle
+        .makeBaseQuery()
+        .gt("species.scientific_name", currentName)
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+  if (beforeNameRes.error || sameOrBeforeRes.error) {
+    throw new Error(
+      `Seitenlage fehlgeschlagen: ${beforeNameRes.error?.message ?? sameOrBeforeRes.error?.message}`,
+    );
+  }
+
+  const prevId =
+    (prevSameRes.data?.species_id as string | undefined) ??
+    (prevNameRes.data?.species_id as string | undefined) ??
+    null;
+  const nextId =
+    (nextSameRes.data?.species_id as string | undefined) ??
+    (nextNameRes.data?.species_id as string | undefined) ??
+    null;
+
+  return {
+    pageNumber: Math.max(1, (beforeNameRes.count ?? 0) + (sameOrBeforeRes.count ?? 0)),
+    pageCount,
+    prevId,
+    nextId,
+    source: "supabase",
+    coverage,
+  };
+}
+
 export async function getBookLeafMeta(
   speciesId: string,
   usedParts: string[] | null | undefined,
   client?: SupabaseClient | null,
+  stream?: CatalogSearchParams,
 ): Promise<BookLeafMeta> {
-  const fruitLeaf = hasFruitParts(usedParts);
-  const sb = client ?? getSupabaseServerClient();
-
-  if (!sb) {
-    const scoped = listSteckbriefe().filter((item) =>
-      fruitLeaf ? matchesDemoScope(item, "fruits") : true,
-    );
-    const index = scoped.findIndex((item) => item.species.id === speciesId);
-    return {
-      pageNumber: index >= 0 ? index + 1 : 1,
-      pageCount: Math.max(scoped.length, 1),
-      prevId: index > 0 ? scoped[index - 1].species.id : null,
-      nextId:
-        index >= 0 && index < scoped.length - 1
-          ? scoped[index + 1].species.id
-          : null,
-    };
-  }
-
-  const scopedCount = () => {
-    let query = sb
-      .from("species_profiles")
-      .select("species_id", { count: "exact", head: true });
-    if (fruitLeaf) query = query.overlaps("used_parts", [...FRUIT_USED_PARTS]);
-    return query;
-  };
-
-  const neighbor = (direction: "prev" | "next") => {
-    let query = sb.from("species_profiles").select("species_id");
-    if (fruitLeaf) query = query.overlaps("used_parts", [...FRUIT_USED_PARTS]);
-    if (direction === "prev") {
-      return query
-        .lt("species_id", speciesId)
-        .order("species_id", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-    }
-    return query
-      .gt("species_id", speciesId)
-      .order("species_id", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-  };
-
-  const [countRes, beforeRes, prevRes, nextRes] = await Promise.all([
-    scopedCount(),
-    (() => {
-      let query = sb
-        .from("species_profiles")
-        .select("species_id", { count: "exact", head: true })
-        .lte("species_id", speciesId);
-      if (fruitLeaf) query = query.overlaps("used_parts", [...FRUIT_USED_PARTS]);
-      return query;
-    })(),
-    neighbor("prev"),
-    neighbor("next"),
-  ]);
-
+  const result = await getBookLeafMetaForSearch(
+    speciesId,
+    streamParamsFromLeaf(hasFruitParts(usedParts), stream),
+    client,
+  );
   return {
-    pageNumber: Math.max(1, beforeRes.count ?? 1),
-    pageCount: Math.max(1, countRes.count ?? 1),
-    prevId: (prevRes.data?.species_id as string | undefined) ?? null,
-    nextId: (nextRes.data?.species_id as string | undefined) ?? null,
+    pageNumber: result.pageNumber || 1,
+    pageCount: Math.max(result.pageCount, 1),
+    prevId: result.prevId,
+    nextId: result.nextId,
   };
 }
 
@@ -1576,66 +2024,122 @@ export async function getBookPageByNumber(
   stream?: CatalogSearchParams,
 ): Promise<BookPageRef | null> {
   const page = Math.max(1, Math.floor(pageNumber));
-
-  if (stream) {
-    const listed = await listBookStreamIds(stream, client);
-    const speciesId = listed.ids[page - 1];
-    if (!speciesId) return null;
-    const steckbrief = await getSteckbriefLive(speciesId, client);
-    return {
-      speciesId,
-      scientificName: steckbrief.data?.species.scientific_name ?? "Art",
-      pageNumber: page,
-      pageCount: Math.max(listed.total, 1),
-    };
-  }
-
+  const params = streamParamsFromLeaf(fruitLeaf, stream);
   const sb = client ?? getSupabaseServerClient();
 
   if (!sb) {
-    const scoped = listSteckbriefe().filter((item) =>
-      fruitLeaf ? matchesDemoScope(item, "fruits") : true,
+    const scoped = sortDemoBook(
+      listSteckbriefe().filter((item) => matchesDemoScope(item, params.scope)),
     );
-    const item = scoped[page - 1];
+    const filtered = sortDemoBook(applyDemoFilters(scoped, params.search));
+    const item = filtered[page - 1];
     if (!item) return null;
-    return {
-      speciesId: item.species.id,
-      scientificName: item.species.scientific_name,
-      pageNumber: page,
-      pageCount: scoped.length,
-    };
+    return bookPageFromPlate(
+      item.species.id,
+      item.species.scientific_name,
+      page,
+      filtered.length,
+      plateFields(item.media),
+    );
   }
 
-  let countQuery = sb
-    .from("species_profiles")
-    .select("species_id", { count: "exact", head: true });
-  if (fruitLeaf) countQuery = countQuery.overlaps("used_parts", [...FRUIT_USED_PARTS]);
-  const countRes = await countQuery;
-  const pageCount = Math.max(1, countRes.count ?? 1);
-  if (page > pageCount) return null;
+  const handle = await openCatalogQuery(sb, params, BOOK_PAGE_SELECT);
+  if (handle.empty) return null;
 
-  let pageQuery = sb
-    .from("species_profiles")
-    .select("species_id, species!inner(scientific_name)")
-    .order("species_id", { ascending: true })
-    .range(page - 1, page - 1);
-  if (fruitLeaf) pageQuery = pageQuery.overlaps("used_parts", [...FRUIT_USED_PARTS]);
-  const { data, error } = await pageQuery;
+  if (handle.needsMerge) {
+    const listed = await listBookStreamIds(params, sb);
+    const speciesId = listed.ids[page - 1];
+    if (!speciesId) return null;
+    const steckbrief = await getSteckbriefLive(speciesId, sb);
+    const plate = steckbrief.data
+      ? plateFields(steckbrief.data.media)
+      : await plateForSpecies(sb, speciesId);
+    return bookPageFromPlate(
+      speciesId,
+      steckbrief.data?.species.scientific_name ?? "Art",
+      page,
+      Math.max(listed.total, 1),
+      plate,
+    );
+  }
+
+  const countHandle = await openCatalogQuery(
+    sb,
+    params,
+    BOOK_TAXONOMY_SELECT,
+    true,
+  );
+  const countRes = await countHandle.makeBaseQuery();
+  if (countRes.error) {
+    throw new Error(`Seitenzahl fehlgeschlagen: ${countRes.error.message}`);
+  }
+  const pageCount = countRes.count ?? 0;
+  if (pageCount === 0 || page > pageCount) return null;
+
+  let pageQuery = handle.makeBaseQuery().range(page - 1, page - 1);
+  let { data, error } = await pageQuery;
+  if (error && isMissingMediaEmbed(error.message)) {
+    mediaEmbedAvailable = false;
+    const fallback = await openCatalogQuery(
+      sb,
+      params,
+      BOOK_TAXONOMY_SELECT,
+    );
+    ({ data, error } = await fallback.makeBaseQuery().range(page - 1, page - 1));
+  }
   if (error) throw new Error(`Seitensprung fehlgeschlagen: ${error.message}`);
   const row = data?.[0] as
     | {
         species_id: string;
-        species: { scientific_name: string } | { scientific_name: string }[];
+        species:
+          | {
+              scientific_name: string;
+              species_media?: MediaJoinRow[] | MediaJoinRow | null;
+            }
+          | {
+              scientific_name: string;
+              species_media?: MediaJoinRow[] | MediaJoinRow | null;
+            }[];
       }
     | undefined;
   if (!row) return null;
   const species = Array.isArray(row.species) ? row.species[0] : row.species;
-  return {
-    speciesId: row.species_id,
-    scientificName: species?.scientific_name ?? "Art",
-    pageNumber: page,
+  const media = mediaRowsOf({
+    species_id: row.species_id,
+    species: {
+      id: row.species_id,
+      scientific_name: species?.scientific_name ?? "Art",
+      authorship: null,
+      description: null,
+      rank: "species",
+      is_accepted: true,
+      genus_id: "",
+      genera: {
+        id: "",
+        scientific_name: "",
+        family_id: "",
+        name_de: null,
+        families: {
+          id: "",
+          scientific_name: "",
+          name_de: null,
+          name_en: null,
+        },
+      },
+      species_media: species?.species_media,
+    },
+  } as ProfileJoinRow);
+  const plate =
+    media.length > 0 || mediaEmbedAvailable !== false
+      ? plateFields(media)
+      : await plateForSpecies(sb, row.species_id);
+  return bookPageFromPlate(
+    row.species_id,
+    species?.scientific_name ?? "Art",
+    page,
     pageCount,
-  };
+    plate,
+  );
 }
 
 function coordsForRegion(name: string | null | undefined, continent?: string | null) {

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { ProHint } from "@/components/ProHint";
 import moduleStyles from "@/components/ModulePage.module.css";
-import { fetchBookStream, fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
+import { fetchBookPage, fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, type FoodScope } from "@/lib/catalog/scope";
 import type { SpeciesListItem, TraitCoverage } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
@@ -163,13 +163,12 @@ export function FruchtBuchPage() {
     setSamplePending(true);
     try {
       const stored = readBookStreamState();
-      const result = await fetchBookStream({
+      const result = await fetchBookPage(1, stored.scope !== "all", {
         scope: stored.scope,
         search: stored.search,
       });
-      const first = result.ids[0];
-      if (first) {
-        router.push(`/frucht-buch/${first}`);
+      if (result.speciesId) {
+        router.push(`/frucht-buch/${result.speciesId}`);
         return;
       }
       setView("catalog");
@@ -237,6 +236,7 @@ export function FruchtBuchPage() {
           onPageChange={setFrontPage}
           bookmark={bookmark}
           lastPage={lastPage}
+          speciesCount={fruitsCount}
           samplePending={samplePending}
           onOpenCatalog={() => {
             void openBookStream();
@@ -358,6 +358,10 @@ export function FruchtBuchPage() {
                 reviewStatus={item.reviewStatus}
                 missingTraits={item.missingTraits}
                 matchKind={item.matchKind}
+                photoUrl={item.photoUrl}
+                photoLicense={item.photoLicense}
+                photoAttribution={item.photoAttribution}
+                photoNeedsReview={item.photoNeedsReview}
               />
             ))}
             {!pending && items.length === 0 && (

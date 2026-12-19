@@ -30,7 +30,7 @@ export function BookCover({
   onOpenSample,
 }: BookCoverProps) {
   const countLabel =
-    speciesCount && speciesCount > 0 ? formatCount(speciesCount) : "5.305";
+    speciesCount && speciesCount > 0 ? formatCount(speciesCount) : "…";
 
   return (
     <div className={`${styles.stage} ${styles.coverStage}`}>

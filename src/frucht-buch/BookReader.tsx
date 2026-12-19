@@ -12,8 +12,8 @@ import {
 import { useRouter } from "next/navigation";
 import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import {
+  fetchBookMeta,
   fetchBookPage,
-  fetchBookStream,
   fetchScopeCounts,
   fetchSteckbrief,
 } from "@/lib/catalog/client";
@@ -56,24 +56,6 @@ type BookReaderProps = {
   initialMeta: BookLeafMeta;
 };
 
-function metaFromIds(ids: string[], speciesId: string): BookLeafMeta {
-  const index = ids.indexOf(speciesId);
-  if (index < 0) {
-    return {
-      pageNumber: 0,
-      pageCount: ids.length,
-      prevId: null,
-      nextId: ids[0] ?? null,
-    };
-  }
-  return {
-    pageNumber: index + 1,
-    pageCount: Math.max(ids.length, 1),
-    prevId: index > 0 ? ids[index - 1] : null,
-    nextId: index < ids.length - 1 ? ids[index + 1] : null,
-  };
-}
-
 function effectiveSearchOf(
   state: BookStreamState,
   bookmark: BookBookmark | null,
@@ -98,7 +80,14 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const dragXRef = useRef(0);
   const ssrSpeciesId = useRef(initialData.species.id);
   const currentIdRef = useRef(initialData.species.id);
-  const streamIdsRef = useRef<string[]>([]);
+  const streamRef = useRef<BookStreamState>({
+    scope: "fruits",
+    search: emptySearchState(),
+    bookmarkOnly: false,
+    wishlistOnly: false,
+  });
+  const streamReadyRef = useRef(false);
+  const effectiveSearchRef = useRef<SearchState>(emptySearchState());
   const showLeafRef = useRef<(speciesId: string) => Promise<void>>(async () => undefined);
   const [current, setCurrent] = useState<LeafBundle>({
     data: initialData,
@@ -117,7 +106,6 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     wishlistOnly: false,
   });
   const [streamReady, setStreamReady] = useState(false);
-  const [streamIds, setStreamIds] = useState<string[]>([]);
   const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
@@ -132,15 +120,30 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   }, []);
 
   const loadLeaf = useCallback(
-    async (speciesId: string, ids = streamIdsRef.current): Promise<LeafBundle> => {
+    async (speciesId: string): Promise<LeafBundle> => {
       const hit = cache.current.get(speciesId);
-      const meta = ids.length ? metaFromIds(ids, speciesId) : hit?.meta;
-      if (hit && meta) {
+      const streamState = streamRef.current;
+      const search = effectiveSearchRef.current;
+      if (hit && streamReadyRef.current) {
+        const meta = await fetchBookMeta({
+          speciesId,
+          scope: streamState.scope,
+          search,
+        });
         const bundle = { data: hit.data, meta };
         remember(bundle);
         return bundle;
       }
-      const result = await fetchSteckbrief(speciesId);
+      const [result, meta] = await Promise.all([
+        hit ? Promise.resolve({ data: hit.data, meta: hit.meta }) : fetchSteckbrief(speciesId),
+        streamReadyRef.current
+          ? fetchBookMeta({
+              speciesId,
+              scope: streamState.scope,
+              search,
+            })
+          : Promise.resolve(null),
+      ]);
       const bundle = {
         data: result.data,
         meta: meta ?? result.meta,
@@ -254,29 +257,40 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   );
 
   useEffect(() => {
+    streamRef.current = stream;
+    streamReadyRef.current = streamReady;
+    effectiveSearchRef.current = effectiveSearch;
+  }, [stream, streamReady, effectiveSearch]);
+
+  useEffect(() => {
     if (!streamReady) return;
     writeBookStreamState(stream);
     let cancelled = false;
     const handle = window.setTimeout(() => {
-      fetchBookStream({ scope: stream.scope, search: effectiveSearch })
-        .then(async (result) => {
+      fetchBookMeta({
+        speciesId: currentIdRef.current,
+        scope: stream.scope,
+        search: effectiveSearch,
+      })
+        .then(async (meta) => {
           if (cancelled) return;
-          streamIdsRef.current = result.ids;
-          setStreamIds(result.ids);
-          setCoverage(result.coverage ?? null);
-          if (result.ids.length === 0) {
+          setCoverage(meta.coverage ?? null);
+          if (meta.pageCount === 0) {
             setEmptyStream(true);
             setPrev(null);
             setNext(null);
             return;
           }
           setEmptyStream(false);
-          const currentId = currentIdRef.current;
-          if (!result.ids.includes(currentId)) {
-            await showLeafRef.current(result.ids[0]);
+          if (meta.pageNumber <= 0) {
+            const first = await fetchBookPage(1, stream.scope !== "all", {
+              scope: stream.scope,
+              search: effectiveSearch,
+            });
+            if (cancelled) return;
+            await showLeafRef.current(first.speciesId);
             return;
           }
-          const meta = metaFromIds(result.ids, currentId);
           setCurrent((prevLeaf) => ({ ...prevLeaf, meta }));
           setJump(String(meta.pageNumber));
         })
@@ -330,8 +344,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   }
 
   function goNext() {
-    if (emptyStream && streamIds[0]) {
-      void showLeaf(streamIds[0]);
+    if (emptyStream && current.meta.nextId) {
+      void showLeaf(current.meta.nextId);
       return;
     }
     if (current.meta.nextId) void showLeaf(current.meta.nextId);
@@ -344,12 +358,6 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     setPending(true);
     setError(null);
     try {
-      if (streamIds.length > 0) {
-        const speciesId = streamIds[page - 1];
-        if (!speciesId) throw new Error("Seite nicht gefunden");
-        await showLeaf(speciesId);
-        return;
-      }
       const ref = await fetchBookPage(page, stream.scope !== "all", {
         scope: stream.scope,
         search: effectiveSearch,

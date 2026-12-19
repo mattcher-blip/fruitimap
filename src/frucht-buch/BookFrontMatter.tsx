@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { fetchCatalogSearch } from "@/lib/catalog/client";
+import { useEffect, useState } from "react";
+import { fetchBookPage } from "@/lib/catalog/client";
+import { formatCount } from "@/lib/catalog/scope";
 import { emptySearchState } from "@/lib/filters";
 import type { BookBookmark, BookLastPage, FrontPage } from "./book-storage";
 import styles from "./book.module.css";
@@ -20,6 +21,7 @@ type BookFrontMatterProps = {
   onPageChange: (page: FrontPage) => void;
   bookmark: BookBookmark | null;
   lastPage: BookLastPage | null;
+  speciesCount?: number | null;
   onOpenCatalog: () => void;
   onOpenSample: () => void;
   onCloseCover: () => void;
@@ -31,6 +33,7 @@ export function BookFrontMatter({
   onPageChange,
   bookmark,
   lastPage,
+  speciesCount,
   onOpenCatalog,
   onOpenSample,
   onCloseCover,
@@ -38,23 +41,53 @@ export function BookFrontMatter({
 }: BookFrontMatterProps) {
   const router = useRouter();
   const [jumping, setJumping] = useState(false);
+  const [pageCount, setPageCount] = useState<number | null>(
+    speciesCount && speciesCount > 0 ? speciesCount : null,
+  );
+  const [lastSpecies, setLastSpecies] = useState<string | null>(null);
   const index = FRONT_PAGES.indexOf(page);
+  const totalLabel =
+    pageCount && pageCount > 0 ? formatCount(pageCount) : "…";
 
-  async function jumpToPageOne() {
+  useEffect(() => {
+    if (speciesCount && speciesCount > 0) setPageCount(speciesCount);
+  }, [speciesCount]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchBookPage(1, true, {
+      scope: "fruits",
+      search: emptySearchState(),
+    })
+      .then(async (first) => {
+        if (cancelled) return;
+        setPageCount(first.pageCount);
+        if (first.pageCount > 1) {
+          const last = await fetchBookPage(first.pageCount, true, {
+            scope: "fruits",
+            search: emptySearchState(),
+          });
+          if (!cancelled) setLastSpecies(last.scientificName);
+        } else {
+          setLastSpecies(first.scientificName);
+        }
+      })
+      .catch(() => {
+        /* Count bleibt vom Cover oder leer */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function jumpToPage(pageNumber: number) {
     setJumping(true);
     try {
-      const result = await fetchCatalogSearch({
+      const result = await fetchBookPage(pageNumber, true, {
         scope: "fruits",
         search: emptySearchState(),
-        page: 1,
-        pageSize: 1,
       });
-      const first = result.items[0];
-      if (first) {
-        router.push(`/frucht-buch/${first.id}`);
-        return;
-      }
-      onOpenCatalog();
+      router.push(`/frucht-buch/${result.speciesId}`);
     } catch {
       onOpenCatalog();
     } finally {
@@ -67,7 +100,7 @@ export function BookFrontMatter({
     router.push(`/frucht-buch/${bookmark.speciesId}`);
   }
 
-  function jumpToLastPage() {
+  function jumpToLastRead() {
     if (!lastPage) return;
     router.push(`/frucht-buch/${lastPage.speciesId}`);
   }
@@ -92,7 +125,7 @@ export function BookFrontMatter({
 
         {page === "einleitung" && (
           <>
-            <p className={styles.pageKicker}>Vorspann</p>
+            <p className={styles.pageKicker}>Vorspann · {totalLabel} Seiten</p>
             <h2 id="book-front-title" className={styles.pageTitle}>
               Einleitung
             </h2>
@@ -102,7 +135,9 @@ export function BookFrontMatter({
                 einer eigenen Seite, mit Namen, Herkunft und Merkmalen.
               </p>
               <p>
-                Blättern, suchen oder filtern — der Einstieg bleibt gleich.
+                Der Katalog umfasst {totalLabel} Artenseiten, sortiert nach
+                wissenschaftlichem Namen. Blättern, suchen oder filtern — der
+                Einstieg bleibt gleich.
               </p>
             </div>
           </>
@@ -110,7 +145,7 @@ export function BookFrontMatter({
 
         {page === "sprung" && (
           <>
-            <p className={styles.pageKicker}>Vorspann</p>
+            <p className={styles.pageKicker}>Vorspann · {totalLabel} Seiten</p>
             <h2 id="book-front-title" className={styles.pageTitle}>
               Weiterlesen
             </h2>
@@ -137,24 +172,41 @@ export function BookFrontMatter({
                 type="button"
                 className={styles.jumpBtn}
                 disabled={jumping}
-                onClick={() => void jumpToPageOne()}
+                onClick={() => void jumpToPage(1)}
               >
                 <span className={styles.jumpLabel}>Seite 1</span>
-                <span className={styles.jumpHint}>Erste Artenseite</span>
+                <span className={styles.jumpHint}>
+                  Erste Artenseite · 1 / {totalLabel}
+                </span>
               </button>
               <button
                 type="button"
                 className={styles.jumpBtn}
-                disabled={!lastPage || jumping}
-                onClick={jumpToLastPage}
+                disabled={!pageCount || jumping}
+                onClick={() => {
+                  if (pageCount) void jumpToPage(pageCount);
+                }}
               >
                 <span className={styles.jumpLabel}>Letzte Seite</span>
                 <span className={styles.jumpHint}>
-                  {lastPage
-                    ? `${lastPage.scientificName} · Seite ${lastPage.pageNumber}`
-                    : "Noch keine zuletzt gelesene Seite"}
+                  {pageCount
+                    ? `${lastSpecies ?? "Letzte Art"} · ${totalLabel} / ${totalLabel}`
+                    : "Seitenzahl wird geladen"}
                 </span>
               </button>
+              {lastPage && (
+                <button
+                  type="button"
+                  className={styles.jumpBtn}
+                  disabled={jumping}
+                  onClick={jumpToLastRead}
+                >
+                  <span className={styles.jumpLabel}>Zuletzt gelesen</span>
+                  <span className={styles.jumpHint}>
+                    {lastPage.scientificName} · Seite {lastPage.pageNumber}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.jumpBtn}

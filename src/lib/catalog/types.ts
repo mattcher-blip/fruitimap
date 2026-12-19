@@ -27,6 +27,10 @@ export type SpeciesListItem = {
   dataTier: DataTier;
   reviewStatus: ReviewStatus;
   hasPhoto: boolean;
+  photoUrl: string | null;
+  photoLicense: string | null;
+  photoAttribution: string | null;
+  photoNeedsReview?: boolean;
   missingTraits: MissingTrait[];
   matchKind?: MatchKind;
 };
@@ -116,6 +120,16 @@ export type BookPageRef = {
   scientificName: string;
   pageNumber: number;
   pageCount: number;
+  hasPhoto: boolean;
+  photoUrl: string | null;
+  photoLicense: string | null;
+  photoAttribution: string | null;
+  photoNeedsReview?: boolean;
+};
+
+export type BookLeafMetaResult = BookLeafMeta & {
+  coverage?: TraitCoverage;
+  source: "supabase" | "demo";
 };
 
 export type BookStreamResult = {

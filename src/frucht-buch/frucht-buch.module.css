@@ -23,6 +23,58 @@
   background: var(--surface);
 }
 
+.cardBody {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.cardPlate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.cardPhoto,
+.cardFallback {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 0.35rem;
+  object-fit: cover;
+  background: #f3efe4;
+}
+
+.cardFallback {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line);
+  color: var(--ink-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cardCredit {
+  margin: 0;
+  font-size: 0.64rem;
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 520px) {
+  .cardBody {
+    grid-template-columns: 4.4rem minmax(0, 1fr);
+  }
+
+  .cardPhoto,
+  .cardFallback {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+}
+
 .cardTitle {
   margin: 0 0 0.25rem;
   font-family: var(--font-display), Georgia, serif;

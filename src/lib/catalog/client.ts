@@ -3,6 +3,7 @@
 import type { FoodScope } from "./scope";
 import type {
   BookLeafMeta,
+  BookLeafMetaResult,
   BookPageRef,
   BookStreamResult,
   CatalogSearchResult,
@@ -104,6 +105,26 @@ export async function fetchSteckbrief(speciesId: string): Promise<{
   meta: BookLeafMeta;
 }> {
   return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}`);
+}
+
+export async function fetchBookMeta(params: {
+  speciesId: string;
+  scope: FoodScope;
+  search: SearchState;
+}): Promise<BookLeafMetaResult> {
+  return getJson<BookLeafMetaResult>("/api/catalog/book-meta", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      speciesId: params.speciesId,
+      scope: params.scope,
+      query: params.search.query,
+      filters: params.search.filters,
+      photoOnly: Boolean(params.search.photoOnly),
+      speciesIds: params.search.speciesIds,
+      traitMode: params.search.traitMode ?? "resilient",
+    }),
+  });
 }
 
 export async function fetchBookStream(params: {
