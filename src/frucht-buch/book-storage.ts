@@ -11,6 +11,8 @@ export type BookBookmark = {
 export const MAP_FROM_BOOK_KEY = "fruitimap.map.fromBook";
 export const BOOK_STREAM_KEY = "fruitimap.book.stream";
 export const BOOK_THEME_KEY = "fruitimap.book.theme";
+export const BOOK_THEME_EVENT = "fruitimap:book-theme";
+export const BOOK_FILTER_EVENT = "fruitimap:book-filters";
 
 export type BookTheme = "light" | "dark";
 
@@ -96,9 +98,45 @@ export function readBookTheme(): BookTheme {
   }
 }
 
+export function applyBookTheme(theme: BookTheme) {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-book-theme", theme);
+}
+
 export function writeBookTheme(theme: BookTheme) {
   if (!canUseStorage()) return;
   window.localStorage.setItem(BOOK_THEME_KEY, theme);
+  applyBookTheme(theme);
+  window.dispatchEvent(new CustomEvent<BookTheme>(BOOK_THEME_EVENT, { detail: theme }));
+}
+
+export function subscribeBookTheme(onChange: (theme: BookTheme) => void) {
+  if (!canUseStorage()) return () => undefined;
+  const onCustom = (event: Event) => {
+    const detail = (event as CustomEvent<BookTheme>).detail;
+    onChange(detail === "dark" ? "dark" : "light");
+  };
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== BOOK_THEME_KEY) return;
+    onChange(event.newValue === "dark" ? "dark" : "light");
+  };
+  window.addEventListener(BOOK_THEME_EVENT, onCustom);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(BOOK_THEME_EVENT, onCustom);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function requestBookFilters() {
+  if (!canUseStorage()) return;
+  window.dispatchEvent(new Event(BOOK_FILTER_EVENT));
+}
+
+export function subscribeBookFilters(onOpen: () => void) {
+  if (!canUseStorage()) return () => undefined;
+  window.addEventListener(BOOK_FILTER_EVENT, onOpen);
+  return () => window.removeEventListener(BOOK_FILTER_EVENT, onOpen);
 }
 
 export function emptyBookStreamState(): BookStreamState {

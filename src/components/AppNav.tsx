@@ -9,6 +9,8 @@ import {
   useState,
   useTransition,
 } from "react";
+import { BookFilterButton } from "./BookFilterButton";
+import { BookThemeToggle } from "./BookThemeToggle";
 import styles from "./AppNav.module.css";
 
 function FruitSignet({ className }: { className?: string }) {
@@ -125,6 +127,10 @@ export function AppNav() {
             }
           >
             <HeaderSearch />
+          </Suspense>
+          <BookThemeToggle />
+          <Suspense fallback={null}>
+            <BookFilterButton />
           </Suspense>
         </div>
       </div>

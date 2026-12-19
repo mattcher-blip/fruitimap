@@ -25,18 +25,19 @@ import {
   intersectSpeciesIds,
   type SearchState,
 } from "@/lib/filters";
-import { getSamplePage } from "@/lib/sample-pages";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { ArtSteckbrief } from "./ArtSteckbrief";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
 import {
+  applyBookTheme,
   readBookmark,
   readBookStreamState,
   readBookTheme,
+  subscribeBookFilters,
+  subscribeBookTheme,
   writeBookStreamState,
-  writeBookTheme,
   writeLastPage,
   writeMapFromBook,
   type BookBookmark,
@@ -124,6 +125,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const [allCount, setAllCount] = useState<number | null>(null);
   const [emptyStream, setEmptyStream] = useState(false);
   const [theme, setTheme] = useState<BookTheme>("light");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const remember = useCallback((bundle: LeafBundle) => {
     cache.current.set(bundle.data.species.id, bundle);
@@ -222,9 +224,29 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         setAllCount(counts.all);
       })
       .catch(() => undefined);
-    setTheme(readBookTheme());
+    const currentTheme = readBookTheme();
+    setTheme(currentTheme);
+    applyBookTheme(currentTheme);
     setStreamReady(true);
+    const stopTheme = subscribeBookTheme((next) => {
+      setTheme(next);
+      applyBookTheme(next);
+    });
+    const stopFilters = subscribeBookFilters(() => setFiltersOpen((open) => !open));
+    return () => {
+      stopTheme();
+      stopFilters();
+    };
   }, []);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFiltersOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [filtersOpen]);
 
   const effectiveSearch = useMemo(
     () => effectiveSearchOf(stream, bookmark, wishlistIds),
@@ -385,11 +407,6 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     else setDragX(0);
   }
 
-  function changeTheme(next: BookTheme) {
-    setTheme(next);
-    writeBookTheme(next);
-  }
-
   function showOnMap() {
     writeMapFromBook({ scope: stream.scope, search: effectiveSearch });
     router.push("/karte?from=book");
@@ -407,101 +424,72 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   return (
     <BookReaderContext.Provider value={readerNav}>
       <div className={styles.reader} data-book-theme={theme}>
-        <div className={styles.scopeRow}>
-          <FoodScopeToggle
-            value={stream.scope}
-            onChange={(scope: FoodScope) => setStream((prevState) => ({ ...prevState, scope }))}
-            fruitsCount={fruitsCount}
-            allCount={allCount}
-            disabled={pending}
-          />
-          <div className={styles.scopeTools}>
-            <div className={styles.themeSwitch} role="group" aria-label="Buchdarstellung">
-              <button
-                type="button"
-                className={styles.themeBtn}
-                aria-pressed={theme === "light"}
-                onClick={() => changeTheme("light")}
-              >
-                Hell
-              </button>
-              <button
-                type="button"
-                className={styles.themeBtn}
-                aria-pressed={theme === "dark"}
-                onClick={() => changeTheme("dark")}
-              >
-                Dunkel
-              </button>
-            </div>
-            <p className={styles.streamMeta}>
-              {emptyStream
-                ? "0 Seiten im Filter"
-                : `Seite ${formatCount(Math.max(current.meta.pageNumber, 1))} / ${formatCount(Math.max(current.meta.pageCount, streamIds.length || 1))}`}
-            </p>
-          </div>
-        </div>
-
-        <BookCatalogBar
-          tone="book"
-          search={stream.search}
-          onSearchChange={(search) =>
-            setStream((prevState) => ({ ...prevState, search }))
-          }
-          bookmark={bookmark}
-          wishlistIds={wishlistIds}
-          bookmarkOnly={stream.bookmarkOnly}
-          wishlistOnly={stream.wishlistOnly}
-          onBookmarkOnly={(bookmarkOnly) =>
-            setStream((prevState) => ({ ...prevState, bookmarkOnly }))
-          }
-          onWishlistOnly={(wishlistOnly) =>
-            setStream((prevState) => ({ ...prevState, wishlistOnly }))
-          }
-          onShowOnMap={showOnMap}
-          coverage={coverage}
-        />
-
-        {!getSamplePage(current.data.species.scientific_name) && (
-          <div className={styles.toolbar}>
-            <button
-              type="button"
-              className={styles.navBtn}
-              disabled={!current.meta.prevId || pending}
-              onClick={goPrev}
+        {filtersOpen && (
+          <div
+            className={styles.drawerScrim}
+            onClick={() => setFiltersOpen(false)}
+          >
+            <aside
+              className={styles.drawer}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Suche und Filter"
+              onClick={(event) => event.stopPropagation()}
             >
-              Zurück
-            </button>
-            <form className={styles.jumpForm} onSubmit={(e) => void onJump(e)}>
-              <label className={styles.jumpLabel}>
-                Seite
-                <input
-                  className={styles.jumpInput}
-                  inputMode="numeric"
-                  value={jump}
-                  onChange={(e) => setJump(e.target.value)}
-                  aria-label="Seitenzahl"
-                />
-              </label>
-              <button type="submit" className={styles.navBtn} disabled={pending}>
-                Springen
-              </button>
-            </form>
-            <button
-              type="button"
-              className={styles.navBtn}
-              onClick={() => router.push("/frucht-buch?inhalt=1")}
-            >
-              Inhalt
-            </button>
-            <button
-              type="button"
-              className={styles.navBtn}
-              disabled={!current.meta.nextId || pending}
-              onClick={goNext}
-            >
-              Weiter
-            </button>
+              <div className={styles.drawerHead}>
+                <p className={styles.drawerTitle}>Suche und Filter</p>
+                <button
+                  type="button"
+                  className={styles.navBtn}
+                  onClick={() => setFiltersOpen(false)}
+                >
+                  Schließen
+                </button>
+              </div>
+              <FoodScopeToggle
+                value={stream.scope}
+                onChange={(scope: FoodScope) =>
+                  setStream((prevState) => ({ ...prevState, scope }))
+                }
+                fruitsCount={fruitsCount}
+                allCount={allCount}
+                disabled={pending}
+              />
+              <BookCatalogBar
+                tone="book"
+                search={stream.search}
+                onSearchChange={(search) =>
+                  setStream((prevState) => ({ ...prevState, search }))
+                }
+                bookmark={bookmark}
+                wishlistIds={wishlistIds}
+                bookmarkOnly={stream.bookmarkOnly}
+                wishlistOnly={stream.wishlistOnly}
+                onBookmarkOnly={(bookmarkOnly) =>
+                  setStream((prevState) => ({ ...prevState, bookmarkOnly }))
+                }
+                onWishlistOnly={(wishlistOnly) =>
+                  setStream((prevState) => ({ ...prevState, wishlistOnly }))
+                }
+                onShowOnMap={showOnMap}
+                coverage={coverage}
+              />
+              <form className={styles.jumpForm} onSubmit={(e) => void onJump(e)}>
+                <label className={styles.jumpLabel}>
+                  Seite
+                  <input
+                    className={styles.jumpInput}
+                    inputMode="numeric"
+                    value={jump}
+                    onChange={(e) => setJump(e.target.value)}
+                    aria-label="Seitenzahl"
+                  />
+                </label>
+                <button type="submit" className={styles.navBtn} disabled={pending}>
+                  Springen
+                </button>
+              </form>
+            </aside>
           </div>
         )}
 

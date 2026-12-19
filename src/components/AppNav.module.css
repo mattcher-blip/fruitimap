@@ -88,9 +88,42 @@
   color: var(--ink-muted);
 }
 
+.themeToggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 999px;
+  background: #fff;
+  color: #9a3412;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+}
+
+.themeToggle:hover,
+.themeToggle:focus-visible {
+  color: #ea580c;
+  border-color: rgba(234, 88, 12, 0.35);
+  outline: none;
+}
+
+.themeToggle[aria-pressed="true"] {
+  color: #f0b429;
+  background: #1c241f;
+  border-color: rgba(240, 180, 41, 0.45);
+}
+
 @media (max-width: 720px) {
   .inner {
-    padding: 0.55rem 0.85rem;
+    padding: 0.5rem 0.7rem;
+  }
+
+  .brandRow {
+    gap: 0.4rem 0.45rem;
   }
 
   .search {
@@ -98,6 +131,11 @@
   }
 
   .brandText {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
+  }
+
+  .themeToggle {
+    width: 2rem;
+    height: 2rem;
   }
 }
