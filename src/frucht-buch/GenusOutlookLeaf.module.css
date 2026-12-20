@@ -1,0 +1,139 @@
+.leaf {
+  --leaf-bg: #fffdf8;
+  --leaf-ink: #1c241f;
+  --leaf-muted: #5a675f;
+  --leaf-line: rgba(28, 36, 31, 0.12);
+  --leaf-accent: #b45309;
+  --leaf-title: #142018;
+  --leaf-soft: #f4efe4;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, 44rem);
+  margin: 0.35rem auto 1.25rem;
+  padding: 1.2rem 1.35rem 1.15rem 1.45rem;
+  overflow: hidden;
+  border: 1px solid var(--leaf-line);
+  border-radius: 0.85rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), transparent 28%),
+    var(--leaf-bg);
+  box-shadow:
+    0 16px 36px rgba(48, 38, 22, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  color: var(--leaf-ink);
+  font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
+}
+
+:global([data-book-theme="dark"]) .leaf {
+  --leaf-bg: rgba(8, 13, 22, 0.92);
+  --leaf-ink: #f4f7fb;
+  --leaf-muted: rgba(186, 214, 240, 0.78);
+  --leaf-line: rgba(186, 214, 240, 0.22);
+  --leaf-accent: #f0b429;
+  --leaf-title: #fff;
+  --leaf-soft: rgba(255, 255, 255, 0.04);
+}
+
+.pageKicker,
+.kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pageKicker {
+  color: var(--leaf-accent);
+}
+
+.kicker {
+  color: var(--leaf-muted);
+  letter-spacing: 0.1em;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--leaf-title);
+}
+
+.lead,
+.note {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.note {
+  color: var(--leaf-muted);
+}
+
+.missing {
+  padding: 0.8rem 0.85rem;
+  border: 1px solid var(--leaf-line);
+  border-radius: 0.55rem;
+  background: var(--leaf-soft);
+}
+
+.missingTitle {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--leaf-accent);
+}
+
+.missingList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.22rem 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 16rem;
+  overflow: auto;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.leafFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.pageBtn,
+.pageLink,
+.pageLinkMuted {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pageBtn,
+.pageLink {
+  color: var(--leaf-accent);
+  text-decoration: none;
+}
+
+.pageBtn {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--leaf-line);
+  border-radius: 0.3rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pageLinkMuted {
+  color: var(--leaf-muted);
+}

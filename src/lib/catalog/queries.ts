@@ -44,6 +44,18 @@ import {
 } from "@/lib/vernacular-search";
 import { getSupabaseEnvDiagnostics } from "@/lib/supabase/env";
 import {
+  genusFromOutlookId,
+  genusOutlookTitle,
+  isGenusOutlookId,
+} from "@/lib/book-pages";
+import {
+  bookSortShowsGenusOutlook,
+  buildGenusOutlook,
+  genusOfScientificName,
+  insertGenusOutlookIds,
+} from "@/lib/genus-coverage";
+import type { GenusOutlookPayload } from "./types";
+import {
   getSupabaseServerClient,
   getServerEnvResolution,
 } from "@/lib/supabase/server";
@@ -584,6 +596,7 @@ function demoSortKey(item: SpeciesSteckbrief, language: string): BookSortKey {
   return {
     id: item.species.id,
     scientificName: item.species.scientific_name,
+    genusName: item.genus.scientific_name,
     familyName: item.family.scientific_name,
     vernacularName: pickVernacularName(item.vernacular_names, language),
     tastes: item.profile.tastes,
@@ -946,6 +959,50 @@ async function speciesIdsWithPhoto(
   return found;
 }
 
+async function allPhotoSpeciesIds(sb: SupabaseClient): Promise<Set<string>> {
+  const rows = await fetchAllRows<{ species_id: string }>((from, to) =>
+    sb
+      .from("species_media")
+      .select("species_id")
+      .in("media_type", [...PHOTO_MEDIA_TYPES])
+      .order("species_id")
+      .range(from, to),
+  );
+  return new Set(rows.map((row) => row.species_id));
+}
+
+async function scopedSpeciesIds(
+  sb: SupabaseClient,
+  scope: FoodScope,
+): Promise<string[]> {
+  const rows = await fetchAllRows<{ species_id: string }>((from, to) => {
+    let query = sb.from("species_profiles").select("species_id");
+    query = applyScopeFilter(query, scope);
+    return query.order("species_id").range(from, to);
+  });
+  return rows.map((row) => row.species_id);
+}
+
+async function speciesIdsWithoutPhoto(
+  sb: SupabaseClient,
+  scope: FoodScope,
+  constrainedIds?: string[],
+): Promise<string[]> {
+  const photos = await allPhotoSpeciesIds(sb);
+  const pool = constrainedIds ?? (await scopedSpeciesIds(sb, scope));
+  return pool.filter((id) => !photos.has(id));
+}
+
+async function speciesIdsWithPhotoInScope(
+  sb: SupabaseClient,
+  scope: FoodScope,
+  constrainedIds?: string[],
+): Promise<string[]> {
+  const photos = await allPhotoSpeciesIds(sb);
+  const pool = constrainedIds ?? (await scopedSpeciesIds(sb, scope));
+  return pool.filter((id) => photos.has(id));
+}
+
 async function countScoped(
   sb: SupabaseClient,
   scope: FoodScope,
@@ -1272,6 +1329,9 @@ export async function searchCatalog(
       constrainedIds = intersectSpeciesIds(constrainedIds, countryIds);
     }
   }
+  if (params.search.photoOpen) {
+    constrainedIds = await speciesIdsWithoutPhoto(sb, params.scope, constrainedIds);
+  }
   if (constrainedIds && constrainedIds.length === 0) {
     return {
       items: [],
@@ -1298,7 +1358,9 @@ export async function searchCatalog(
     mediaEmbedAvailable = !probe.error;
   }
   const strictPhoto =
-    Boolean(params.search.photoOnly) && traitModeOf(params.search.traitMode) === "strict";
+    Boolean(params.search.photoOnly) &&
+    !params.search.photoOpen &&
+    traitModeOf(params.search.traitMode) === "strict";
   const select = profileSelect(strictPhoto);
   const coverage = await getTraitCoverage(params.scope, sb);
 
@@ -1574,6 +1636,13 @@ function nestedSpecies(row: BookStreamRow): BookStreamSpecies | null {
   return Array.isArray(species) ? (species[0] ?? null) : species;
 }
 
+function nestedGenusName(row: BookStreamRow): string {
+  const species = nestedSpecies(row);
+  const genera = species?.genera;
+  const genus = Array.isArray(genera) ? genera[0] : genera;
+  return genus?.scientific_name ?? "";
+}
+
 function nestedFamilyName(row: BookStreamRow): string {
   const species = nestedSpecies(row);
   const genera = species?.genera;
@@ -1617,6 +1686,7 @@ function streamSortKey(row: BookStreamRow, language: string): BookSortKey {
   return {
     id: row.species_id,
     scientificName,
+    genusName: nestedGenusName(row) || genusOfScientificName(scientificName),
     familyName: nestedFamilyName(row),
     vernacularName:
       pickVernacularName(vernacular, language) || sample?.vernacularDe || "",
@@ -1639,12 +1709,101 @@ function sortStreamRows(
   return sortBookKeys([...byId.values()], sort);
 }
 
+function expandSortedBookIds(
+  sortedIds: string[],
+  genusById: Map<string, string>,
+  sort: BookSortMode,
+): string[] {
+  if (!bookSortShowsGenusOutlook(sort)) return sortedIds;
+  return insertGenusOutlookIds(sortedIds, genusById);
+}
+
+function outlookFromStreamMaps(
+  genus: string,
+  ids: string[],
+  names: Map<string, string>,
+  genera: Map<string, string>,
+  families: Map<string, string>,
+): GenusOutlookPayload | undefined {
+  const presentNames: string[] = [];
+  let family: string | null = null;
+  for (const id of ids) {
+    if (isGenusOutlookId(id)) continue;
+    const scientificName = names.get(id) ?? "";
+    const rowGenus = genera.get(id) || genusOfScientificName(scientificName);
+    if (rowGenus.toLowerCase() !== genus.toLowerCase()) continue;
+    if (scientificName) presentNames.push(scientificName);
+    if (!family) family = families.get(id) ?? null;
+  }
+  return buildGenusOutlook({ genus, presentNames, family }) ?? undefined;
+}
+
+function demoExpandedStream(
+  items: SpeciesSteckbrief[],
+  sort: BookSortMode,
+): {
+  ids: string[];
+  names: Map<string, string>;
+  genera: Map<string, string>;
+  families: Map<string, string>;
+  byId: Map<string, SpeciesSteckbrief>;
+} {
+  const names = new Map<string, string>();
+  const genera = new Map<string, string>();
+  const families = new Map<string, string>();
+  const byId = new Map<string, SpeciesSteckbrief>();
+  const sortedIds: string[] = [];
+  for (const item of items) {
+    sortedIds.push(item.species.id);
+    byId.set(item.species.id, item);
+    names.set(item.species.id, item.species.scientific_name);
+    genera.set(item.species.id, item.genus.scientific_name);
+    families.set(item.species.id, item.family.scientific_name);
+  }
+  return {
+    ids: expandSortedBookIds(sortedIds, genera, sort),
+    names,
+    genera,
+    families,
+    byId,
+  };
+}
+
+function bookPageFromOutlook(
+  leafId: string,
+  pageNumber: number,
+  pageCount: number,
+): BookPageRef {
+  const genus = genusFromOutlookId(leafId);
+  return {
+    speciesId: leafId,
+    scientificName: genusOutlookTitle(genus),
+    pageNumber,
+    pageCount,
+    hasPhoto: false,
+    photoUrl: null,
+    photoLicense: null,
+    photoAttribution: null,
+    kind: "genus-outlook",
+    genus,
+  };
+}
+
 function bookSortSelect(): string {
   return tierColumnsAvailable === false ? BOOK_SORT_SELECT_BASE : BOOK_SORT_SELECT;
 }
 
 const BOOK_STREAM_CACHE_MS = 20_000;
-const bookStreamCache = new Map<string, { at: number; ids: string[]; names: Map<string, string> }>();
+const bookStreamCache = new Map<
+  string,
+  {
+    at: number;
+    ids: string[];
+    names: Map<string, string>;
+    genera: Map<string, string>;
+    families: Map<string, string>;
+  }
+>();
 
 function bookStreamCacheKey(params: CatalogSearchParams): string {
   return JSON.stringify({
@@ -1683,6 +1842,18 @@ async function openCatalogQuery(
     } else {
       constrainedIds = intersectSpeciesIds(constrainedIds, countryIds);
     }
+  }
+  if (params.search.photoOpen) {
+    constrainedIds = await speciesIdsWithoutPhoto(sb, params.scope, constrainedIds);
+  } else if (
+    params.search.photoOnly &&
+    traitModeOf(params.search.traitMode) === "strict"
+  ) {
+    constrainedIds = await speciesIdsWithPhotoInScope(
+      sb,
+      params.scope,
+      constrainedIds,
+    );
   }
   if (constrainedIds && constrainedIds.length === 0) {
     return {
@@ -1723,7 +1894,9 @@ async function openCatalogQuery(
     tierColumnsAvailable = !probe.error;
   }
   const strictPhoto =
-    Boolean(params.search.photoOnly) && traitModeOf(params.search.traitMode) === "strict";
+    Boolean(params.search.photoOnly) &&
+    !params.search.photoOpen &&
+    traitModeOf(params.search.traitMode) === "strict";
 
   const makeBaseQuery = (opts?: {
     skipText?: boolean;
@@ -1821,6 +1994,7 @@ function bookPageFromPlate(
     photoLicense: plate.photoLicense,
     photoAttribution: plate.photoAttribution,
     photoNeedsReview: plate.photoNeedsReview,
+    kind: "species",
   };
 }
 
@@ -1843,7 +2017,7 @@ export async function listBookStreamIds(
       sort,
       language,
     );
-    const ids = filtered.map((item) => item.species.id);
+    const ids = demoExpandedStream(filtered, sort).ids;
     return {
       ids,
       total: ids.length,
@@ -1870,8 +2044,6 @@ export async function listBookStreamIds(
     tierColumnsAvailable = !probe.error;
   }
 
-  const strictPhoto =
-    Boolean(params.search.photoOnly) && traitModeOf(params.search.traitMode) === "strict";
   let handle = await openCatalogQuery(sb, params, bookSortSelect());
   if (handle.empty) {
     return {
@@ -1926,12 +2098,21 @@ export async function listBookStreamIds(
 
   const sort = bookSortOf(params);
   const language = bookLanguageOf(params);
-  const ids = sortStreamRows(collected, sort, language);
+  const sortedIds = sortStreamRows(collected, sort, language);
   const names = new Map<string, string>();
+  const genera = new Map<string, string>();
+  const families = new Map<string, string>();
   for (const row of collected) {
-    names.set(row.species_id, nestedScientificName(row.species));
+    const scientificName = nestedScientificName(row.species);
+    names.set(row.species_id, scientificName);
+    genera.set(
+      row.species_id,
+      nestedGenusName(row) || genusOfScientificName(scientificName),
+    );
+    families.set(row.species_id, nestedFamilyName(row));
   }
-  bookStreamCache.set(cacheKey, { at: Date.now(), ids, names });
+  const ids = expandSortedBookIds(sortedIds, genera, sort);
+  bookStreamCache.set(cacheKey, { at: Date.now(), ids, names, genera, families });
   return {
     ids,
     total: ids.length,
@@ -2229,17 +2410,21 @@ export async function getBookLeafMetaForSearch(
       sort,
       language,
     );
-    const index = filtered.findIndex((item) => item.species.id === speciesId);
+    const stream = demoExpandedStream(filtered, sort);
+    const outlook = isGenusOutlookId(speciesId)
+      ? outlookFromStreamMaps(
+          genusFromOutlookId(speciesId),
+          stream.ids,
+          stream.names,
+          stream.genera,
+          stream.families,
+        )
+      : undefined;
     return {
-      pageNumber: index >= 0 ? index + 1 : 0,
-      pageCount: filtered.length,
-      prevId: index > 0 ? filtered[index - 1].species.id : null,
-      nextId:
-        index >= 0 && index < filtered.length - 1
-          ? filtered[index + 1].species.id
-          : filtered[0]?.species.id ?? null,
+      ...bookMetaFromStream(stream.ids, speciesId),
       source: "demo",
       coverage: await getTraitCoverage(params.scope, null),
+      outlook,
     };
   }
 
@@ -2254,10 +2439,22 @@ export async function getBookLeafMetaForSearch(
       coverage: listed.coverage,
     };
   }
+  const cached = bookStreamCache.get(bookStreamCacheKey(params));
+  const outlook =
+    isGenusOutlookId(speciesId) && cached
+      ? outlookFromStreamMaps(
+          genusFromOutlookId(speciesId),
+          listed.ids,
+          cached.names,
+          cached.genera,
+          cached.families,
+        )
+      : undefined;
   return {
     ...bookMetaFromStream(listed.ids, speciesId),
     source: "supabase",
     coverage: listed.coverage,
+    outlook,
   };
 }
 
@@ -2303,13 +2500,19 @@ export async function getBookPageByNumber(
       sort,
       language,
     );
-    const item = filtered[page - 1];
+    const stream = demoExpandedStream(filtered, sort);
+    const leafId = stream.ids[page - 1];
+    if (!leafId) return null;
+    if (isGenusOutlookId(leafId)) {
+      return bookPageFromOutlook(leafId, page, stream.ids.length);
+    }
+    const item = stream.byId.get(leafId);
     if (!item) return null;
     return bookPageFromPlate(
       item.species.id,
       item.species.scientific_name,
       page,
-      filtered.length,
+      stream.ids.length,
       plateFields(item.media),
     );
   }
@@ -2317,6 +2520,9 @@ export async function getBookPageByNumber(
   const listed = await listBookStreamIds(params, sb);
   const speciesId = listed.ids[page - 1];
   if (!speciesId) return null;
+  if (isGenusOutlookId(speciesId)) {
+    return bookPageFromOutlook(speciesId, page, Math.max(listed.total, 1));
+  }
   const cachedName = bookStreamCache.get(bookStreamCacheKey(params))?.names.get(speciesId);
   const plate = await plateForSpecies(sb, speciesId);
   let scientificName = cachedName ?? "";

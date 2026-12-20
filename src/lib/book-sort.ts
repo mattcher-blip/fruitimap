@@ -31,6 +31,7 @@ const FLAVOR_ORDER = ["sweet", "mild", "aromatic", "sour", "bitter"] as const;
 export type BookSortKey = {
   id: string;
   scientificName: string;
+  genusName: string;
   familyName: string;
   vernacularName: string;
   tastes: string[];

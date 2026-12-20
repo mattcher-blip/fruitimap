@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MISSING_TRAIT_LABELS, type MissingTrait } from "@/lib/data-tiers";
+import { PhotoPlaceholder } from "./PhotoPlaceholder";
 import styles from "./frucht-buch.module.css";
 
 export type SpeciesCardData = {
@@ -57,13 +58,12 @@ export function SpeciesCard({
               onError={() => setPhotoFailed(true)}
             />
           ) : (
-            <div
-              className={styles.cardFallback}
-              role="img"
-              aria-label={`Kein Foto für ${scientificName}`}
-            >
-              <span>Foto-Slot</span>
-            </div>
+            <PhotoPlaceholder
+              scientificName={scientificName}
+              family={family}
+              genus={genus}
+              variant="card"
+            />
           )}
           {showPhoto && (credit || photoNeedsReview) && (
             <p className={styles.cardCredit}>

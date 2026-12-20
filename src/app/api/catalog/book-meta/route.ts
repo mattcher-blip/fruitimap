@@ -14,6 +14,7 @@ export async function POST(request: Request) {
       query?: string;
       filters?: Record<FilterKey, FilterValue>;
       photoOnly?: boolean;
+      photoOpen?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
       sort?: string;
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
         query: body.query ?? "",
         filters: body.filters ?? {},
         photoOnly: Boolean(body.photoOnly),
+        photoOpen: Boolean(body.photoOpen),
         speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
         traitMode: body.traitMode === "strict" ? "strict" : "resilient",
       },

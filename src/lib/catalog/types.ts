@@ -128,11 +128,24 @@ export type BookPageRef = {
   photoLicense: string | null;
   photoAttribution: string | null;
   photoNeedsReview?: boolean;
+  kind?: "species" | "genus-outlook";
+  genus?: string;
+};
+
+export type GenusOutlookPayload = {
+  genus: string;
+  family: string | null;
+  presentCount: number;
+  acceptedCountKew: number;
+  missingSpecies: string[];
+  note: string;
+  title: string;
 };
 
 export type BookLeafMetaResult = BookLeafMeta & {
   coverage?: TraitCoverage;
   source: "supabase" | "demo";
+  outlook?: GenusOutlookPayload;
 };
 
 export type BookStreamResult = {

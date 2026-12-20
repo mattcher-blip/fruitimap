@@ -8,6 +8,7 @@ import { emptySearchState } from "@/lib/filters";
 import type { BookBookmark, BookLastPage, FrontPage } from "./book-storage";
 import { BookSortSelect } from "./BookSortSelect";
 import type { BookSortMode } from "@/lib/book-sort";
+import { bookPageHref } from "@/lib/book-pages";
 import styles from "./book.module.css";
 
 const FRONT_PAGES: FrontPage[] = ["widmung", "einleitung", "sprung"];
@@ -101,7 +102,7 @@ export function BookFrontMatter({
         sort,
         language,
       });
-      router.push(`/frucht-buch/${result.speciesId}`);
+      router.push(bookPageHref(result.speciesId));
     } catch {
       onOpenCatalog();
     } finally {
@@ -111,12 +112,12 @@ export function BookFrontMatter({
 
   function jumpToBookmark() {
     if (!bookmark) return;
-    router.push(`/frucht-buch/${bookmark.speciesId}`);
+    router.push(bookPageHref(bookmark.speciesId));
   }
 
   function jumpToLastRead() {
     if (!lastPage) return;
-    router.push(`/frucht-buch/${lastPage.speciesId}`);
+    router.push(bookPageHref(lastPage.speciesId));
   }
 
   return (
@@ -149,10 +150,19 @@ export function BookFrontMatter({
                 einer eigenen Seite, mit Namen, Herkunft und Merkmalen.
               </p>
               <p>
-                Der Katalog umfasst {totalLabel} Artenseiten. Die Reihenfolge
-                folgt der gewählten Sortierung, standardmäßig kuratiert mit
-                Foto-Priorität. Blättern, suchen oder filtern — der Einstieg
-                bleibt gleich.
+                Der derzeit importierte Kernbestand umfasst{" "}
+                {speciesCount && speciesCount > 0
+                  ? formatCount(speciesCount)
+                  : "5.305"}{" "}
+                essbare Fruchtarten. Diese Zahl wächst laufend um weitere essbare
+                Arten, etwa aus den Myrtaceae. Bei Sortierung nach Familie oder
+                wissenschaftlichem Namen folgen nach unvollständigen Gattungen
+                kurze Ausblickseiten.
+              </p>
+              <p>
+                Der Katalog umfasst {totalLabel} Seiten in der aktuellen
+                Sortierung, standardmäßig kuratiert mit Foto-Priorität. Blättern,
+                suchen oder filtern — der Einstieg bleibt gleich.
               </p>
             </div>
           </>

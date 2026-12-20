@@ -7,7 +7,9 @@ import styles from "./AppNav.module.css";
 function isBookReaderPath(pathname: string) {
   if (!pathname.startsWith("/frucht-buch/")) return false;
   const rest = pathname.slice("/frucht-buch/".length);
-  return rest !== "notizblock" && rest !== "wunschliste" && !rest.includes("/");
+  if (rest === "notizblock" || rest === "wunschliste") return false;
+  if (rest.startsWith("gattung/")) return rest.split("/").length === 2;
+  return !rest.includes("/");
 }
 
 function FilterIcon() {

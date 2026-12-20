@@ -221,6 +221,8 @@ export type SearchState = {
   filters: FilterValues;
   /** Nur Arten mit hinterlegtem Foto */
   photoOnly?: boolean;
+  /** Nur Arten ohne freies Fruchtfoto — Nachpflege */
+  photoOpen?: boolean;
   /** Einschränkung auf bestimmte Arten (Lesezeichen / Wunschliste) */
   speciesIds?: string[];
   /**

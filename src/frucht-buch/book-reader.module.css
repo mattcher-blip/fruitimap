@@ -77,6 +77,13 @@
   color: var(--book-accent);
 }
 
+.drawerNote {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--book-muted);
+}
+
 .reader[data-book-theme="dark"] .drawer {
   background: rgba(8, 13, 22, 0.98);
   box-shadow: -12px 0 28px rgba(0, 0, 0, 0.4);

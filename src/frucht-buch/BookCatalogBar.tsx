@@ -182,9 +182,29 @@ export function BookCatalogBar({
             search.photoOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
           }
           aria-pressed={Boolean(search.photoOnly)}
-          onClick={() => patch({ photoOnly: !search.photoOnly })}
+          onClick={() =>
+            patch({
+              photoOnly: !search.photoOnly,
+              photoOpen: false,
+            })
+          }
         >
           Nur mit Foto
+        </button>
+        <button
+          type="button"
+          className={
+            search.photoOpen ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-pressed={Boolean(search.photoOpen)}
+          onClick={() =>
+            patch({
+              photoOpen: !search.photoOpen,
+              photoOnly: false,
+            })
+          }
+        >
+          Foto offen
         </button>
         <button
           type="button"

@@ -39,6 +39,7 @@ export async function GET(request: Request) {
               query: url.searchParams.get("q") ?? "",
               filters: parseFilters(url.searchParams.get("filters")) ?? {},
               photoOnly: url.searchParams.get("photo") === "1",
+              photoOpen: url.searchParams.get("photo") === "open",
               speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
               traitMode:
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
       query?: string;
       filters?: Record<FilterKey, FilterValue>;
       photoOnly?: boolean;
+      photoOpen?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
       sort?: string;
@@ -91,6 +93,7 @@ export async function POST(request: Request) {
           query: body.query ?? "",
           filters: body.filters ?? {},
           photoOnly: Boolean(body.photoOnly),
+          photoOpen: Boolean(body.photoOpen),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
         },

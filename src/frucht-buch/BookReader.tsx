@@ -18,19 +18,30 @@ import {
   fetchSteckbrief,
 } from "@/lib/catalog/client";
 import { formatCount, type FoodScope } from "@/lib/catalog/scope";
-import type { BookLeafMeta, TraitCoverage } from "@/lib/catalog/types";
+import type {
+  BookLeafMeta,
+  GenusOutlookPayload,
+  TraitCoverage,
+} from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import {
   emptySearchState,
   intersectSpeciesIds,
   type SearchState,
 } from "@/lib/filters";
+import {
+  bookPageHref,
+  genusOutlookId,
+  isGenusOutlookId,
+  leafIdFromPath,
+} from "@/lib/book-pages";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { ArtSteckbrief } from "./ArtSteckbrief";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
 import { BookSortSelect } from "./BookSortSelect";
+import { GenusOutlookLeaf } from "./GenusOutlookLeaf";
 import {
   applyBookTheme,
   emptyBookStreamState,
@@ -48,13 +59,25 @@ import {
 } from "./book-storage";
 import styles from "./book-reader.module.css";
 
-type LeafBundle = {
+type SpeciesLeaf = {
+  kind: "species";
+  id: string;
   data: SpeciesSteckbrief;
   meta: BookLeafMeta;
 };
 
+type OutlookLeaf = {
+  kind: "outlook";
+  id: string;
+  outlook: GenusOutlookPayload;
+  meta: BookLeafMeta;
+};
+
+type LeafBundle = SpeciesLeaf | OutlookLeaf;
+
 type BookReaderProps = {
-  initialData: SpeciesSteckbrief;
+  initialData?: SpeciesSteckbrief;
+  initialOutlook?: GenusOutlookPayload;
   initialMeta: BookLeafMeta;
 };
 
@@ -73,23 +96,94 @@ function effectiveSearchOf(
   return speciesIds ? { ...state.search, speciesIds } : state.search;
 }
 
-export function BookReader({ initialData, initialMeta }: BookReaderProps) {
+function initialLeaf(
+  initialData: SpeciesSteckbrief | undefined,
+  initialOutlook: GenusOutlookPayload | undefined,
+  initialMeta: BookLeafMeta,
+): LeafBundle {
+  if (initialOutlook) {
+    return {
+      kind: "outlook",
+      id: genusOutlookId(initialOutlook.genus),
+      outlook: initialOutlook,
+      meta: initialMeta,
+    };
+  }
+  if (!initialData) {
+    throw new Error("Buchseite ohne Inhalt");
+  }
+  return {
+    kind: "species",
+    id: initialData.species.id,
+    data: initialData,
+    meta: initialMeta,
+  };
+}
+
+function leafLabel(bundle: LeafBundle): string {
+  return bundle.kind === "species"
+    ? bundle.data.species.scientific_name
+    : bundle.outlook.title;
+}
+
+function BookLeafView({
+  bundle,
+  interactive,
+  onPrev,
+  onNext,
+  sort,
+  filters,
+}: {
+  bundle: LeafBundle;
+  interactive: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
+  sort: BookStreamState["sort"];
+  filters: SearchState["filters"];
+}) {
+  if (bundle.kind === "outlook") {
+    return (
+      <GenusOutlookLeaf
+        outlook={bundle.outlook}
+        meta={bundle.meta}
+        interactive={interactive}
+        onPrev={onPrev}
+        onNext={onNext}
+      />
+    );
+  }
+  return (
+    <ArtSteckbrief
+      data={bundle.data}
+      meta={bundle.meta}
+      interactive={interactive}
+      onPrev={onPrev}
+      onNext={onNext}
+      sort={sort}
+      filters={filters}
+    />
+  );
+}
+
+export function BookReader({
+  initialData,
+  initialOutlook,
+  initialMeta,
+}: BookReaderProps) {
   const router = useRouter();
+  const startLeaf = initialLeaf(initialData, initialOutlook, initialMeta);
   const cache = useRef(new Map<string, LeafBundle>());
   const startX = useRef<number | null>(null);
   const startY = useRef<number | null>(null);
   const axisLock = useRef<"x" | "y" | null>(null);
   const dragXRef = useRef(0);
-  const ssrSpeciesId = useRef(initialData.species.id);
-  const currentIdRef = useRef(initialData.species.id);
+  const ssrLeafId = useRef(startLeaf.id);
+  const currentIdRef = useRef(startLeaf.id);
   const streamRef = useRef<BookStreamState>(emptyBookStreamState());
   const streamReadyRef = useRef(false);
   const effectiveSearchRef = useRef<SearchState>(emptySearchState());
-  const showLeafRef = useRef<(speciesId: string) => Promise<void>>(async () => undefined);
-  const [current, setCurrent] = useState<LeafBundle>({
-    data: initialData,
-    meta: initialMeta,
-  });
+  const showLeafRef = useRef<(leafId: string) => Promise<void>>(async () => undefined);
+  const [current, setCurrent] = useState<LeafBundle>(startLeaf);
   const [prev, setPrev] = useState<LeafBundle | null>(null);
   const [next, setNext] = useState<LeafBundle | null>(null);
   const [jump, setJump] = useState(String(initialMeta.pageNumber));
@@ -108,39 +202,54 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const remember = useCallback((bundle: LeafBundle) => {
-    cache.current.set(bundle.data.species.id, bundle);
+    cache.current.set(bundle.id, bundle);
   }, []);
 
   const loadLeaf = useCallback(
-    async (speciesId: string): Promise<LeafBundle> => {
-      const hit = cache.current.get(speciesId);
+    async (leafId: string): Promise<LeafBundle> => {
+      const hit = cache.current.get(leafId);
       const streamState = streamRef.current;
       const search = effectiveSearchRef.current;
-      if (hit && streamReadyRef.current) {
-        const meta = await fetchBookMeta({
-          speciesId,
-          scope: streamState.scope,
-          search,
-          sort: streamState.sort,
-          language: streamState.language,
-        });
-        const bundle = { data: hit.data, meta };
+      const metaRequest = {
+        speciesId: leafId,
+        scope: streamState.scope,
+        search,
+        sort: streamState.sort,
+        language: streamState.language,
+      };
+
+      if (isGenusOutlookId(leafId)) {
+        const meta = await fetchBookMeta(metaRequest);
+        if (!meta.outlook) {
+          throw new Error("Gattungs-Ausblick konnte nicht geladen werden");
+        }
+        const bundle: OutlookLeaf = {
+          kind: "outlook",
+          id: leafId,
+          outlook: meta.outlook,
+          meta,
+        };
+        remember(bundle);
+        return bundle;
+      }
+
+      if (hit && hit.kind === "species" && streamReadyRef.current) {
+        const meta = await fetchBookMeta(metaRequest);
+        const bundle: SpeciesLeaf = { kind: "species", id: leafId, data: hit.data, meta };
         remember(bundle);
         return bundle;
       }
       const [result, meta] = await Promise.all([
-        hit ? Promise.resolve({ data: hit.data, meta: hit.meta }) : fetchSteckbrief(speciesId),
+        hit && hit.kind === "species"
+          ? Promise.resolve({ data: hit.data, meta: hit.meta })
+          : fetchSteckbrief(leafId),
         streamReadyRef.current
-          ? fetchBookMeta({
-              speciesId,
-              scope: streamState.scope,
-              search,
-              sort: streamState.sort,
-              language: streamState.language,
-            })
+          ? fetchBookMeta(metaRequest)
           : Promise.resolve(null),
       ]);
-      const bundle = {
+      const bundle: SpeciesLeaf = {
+        kind: "species",
+        id: leafId,
         data: result.data,
         meta: meta ?? result.meta,
       };
@@ -151,22 +260,22 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   );
 
   const showLeaf = useCallback(
-    async (speciesId: string) => {
+    async (leafId: string) => {
       setPending(true);
       setError(null);
       try {
-        if (speciesId === current.data.species.id) {
+        if (leafId === current.id) {
           setDragX(0);
           return;
         }
-        const bundle = await loadLeaf(speciesId);
+        const bundle = await loadLeaf(leafId);
         setCurrent(bundle);
         setJump(String(Math.max(bundle.meta.pageNumber, 1)));
         setEmptyStream(false);
-        window.history.replaceState(null, "", `/frucht-buch/${speciesId}`);
+        window.history.replaceState(null, "", bookPageHref(leafId));
         writeLastPage({
-          speciesId,
-          scientificName: bundle.data.species.scientific_name,
+          speciesId: leafId,
+          scientificName: leafLabel(bundle),
           pageNumber: bundle.meta.pageNumber || 1,
         });
       } catch (err) {
@@ -176,13 +285,13 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         setDragX(0);
       }
     },
-    [current.data.species.id, loadLeaf],
+    [current.id, loadLeaf],
   );
 
   useEffect(() => {
-    currentIdRef.current = current.data.species.id;
+    currentIdRef.current = current.id;
     showLeafRef.current = showLeaf;
-  }, [current.data.species.id, showLeaf]);
+  }, [current.id, showLeaf]);
 
   const readerNav = useMemo(
     () => ({
@@ -194,22 +303,24 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   );
 
   useEffect(() => {
-    remember({ data: initialData, meta: initialMeta });
+    const bundle = initialLeaf(initialData, initialOutlook, initialMeta);
+    remember(bundle);
     writeLastPage({
-      speciesId: initialData.species.id,
-      scientificName: initialData.species.scientific_name,
+      speciesId: bundle.id,
+      scientificName: leafLabel(bundle),
       pageNumber: initialMeta.pageNumber,
     });
-  }, [initialData, initialMeta, remember]);
+  }, [initialData, initialOutlook, initialMeta, remember]);
 
   useEffect(() => {
-    if (ssrSpeciesId.current === initialData.species.id) return;
-    ssrSpeciesId.current = initialData.species.id;
-    const bundle = { data: initialData, meta: initialMeta };
+    const nextId = initialData?.species.id ?? (initialOutlook ? genusOutlookId(initialOutlook.genus) : "");
+    if (!nextId || ssrLeafId.current === nextId) return;
+    ssrLeafId.current = nextId;
+    const bundle = initialLeaf(initialData, initialOutlook, initialMeta);
     remember(bundle);
     setCurrent(bundle);
     setJump(String(initialMeta.pageNumber));
-  }, [initialData, initialMeta, remember]);
+  }, [initialData, initialOutlook, initialMeta, remember]);
 
   useEffect(() => {
     setBookmark(readBookmark());
@@ -227,9 +338,9 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
     setTheme(currentTheme);
     applyBookTheme(currentTheme);
     setStreamReady(true);
-    const stopTheme = subscribeBookTheme((next) => {
-      setTheme(next);
-      applyBookTheme(next);
+    const stopTheme = subscribeBookTheme((nextTheme) => {
+      setTheme(nextTheme);
+      applyBookTheme(nextTheme);
     });
     const stopFilters = subscribeBookFilters(() => setFiltersOpen((open) => !open));
     return () => {
@@ -280,7 +391,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
             return;
           }
           setEmptyStream(false);
-          if (meta.pageNumber <= 0) {
+          if (meta.pageNumber <= 0 && !isGenusOutlookId(currentIdRef.current)) {
             const first = await fetchBookPage(1, stream.scope !== "all", {
               scope: stream.scope,
               search: effectiveSearch,
@@ -291,8 +402,13 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
             await showLeafRef.current(first.speciesId);
             return;
           }
-          setCurrent((prevLeaf) => ({ ...prevLeaf, meta }));
-          setJump(String(meta.pageNumber));
+          setCurrent((prevLeaf) => {
+            if (prevLeaf.kind === "outlook" && meta.outlook) {
+              return { ...prevLeaf, outlook: meta.outlook, meta };
+            }
+            return { ...prevLeaf, meta };
+          });
+          setJump(String(Math.max(meta.pageNumber, 1)));
         })
         .catch((err: unknown) => {
           if (cancelled) return;
@@ -318,7 +434,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
       setPrev(prevLeaf);
       setNext(nextLeaf);
       const keep = new Set(
-        [current.data.species.id, prevId, nextId].filter(Boolean) as string[],
+        [current.id, prevId, nextId].filter(Boolean) as string[],
       );
       for (const key of cache.current.keys()) {
         if (!keep.has(key)) cache.current.delete(key);
@@ -332,12 +448,12 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
 
   useEffect(() => {
     const onPop = () => {
-      const id = window.location.pathname.split("/").pop();
-      if (id && id !== current.data.species.id) void showLeaf(id);
+      const id = leafIdFromPath(window.location.pathname);
+      if (id && id !== current.id) void showLeaf(id);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [current.data.species.id, showLeaf]);
+  }, [current.id, showLeaf]);
 
   function goPrev() {
     if (current.meta.prevId) void showLeaf(current.meta.prevId);
@@ -457,6 +573,13 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
                   Schließen
                 </button>
               </div>
+              <p className={styles.drawerNote}>
+                Der Katalog zeigt den derzeit importierten Kernbestand von{" "}
+                {formatCount(fruitsCount ?? 5305)} essbaren Fruchtarten. Weitere
+                Arten, etwa aus den Myrtaceae, kommen laufend dazu. Bei Sortierung
+                nach Familie oder wissenschaftlichem Namen folgen nach
+                unvollständigen Gattungen kurze Ausblickseiten.
+              </p>
               <FoodScopeToggle
                 value={stream.scope}
                 onChange={(scope: FoodScope) =>
@@ -571,9 +694,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
             >
               {prev && (
                 <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
-                  <ArtSteckbrief
-                    data={prev.data}
-                    meta={prev.meta}
+                  <BookLeafView
+                    bundle={prev}
                     interactive={false}
                     sort={stream.sort}
                     filters={stream.search.filters}
@@ -581,9 +703,9 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
                 </div>
               )}
               <div className={styles.slot}>
-                <ArtSteckbrief
-                  data={current.data}
-                  meta={current.meta}
+                <BookLeafView
+                  bundle={current}
+                  interactive
                   onPrev={goPrev}
                   onNext={goNext}
                   sort={stream.sort}
@@ -592,9 +714,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
               </div>
               {next && (
                 <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
-                  <ArtSteckbrief
-                    data={next.data}
-                    meta={next.meta}
+                  <BookLeafView
+                    bundle={next}
                     interactive={false}
                     sort={stream.sort}
                     filters={stream.search.filters}

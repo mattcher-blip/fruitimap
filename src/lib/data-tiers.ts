@@ -80,7 +80,7 @@ export const MISSING_TRAIT_LABELS: Record<MissingTrait, string> = {
   taste: "Geschmack fehlt",
   usda: "USDA fehlt",
   shelf_life: "Haltbarkeit fehlt",
-  photo: "Foto fehlt",
+  photo: "Foto offen",
 };
 
 export type TraitSnapshot = {

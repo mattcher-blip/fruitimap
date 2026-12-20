@@ -23,6 +23,7 @@ export async function GET(request: Request) {
         query: url.searchParams.get("q") ?? "",
         filters: parseFilters(url.searchParams.get("filters")),
         photoOnly: url.searchParams.get("photo") === "1",
+        photoOpen: url.searchParams.get("photo") === "open",
         speciesIds: url.searchParams.get("ids")
           ? url.searchParams.get("ids")!.split(",").filter(Boolean)
           : undefined,

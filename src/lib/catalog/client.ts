@@ -51,6 +51,7 @@ export async function fetchCatalogSearch(params: {
       query: params.search.query,
       filters: params.search.filters,
       photoOnly: Boolean(params.search.photoOnly),
+      photoOpen: Boolean(params.search.photoOpen),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
       page: params.page ?? 1,
@@ -71,7 +72,8 @@ export async function fetchCatalogSpots(params: {
     filters: JSON.stringify(params.search.filters ?? {}),
     pageSize: String(params.pageSize ?? 80),
   });
-  if (params.search.photoOnly) qs.set("photo", "1");
+  if (params.search.photoOpen) qs.set("photo", "open");
+  else if (params.search.photoOnly) qs.set("photo", "1");
   if (params.search.traitMode === "strict") qs.set("traits", "strict");
   if (params.search.speciesIds?.length) {
     qs.set("ids", params.search.speciesIds.join(","));
@@ -128,6 +130,7 @@ export async function fetchBookMeta(params: {
       query: params.search.query,
       filters: params.search.filters,
       photoOnly: Boolean(params.search.photoOnly),
+      photoOpen: Boolean(params.search.photoOpen),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
       sort: params.sort ?? DEFAULT_BOOK_SORT,
@@ -150,6 +153,7 @@ export async function fetchBookStream(params: {
       query: params.search.query,
       filters: params.search.filters,
       photoOnly: Boolean(params.search.photoOnly),
+      photoOpen: Boolean(params.search.photoOpen),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
       sort: params.sort ?? DEFAULT_BOOK_SORT,
@@ -178,6 +182,7 @@ export async function fetchBookPage(
         query: stream.search.query,
         filters: stream.search.filters,
         photoOnly: Boolean(stream.search.photoOnly),
+        photoOpen: Boolean(stream.search.photoOpen),
         speciesIds: stream.search.speciesIds,
         traitMode: stream.search.traitMode ?? "resilient",
         sort: stream.sort ?? DEFAULT_BOOK_SORT,

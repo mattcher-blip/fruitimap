@@ -19,7 +19,8 @@ import {
   resolveDataTier,
   resolveReviewStatus,
 } from "@/lib/data-tiers";
-import { isPhotoMediaType } from "@/lib/fruit-media";
+import { pickFruitPlate } from "@/lib/fruit-media";
+import { bookPageHref } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
 import { BookLeafActions } from "./BookLeafActions";
@@ -167,7 +168,7 @@ export function ArtSteckbrief({
   });
   const fruitColor = bookPaint.fill;
   const usda = new Set(profile.usda_hardiness_zones);
-  const hasPhoto = media.some((item) => isPhotoMediaType(item.media_type));
+  const hasPhoto = Boolean(pickFruitPlate(media));
   const dataTier = resolveDataTier(species.scientific_name, profile.data_tier);
   const reviewStatus = resolveReviewStatus(profile, profile.review_status);
   const gaps = missingTraits(profile, hasPhoto);
@@ -313,21 +314,15 @@ export function ArtSteckbrief({
               ? ` · ${gaps.map((gap) => MISSING_TRAIT_LABELS[gap]).join(" · ")}`
               : ""}
           </p>
-          {!hasPhoto && (
-            <p className={styles.missingNote}>
-              Für diese Art ist noch kein Foto-Eintrag hinterlegt.
-            </p>
-          )}
         </>
       )}
 
-      {sample && !hasPhoto && (
-        <p className={styles.missingNote}>
-          Foto-Slot bereit · botanischer Fallback, bis ein lizenzierter Eintrag vorliegt.
-        </p>
-      )}
-
-      <FruitPlate media={media} scientificName={species.scientific_name} />
+      <FruitPlate
+        media={media}
+        scientificName={species.scientific_name}
+        family={family.scientific_name}
+        genus={genus.scientific_name}
+      />
 
       {showTaste && (
         <LeafSection title="Geschmack & Aroma">
@@ -565,7 +560,7 @@ export function ArtSteckbrief({
               Vorige Seite
             </button>
           ) : (
-            <Link href={`/frucht-buch/${meta.prevId}`} className={styles.pageLink}>
+            <Link href={bookPageHref(meta.prevId)} className={styles.pageLink}>
               Vorige Seite
             </Link>
           )
@@ -581,7 +576,7 @@ export function ArtSteckbrief({
               Nächste Seite
             </button>
           ) : (
-            <Link href={`/frucht-buch/${meta.nextId}`} className={styles.pageLink}>
+            <Link href={bookPageHref(meta.nextId)} className={styles.pageLink}>
               Nächste Seite
             </Link>
           )

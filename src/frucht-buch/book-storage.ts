@@ -171,6 +171,7 @@ export function readBookStreamState(): BookStreamState {
         query: parsed.search?.query ?? "",
         filters: parsed.search?.filters ?? {},
         photoOnly: Boolean(parsed.search?.photoOnly),
+        photoOpen: Boolean(parsed.search?.photoOpen),
         speciesIds: Array.isArray(parsed.search?.speciesIds)
           ? parsed.search.speciesIds
           : undefined,
@@ -209,6 +210,7 @@ export function readMapFromBook(): MapFromBookPayload | null {
         query: parsed.search.query ?? "",
         filters: parsed.search.filters ?? {},
         photoOnly: Boolean(parsed.search.photoOnly),
+        photoOpen: Boolean(parsed.search.photoOpen),
         speciesIds: Array.isArray(parsed.search.speciesIds)
           ? parsed.search.speciesIds
           : undefined,

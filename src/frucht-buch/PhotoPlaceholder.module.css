@@ -1,0 +1,128 @@
+.plate {
+  --ph-plate: #efe8da;
+  --ph-line: rgba(28, 36, 31, 0.12);
+  --ph-muted: #5a675f;
+  --ph-accent: #b45309;
+  --ph-fruit: #f3e2b8;
+  --ph-fruit-stroke: #b45309;
+  --ph-leaf: #6f8f5a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  width: 100%;
+  min-height: 15.5rem;
+  padding: 1rem 0.8rem 0.85rem;
+  border: 1px solid var(--ph-line);
+  background:
+    radial-gradient(ellipse at 50% 28%, color-mix(in srgb, var(--ph-accent) 14%, transparent), transparent 58%),
+    var(--ph-plate);
+  color: var(--ph-muted);
+}
+
+:global([data-book-theme="dark"]) .plate {
+  --ph-plate: #101826;
+  --ph-line: rgba(186, 214, 240, 0.22);
+  --ph-muted: rgba(186, 214, 240, 0.78);
+  --ph-accent: #f0b429;
+  --ph-fruit: #1a2a22;
+  --ph-fruit-stroke: #f0b429;
+  --ph-leaf: #3d5a38;
+}
+
+.art {
+  width: 8.2rem;
+  height: 8.2rem;
+}
+
+.glow {
+  fill: color-mix(in srgb, var(--ph-accent) 16%, transparent);
+}
+
+.fruit {
+  fill: var(--ph-fruit);
+  stroke: var(--ph-fruit-stroke);
+  stroke-width: 1.6;
+}
+
+.vein {
+  fill: none;
+  stroke: var(--ph-fruit-stroke);
+  stroke-width: 1.2;
+}
+
+.veinSoft {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ph-fruit-stroke) 72%, #fff);
+  stroke-width: 1.1;
+}
+
+.leaf {
+  fill: var(--ph-leaf);
+  stroke: var(--ph-fruit-stroke);
+  stroke-width: 1.1;
+}
+
+.taxonomy,
+.hint,
+.cardGenus {
+  margin: 0;
+  text-align: center;
+}
+
+.taxonomy {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ph-muted);
+}
+
+.hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.card {
+  width: 5.5rem;
+  height: 5.5rem;
+  min-height: 0;
+  padding: 0.28rem 0.2rem 0.22rem;
+  gap: 0.08rem;
+  border-radius: 0.35rem;
+  overflow: hidden;
+}
+
+.card .art {
+  width: 2.15rem;
+  height: 2.15rem;
+}
+
+.cardGenus {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card .hint {
+  font-size: 0.46rem;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+
+@media (max-width: 520px) {
+  .card {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+
+  .card .art {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+}
