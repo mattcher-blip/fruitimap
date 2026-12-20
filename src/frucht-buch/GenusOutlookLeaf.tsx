@@ -42,6 +42,10 @@ export function GenusOutlookLeaf({
         {outlook.genus}. Kew/POWO listet {formatCount(outlook.acceptedCountKew)}{" "}
         akzeptierte Arten. {formatCount(remaining)} Einträge folgen später.
       </p>
+      <p className={styles.note}>
+        Fruitimap zeigt derzeit den importierten Kernbestand von 5.305 essbaren
+        Fruchtarten. Weitere Arten folgen laufend.
+      </p>
       {outlook.note ? <p className={styles.note}>{outlook.note}</p> : null}
       {missingShown > 0 ? (
         <section className={styles.missing} aria-label="Noch fehlende Arten">

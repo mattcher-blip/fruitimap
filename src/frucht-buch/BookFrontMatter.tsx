@@ -155,9 +155,9 @@ export function BookFrontMatter({
                   ? formatCount(speciesCount)
                   : "5.305"}{" "}
                 essbare Fruchtarten. Diese Zahl wächst laufend um weitere essbare
-                Arten, etwa aus den Myrtaceae. Bei Sortierung nach Familie oder
-                wissenschaftlichem Namen folgen nach unvollständigen Gattungen
-                kurze Ausblickseiten.
+                Arten, etwa aus Eugenia, Myrcia, Garcinia und anderen Gattungen.
+                Bei Sortierung nach Familie oder wissenschaftlichem Namen folgen
+                nach unvollständigen Gattungen kurze Ausblickseiten.
               </p>
               <p>
                 Der Katalog umfasst {totalLabel} Seiten in der aktuellen

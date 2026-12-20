@@ -576,9 +576,10 @@ export function BookReader({
               <p className={styles.drawerNote}>
                 Der Katalog zeigt den derzeit importierten Kernbestand von{" "}
                 {formatCount(fruitsCount ?? 5305)} essbaren Fruchtarten. Weitere
-                Arten, etwa aus den Myrtaceae, kommen laufend dazu. Bei Sortierung
-                nach Familie oder wissenschaftlichem Namen folgen nach
-                unvollständigen Gattungen kurze Ausblickseiten.
+                Arten, etwa aus Eugenia, Myrcia, Garcinia und anderen Gattungen,
+                kommen laufend dazu. Bei Sortierung nach Familie oder
+                wissenschaftlichem Namen folgen nach unvollständigen Gattungen
+                kurze Ausblickseiten.
               </p>
               <FoodScopeToggle
                 value={stream.scope}
