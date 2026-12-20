@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getBookPageByNumber } from "@/lib/catalog/queries";
 import { parseFoodScope } from "@/lib/catalog/scope";
 import type { FilterKey, FilterValue } from "@/lib/filters";
+import { parseBookLanguage, parseBookSort } from "@/lib/book-sort";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +43,19 @@ export async function GET(request: Request) {
               traitMode:
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
             },
+            sort: parseBookSort(url.searchParams.get("sort")),
+            language: parseBookLanguage(url.searchParams.get("lang")),
           }
-        : undefined,
+        : {
+            scope: fruitLeaf ? "fruits" : "all",
+            search: {
+              query: "",
+              filters: {},
+              traitMode: "resilient",
+            },
+            sort: parseBookSort(url.searchParams.get("sort")),
+            language: parseBookLanguage(url.searchParams.get("lang")),
+          },
     );
     if (!result) {
       return NextResponse.json({ error: "Seite nicht gefunden" }, { status: 404 });
@@ -65,6 +77,8 @@ export async function POST(request: Request) {
       photoOnly?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
+      sort?: string;
+      language?: string;
     };
     const page = Number(body.page ?? 1);
     const result = await getBookPageByNumber(
@@ -80,6 +94,8 @@ export async function POST(request: Request) {
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
         },
+        sort: parseBookSort(body.sort),
+        language: parseBookLanguage(body.language),
       },
     );
     if (!result) {

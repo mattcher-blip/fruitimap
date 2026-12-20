@@ -11,6 +11,8 @@ import { formatCount } from "@/lib/catalog/scope";
 import type { TraitCoverage } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import type { BookBookmark } from "./book-storage";
+import { resolveBookPaint } from "@/lib/book-colors";
+import type { BookSortMode } from "@/lib/book-sort";
 import styles from "./book-catalog-bar.module.css";
 
 const COLOR_CHIPS = [
@@ -39,6 +41,7 @@ type BookCatalogBarProps = {
   onShowOnMap: () => void;
   coverage?: TraitCoverage | null;
   tone?: "light" | "book";
+  sort?: BookSortMode;
 };
 
 function colorLabel(value: FilterValue | undefined): string {
@@ -72,6 +75,7 @@ export function BookCatalogBar({
   onShowOnMap,
   coverage,
   tone = "light",
+  sort = "curated",
 }: BookCatalogBarProps) {
   const [menu, setMenu] = useState<ChipMenu>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -91,6 +95,21 @@ export function BookCatalogBar({
     onSearchChange({ ...search, ...partial });
   }
 
+  const paint = resolveBookPaint({
+    sort,
+    filters: search.filters,
+    familyName: family,
+    usdaZones: zones.map(Number),
+    tastes,
+  });
+  const chipPaint = {
+    ["--chip-fill" as string]: paint.fill,
+    ["--chip-ink" as string]: paint.chipInk,
+    ["--chip-ink-dark" as string]: paint.chipInkDark,
+    ["--chip-border" as string]: paint.border,
+    ["--chip-border-dark" as string]: paint.borderDark,
+  };
+
   function setFilter(key: "color" | "taste" | "usda_zones" | "family" | "genus" | "countries", value: FilterValue | undefined) {
     const filters = { ...search.filters };
     if (
@@ -109,6 +128,7 @@ export function BookCatalogBar({
     <section
       className={tone === "book" ? `${styles.bar} ${styles.barBook}` : styles.bar}
       aria-label="Suche und Filter"
+      style={chipPaint}
     >
       <div className={styles.row}>
         <label className={styles.searchWrap}>

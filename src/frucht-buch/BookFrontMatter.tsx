@@ -6,6 +6,8 @@ import { fetchBookPage } from "@/lib/catalog/client";
 import { formatCount } from "@/lib/catalog/scope";
 import { emptySearchState } from "@/lib/filters";
 import type { BookBookmark, BookLastPage, FrontPage } from "./book-storage";
+import { BookSortSelect } from "./BookSortSelect";
+import type { BookSortMode } from "@/lib/book-sort";
 import styles from "./book.module.css";
 
 const FRONT_PAGES: FrontPage[] = ["widmung", "einleitung", "sprung"];
@@ -26,6 +28,9 @@ type BookFrontMatterProps = {
   onOpenSample: () => void;
   onCloseCover: () => void;
   samplePending?: boolean;
+  sort: BookSortMode;
+  language?: string;
+  onSortChange: (sort: BookSortMode) => void;
 };
 
 export function BookFrontMatter({
@@ -38,6 +43,9 @@ export function BookFrontMatter({
   onOpenSample,
   onCloseCover,
   samplePending,
+  sort,
+  language,
+  onSortChange,
 }: BookFrontMatterProps) {
   const router = useRouter();
   const [jumping, setJumping] = useState(false);
@@ -58,6 +66,8 @@ export function BookFrontMatter({
     fetchBookPage(1, true, {
       scope: "fruits",
       search: emptySearchState(),
+      sort,
+      language,
     })
       .then(async (first) => {
         if (cancelled) return;
@@ -66,6 +76,8 @@ export function BookFrontMatter({
           const last = await fetchBookPage(first.pageCount, true, {
             scope: "fruits",
             search: emptySearchState(),
+            sort,
+            language,
           });
           if (!cancelled) setLastSpecies(last.scientificName);
         } else {
@@ -78,7 +90,7 @@ export function BookFrontMatter({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sort, language]);
 
   async function jumpToPage(pageNumber: number) {
     setJumping(true);
@@ -86,6 +98,8 @@ export function BookFrontMatter({
       const result = await fetchBookPage(pageNumber, true, {
         scope: "fruits",
         search: emptySearchState(),
+        sort,
+        language,
       });
       router.push(`/frucht-buch/${result.speciesId}`);
     } catch {
@@ -135,9 +149,10 @@ export function BookFrontMatter({
                 einer eigenen Seite, mit Namen, Herkunft und Merkmalen.
               </p>
               <p>
-                Der Katalog umfasst {totalLabel} Artenseiten, sortiert nach
-                wissenschaftlichem Namen. Blättern, suchen oder filtern — der
-                Einstieg bleibt gleich.
+                Der Katalog umfasst {totalLabel} Artenseiten. Die Reihenfolge
+                folgt der gewählten Sortierung, standardmäßig kuratiert mit
+                Foto-Priorität. Blättern, suchen oder filtern — der Einstieg
+                bleibt gleich.
               </p>
             </div>
           </>
@@ -150,6 +165,11 @@ export function BookFrontMatter({
               Weiterlesen
             </h2>
             <div className={styles.jumpList}>
+              <BookSortSelect
+                id="book-front-sort"
+                value={sort}
+                onChange={onSortChange}
+              />
               <button
                 type="button"
                 className={styles.jumpBtn}

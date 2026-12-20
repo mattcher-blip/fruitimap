@@ -16,6 +16,7 @@ import { SpeciesCard } from "./SpeciesCard";
 import { BookCover } from "./BookCover";
 import { BookFrontMatter } from "./BookFrontMatter";
 import { BookCatalogBar } from "./BookCatalogBar";
+import { BookSortSelect } from "./BookSortSelect";
 import {
   readBookmark,
   readBookStreamState,
@@ -24,6 +25,7 @@ import {
   writeMapFromBook,
   type BookBookmark,
   type BookLastPage,
+  type BookStreamState,
   type BookView,
   type FrontPage,
 } from "./book-storage";
@@ -55,6 +57,8 @@ export function FruchtBuchPage() {
   const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
   const [samplePending, setSamplePending] = useState(false);
   const [streamHydrated, setStreamHydrated] = useState(false);
+  const [sort, setSort] = useState<BookStreamState["sort"]>("curated");
+  const [language, setLanguage] = useState("de");
 
   const loadCounts = useCallback(() => {
     fetchScopeCounts()
@@ -101,6 +105,8 @@ export function FruchtBuchPage() {
     setScope(stored.scope);
     setBookmarkOnly(stored.bookmarkOnly);
     setWishlistOnly(stored.wishlistOnly);
+    setSort(stored.sort);
+    setLanguage(stored.language);
     setStreamHydrated(true);
     listWishlist()
       .then((rows) => {
@@ -141,8 +147,10 @@ export function FruchtBuchPage() {
       search,
       bookmarkOnly,
       wishlistOnly,
+      sort,
+      language,
     });
-  }, [scope, search, bookmarkOnly, wishlistOnly, streamHydrated]);
+  }, [scope, search, bookmarkOnly, wishlistOnly, sort, language, streamHydrated]);
 
   useEffect(() => {
     if (bookView !== "catalog") return;
@@ -166,6 +174,8 @@ export function FruchtBuchPage() {
       const result = await fetchBookPage(1, stored.scope !== "all", {
         scope: stored.scope,
         search: stored.search,
+        sort: stored.sort,
+        language: stored.language,
       });
       if (result.speciesId) {
         router.push(`/frucht-buch/${result.speciesId}`);
@@ -186,6 +196,8 @@ export function FruchtBuchPage() {
       search: emptySearchState(),
       bookmarkOnly: false,
       wishlistOnly: false,
+      sort,
+      language,
     });
     try {
       const result = await fetchCatalogSearch({
@@ -238,6 +250,9 @@ export function FruchtBuchPage() {
           lastPage={lastPage}
           speciesCount={fruitsCount}
           samplePending={samplePending}
+          sort={sort}
+          language={language}
+          onSortChange={setSort}
           onOpenCatalog={() => {
             void openBookStream();
           }}
@@ -300,7 +315,9 @@ export function FruchtBuchPage() {
       </div>
 
       <div className={styles.catalogStack}>
+        <BookSortSelect value={sort} onChange={setSort} id="book-catalog-sort" />
         <BookCatalogBar
+          sort={sort}
           search={search}
           onSearchChange={(next) => {
             setSearch(next);

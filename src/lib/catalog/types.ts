@@ -1,5 +1,6 @@
 import type { FoodScope } from "./scope";
 import type { SearchState } from "@/lib/filters";
+import type { BookSortMode } from "@/lib/book-sort";
 import type {
   DataTier,
   MatchKind,
@@ -51,6 +52,8 @@ export type CatalogSearchParams = {
   search: SearchState;
   page?: number;
   pageSize?: number;
+  sort?: BookSortMode;
+  language?: string;
 };
 
 export type CatalogSearchResult = {

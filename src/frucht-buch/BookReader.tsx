@@ -30,8 +30,10 @@ import { listWishlist } from "@/lib/wishlist";
 import { ArtSteckbrief } from "./ArtSteckbrief";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
+import { BookSortSelect } from "./BookSortSelect";
 import {
   applyBookTheme,
+  emptyBookStreamState,
   readBookmark,
   readBookStreamState,
   readBookTheme,
@@ -80,12 +82,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const dragXRef = useRef(0);
   const ssrSpeciesId = useRef(initialData.species.id);
   const currentIdRef = useRef(initialData.species.id);
-  const streamRef = useRef<BookStreamState>({
-    scope: "fruits",
-    search: emptySearchState(),
-    bookmarkOnly: false,
-    wishlistOnly: false,
-  });
+  const streamRef = useRef<BookStreamState>(emptyBookStreamState());
   const streamReadyRef = useRef(false);
   const effectiveSearchRef = useRef<SearchState>(emptySearchState());
   const showLeafRef = useRef<(speciesId: string) => Promise<void>>(async () => undefined);
@@ -99,12 +96,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragX, setDragX] = useState(0);
-  const [stream, setStream] = useState<BookStreamState>({
-    scope: "fruits",
-    search: emptySearchState(),
-    bookmarkOnly: false,
-    wishlistOnly: false,
-  });
+  const [stream, setStream] = useState<BookStreamState>(emptyBookStreamState());
   const [streamReady, setStreamReady] = useState(false);
   const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
@@ -129,6 +121,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
           speciesId,
           scope: streamState.scope,
           search,
+          sort: streamState.sort,
+          language: streamState.language,
         });
         const bundle = { data: hit.data, meta };
         remember(bundle);
@@ -141,6 +135,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
               speciesId,
               scope: streamState.scope,
               search,
+              sort: streamState.sort,
+              language: streamState.language,
             })
           : Promise.resolve(null),
       ]);
@@ -271,6 +267,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         speciesId: currentIdRef.current,
         scope: stream.scope,
         search: effectiveSearch,
+        sort: stream.sort,
+        language: stream.language,
       })
         .then(async (meta) => {
           if (cancelled) return;
@@ -286,6 +284,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
             const first = await fetchBookPage(1, stream.scope !== "all", {
               scope: stream.scope,
               search: effectiveSearch,
+              sort: stream.sort,
+              language: stream.language,
             });
             if (cancelled) return;
             await showLeafRef.current(first.speciesId);
@@ -361,6 +361,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
       const ref = await fetchBookPage(page, stream.scope !== "all", {
         scope: stream.scope,
         search: effectiveSearch,
+        sort: stream.sort,
+        language: stream.language,
       });
       await showLeaf(ref.speciesId);
     } catch (err) {
@@ -398,6 +400,7 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
       }
     }
     if (axisLock.current !== "x") return;
+    event.preventDefault();
     dragXRef.current = dx;
     setDragX(dx);
   }
@@ -422,10 +425,10 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
 
   function resetFilters() {
     setStream({
+      ...emptyBookStreamState(),
       scope: stream.scope,
-      search: emptySearchState(),
-      bookmarkOnly: false,
-      wishlistOnly: false,
+      sort: stream.sort,
+      language: stream.language,
     });
   }
 
@@ -463,8 +466,15 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
                 allCount={allCount}
                 disabled={pending}
               />
+              <BookSortSelect
+                value={stream.sort}
+                onChange={(sort) =>
+                  setStream((prevState) => ({ ...prevState, sort }))
+                }
+              />
               <BookCatalogBar
                 tone="book"
+                sort={stream.sort}
                 search={stream.search}
                 onSearchChange={(search) =>
                   setStream((prevState) => ({ ...prevState, search }))
@@ -502,6 +512,29 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
         )}
 
         {error && <p className={styles.error}>{error}</p>}
+
+        {!emptyStream && (
+          <>
+            <button
+              type="button"
+              className={`${styles.edgeNav} ${styles.edgePrev}`}
+              onClick={goPrev}
+              disabled={!current.meta.prevId || pending}
+              aria-label="Vorige Seite"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className={`${styles.edgeNav} ${styles.edgeNext}`}
+              onClick={goNext}
+              disabled={!current.meta.nextId || pending}
+              aria-label="Nächste Seite"
+            >
+              ›
+            </button>
+          </>
+        )}
 
         {emptyStream ? (
           <article className={styles.emptyLeaf}>
@@ -542,6 +575,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
                     data={prev.data}
                     meta={prev.meta}
                     interactive={false}
+                    sort={stream.sort}
+                    filters={stream.search.filters}
                   />
                 </div>
               )}
@@ -551,6 +586,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
                   meta={current.meta}
                   onPrev={goPrev}
                   onNext={goNext}
+                  sort={stream.sort}
+                  filters={stream.search.filters}
                 />
               </div>
               {next && (
@@ -559,6 +596,8 @@ export function BookReader({ initialData, initialMeta }: BookReaderProps) {
                     data={next.data}
                     meta={next.meta}
                     interactive={false}
+                    sort={stream.sort}
+                    filters={stream.search.filters}
                   />
                 </div>
               )}

@@ -33,6 +33,10 @@
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
 }
 
+:global([data-book-theme="dark"]) .dimensionBadge {
+  box-shadow: inset 0 0 0 1px rgba(244, 247, 251, 0.18);
+}
+
 :global([data-book-theme="dark"]) .leaf {
   --leaf-bg: rgba(8, 13, 22, 0.92);
   --leaf-ink: #f4f7fb;
@@ -65,6 +69,16 @@
   width: 0.55rem;
   height: 100%;
   box-shadow: -8px 0 18px rgba(0, 0, 0, 0.12);
+}
+
+.dimensionBadge {
+  margin: 0.15rem 0 0;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
 }
 
 .leafHead {
@@ -279,11 +293,12 @@
 
 .mapLand {
   fill: var(--leaf-map-land);
+  stroke: color-mix(in srgb, var(--leaf-map-ocean) 70%, #6b7c72);
+  stroke-width: 0.35;
 }
 
-.mapDot {
+.mapLandOn {
   fill: var(--leaf-accent);
-  stroke: var(--leaf-map-ocean);
 }
 
 .mapCaption {
@@ -298,9 +313,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  margin: 0 0 0.65rem;
   padding: 0.6rem 0.6rem 0.55rem;
   border: 1px solid var(--leaf-line);
-  background: var(--leaf-soft);
+  background: var(--leaf-bg);
 }
 
 .miniLabel {
@@ -413,10 +429,25 @@
 }
 
 .prose,
+.leafSection,
 .notesBlock {
   padding: 0.75rem 0.8rem;
   border: 1px solid var(--leaf-line);
   background: var(--leaf-soft);
+}
+
+.warningNote {
+  margin: 0 0 0.65rem;
+  padding: 0.5rem 0.6rem;
+  border-left: 2px solid var(--leaf-accent);
+  background: color-mix(in srgb, var(--leaf-accent) 10%, transparent);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--leaf-note);
+}
+
+.warningNote:last-child {
+  margin-bottom: 0;
 }
 
 .proseTitle {
@@ -523,11 +554,19 @@
 }
 
 .foldBody,
-.foldGrid {
+.foldGrid,
+.foldList {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem 0.8rem;
   margin-top: 0.55rem;
+}
+
+.foldList {
+  margin: 0.45rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--leaf-ink);
 }
 
 .foldGrid {
@@ -599,12 +638,7 @@
     padding: 1.05rem 1.05rem 1rem 1rem;
   }
 
-  .atlasRow,
-  .traitRow {
+  .atlasRow {
     grid-template-columns: 1fr;
-  }
-
-  .traitRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

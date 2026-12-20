@@ -86,9 +86,9 @@
 }
 
 .chipActive {
-  border-color: #047857;
-  background: color-mix(in srgb, #047857 12%, #fff);
-  color: #065f46;
+  border-color: var(--chip-border, #047857);
+  background: color-mix(in srgb, var(--chip-fill, #047857) 18%, #fff);
+  color: var(--chip-ink, #065f46);
 }
 
 .moreToggle {
@@ -215,9 +215,9 @@
 }
 
 .barBook .chipActive {
-  border-color: #b45309;
-  background: rgba(180, 83, 9, 0.1);
-  color: #9a3412;
+  border-color: var(--chip-border, #b45309);
+  background: color-mix(in srgb, var(--chip-fill, #b45309) 18%, #fff);
+  color: var(--chip-ink, #9a3412);
 }
 
 .barBook .menuBtn {
@@ -227,9 +227,9 @@
 }
 
 .barBook .menuBtnActive {
-  border-color: #b45309;
-  background: rgba(180, 83, 9, 0.1);
-  color: #9a3412;
+  border-color: var(--chip-border, #b45309);
+  background: color-mix(in srgb, var(--chip-fill, #b45309) 18%, #fff);
+  color: var(--chip-ink, #9a3412);
 }
 
 .barBook .field {
@@ -270,9 +270,9 @@
 }
 
 :global([data-book-theme="dark"]) .barBook .chipActive {
-  border-color: #f0b429;
-  background: rgba(240, 180, 41, 0.16);
-  color: #f0b429;
+  border-color: var(--chip-border-dark, #f0b429);
+  background: color-mix(in srgb, var(--chip-fill, #f0b429) 28%, rgba(8, 13, 22, 0.92));
+  color: var(--chip-ink-dark, #f4f7fb);
 }
 
 :global([data-book-theme="dark"]) .barBook .menuBtn {
@@ -282,9 +282,9 @@
 }
 
 :global([data-book-theme="dark"]) .barBook .menuBtnActive {
-  border-color: #f0b429;
-  background: rgba(240, 180, 41, 0.16);
-  color: #f0b429;
+  border-color: var(--chip-border-dark, #f0b429);
+  background: color-mix(in srgb, var(--chip-fill, #f0b429) 28%, rgba(8, 13, 22, 0.92));
+  color: var(--chip-ink-dark, #f4f7fb);
 }
 
 :global([data-book-theme="dark"]) .barBook .field {

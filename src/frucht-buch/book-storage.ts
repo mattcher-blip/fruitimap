@@ -2,6 +2,13 @@
 
 import { emptySearchState, type SearchState } from "@/lib/filters";
 import type { FoodScope } from "@/lib/catalog/scope";
+import {
+  DEFAULT_BOOK_LANGUAGE,
+  DEFAULT_BOOK_SORT,
+  parseBookLanguage,
+  parseBookSort,
+  type BookSortMode,
+} from "@/lib/book-sort";
 
 export type BookBookmark = {
   speciesId: string;
@@ -26,6 +33,8 @@ export type BookStreamState = {
   search: SearchState;
   bookmarkOnly: boolean;
   wishlistOnly: boolean;
+  sort: BookSortMode;
+  language: string;
 };
 
 const BOOKMARK_KEY = "fruitimap.book.bookmark";
@@ -145,6 +154,8 @@ export function emptyBookStreamState(): BookStreamState {
     search: emptySearchState(),
     bookmarkOnly: false,
     wishlistOnly: false,
+    sort: DEFAULT_BOOK_SORT,
+    language: DEFAULT_BOOK_LANGUAGE,
   };
 }
 
@@ -167,6 +178,8 @@ export function readBookStreamState(): BookStreamState {
       },
       bookmarkOnly: Boolean(parsed.bookmarkOnly),
       wishlistOnly: Boolean(parsed.wishlistOnly),
+      sort: parseBookSort(parsed.sort),
+      language: parseBookLanguage(parsed.language),
     };
   } catch {
     return emptyBookStreamState();

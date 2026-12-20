@@ -12,6 +12,11 @@ import type {
 } from "./types";
 import type { SearchState } from "@/lib/filters";
 import type { SpeciesSteckbrief } from "@/lib/species";
+import {
+  DEFAULT_BOOK_LANGUAGE,
+  DEFAULT_BOOK_SORT,
+  type BookSortMode,
+} from "@/lib/book-sort";
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -111,6 +116,8 @@ export async function fetchBookMeta(params: {
   speciesId: string;
   scope: FoodScope;
   search: SearchState;
+  sort?: BookSortMode;
+  language?: string;
 }): Promise<BookLeafMetaResult> {
   return getJson<BookLeafMetaResult>("/api/catalog/book-meta", {
     method: "POST",
@@ -123,6 +130,8 @@ export async function fetchBookMeta(params: {
       photoOnly: Boolean(params.search.photoOnly),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
+      sort: params.sort ?? DEFAULT_BOOK_SORT,
+      language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
   });
 }
@@ -130,6 +139,8 @@ export async function fetchBookMeta(params: {
 export async function fetchBookStream(params: {
   scope: FoodScope;
   search: SearchState;
+  sort?: BookSortMode;
+  language?: string;
 }): Promise<BookStreamResult> {
   return getJson<BookStreamResult>("/api/catalog/book-stream", {
     method: "POST",
@@ -141,6 +152,8 @@ export async function fetchBookStream(params: {
       photoOnly: Boolean(params.search.photoOnly),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
+      sort: params.sort ?? DEFAULT_BOOK_SORT,
+      language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
   });
 }
@@ -148,7 +161,12 @@ export async function fetchBookStream(params: {
 export async function fetchBookPage(
   page: number,
   fruitLeaf = true,
-  stream?: { scope: FoodScope; search: SearchState },
+  stream?: {
+    scope: FoodScope;
+    search: SearchState;
+    sort?: BookSortMode;
+    language?: string;
+  },
 ): Promise<BookPageRef> {
   if (stream) {
     return getJson<BookPageRef>("/api/catalog/book-page", {
@@ -162,6 +180,8 @@ export async function fetchBookPage(
         photoOnly: Boolean(stream.search.photoOnly),
         speciesIds: stream.search.speciesIds,
         traitMode: stream.search.traitMode ?? "resilient",
+        sort: stream.sort ?? DEFAULT_BOOK_SORT,
+        language: stream.language ?? DEFAULT_BOOK_LANGUAGE,
       }),
     });
   }

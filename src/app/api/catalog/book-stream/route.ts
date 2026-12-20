@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { listBookStreamIds } from "@/lib/catalog/queries";
 import { parseFoodScope } from "@/lib/catalog/scope";
 import type { FilterKey, FilterValue } from "@/lib/filters";
+import { parseBookLanguage, parseBookSort } from "@/lib/book-sort";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ export async function POST(request: Request) {
       photoOnly?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
+      sort?: string;
+      language?: string;
     };
     const result = await listBookStreamIds({
       scope: parseFoodScope(body.scope ?? null),
@@ -24,6 +27,8 @@ export async function POST(request: Request) {
         speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
         traitMode: body.traitMode === "strict" ? "strict" : "resilient",
       },
+      sort: parseBookSort(body.sort),
+      language: parseBookLanguage(body.language),
     });
     return NextResponse.json(result);
   } catch (err) {

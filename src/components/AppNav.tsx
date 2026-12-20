@@ -102,6 +102,30 @@ function HeaderSearch() {
   );
 }
 
+function HeaderSearchGate() {
+  const pathname = usePathname();
+  if (pathname.startsWith("/frucht-buch")) return null;
+  return (
+    <Suspense
+      fallback={
+        <div className={styles.search}>
+          <span className={styles.searchIcon} aria-hidden>
+            ⌕
+          </span>
+          <input
+            className={styles.searchInput}
+            placeholder="Art, Gattung, Familie, Land …"
+            disabled
+            aria-label="Suche wird geladen"
+          />
+        </div>
+      }
+    >
+      <HeaderSearch />
+    </Suspense>
+  );
+}
+
 export function AppNav() {
   return (
     <header className={styles.header}>
@@ -111,22 +135,8 @@ export function AppNav() {
             <FruitSignet className={styles.brandIcon} />
             <span className={styles.brandText}>Fruitimap</span>
           </Link>
-          <Suspense
-            fallback={
-              <div className={styles.search}>
-                <span className={styles.searchIcon} aria-hidden>
-                  ⌕
-                </span>
-                <input
-                  className={styles.searchInput}
-                  placeholder="Art, Gattung, Familie, Land …"
-                  disabled
-                  aria-label="Suche wird geladen"
-                />
-              </div>
-            }
-          >
-            <HeaderSearch />
+          <Suspense fallback={null}>
+            <HeaderSearchGate />
           </Suspense>
           <BookThemeToggle />
           <Suspense fallback={null}>

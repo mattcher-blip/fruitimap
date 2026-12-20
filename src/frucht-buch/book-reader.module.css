@@ -134,6 +134,25 @@
   cursor: not-allowed;
 }
 
+.sortLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--book-muted, #d6e6f6);
+}
+
+.sortSelect {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--book-line, rgba(186, 214, 240, 0.28));
+  border-radius: 0.3rem;
+  background: var(--book-surface, rgba(8, 13, 22, 0.88));
+  color: var(--book-ink, #f4f7fb);
+  font: inherit;
+}
+
 .jumpForm {
   display: flex;
   align-items: center;
@@ -159,6 +178,40 @@
   color: var(--book-ink);
   font: inherit;
   text-align: center;
+}
+
+.edgeNav {
+  position: fixed;
+  top: 50%;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.55rem;
+  height: 3.5rem;
+  padding: 0;
+  border: 1px solid var(--book-line);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--book-surface) 88%, transparent);
+  color: var(--book-ink);
+  box-shadow: 0 8px 20px rgba(18, 16, 12, 0.12);
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.edgeNav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.edgePrev {
+  left: 0.4rem;
+}
+
+.edgeNext {
+  right: 0.4rem;
 }
 
 .stage {
