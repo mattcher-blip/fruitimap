@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "fetch-media": "tsx scripts/fetch-fruit-media.ts"
+    "fetch-media": "tsx scripts/fetch-fruit-media.ts",
+    "enrich-profiles": "tsx scripts/enrich-species-profiles.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

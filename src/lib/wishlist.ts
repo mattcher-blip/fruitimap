@@ -99,6 +99,21 @@ export type WishlistFilter = {
   status?: WishlistStatus | "all";
 };
 
+export type WishlistSort = "priority" | "status" | "alpha" | "date";
+
+export const WISH_SORT_LABELS: Record<WishlistSort, string> = {
+  priority: "Priorität",
+  status: "Status",
+  alpha: "Alphabet",
+  date: "Datum",
+};
+
+const STATUS_ORDER: Record<WishlistStatus, number> = {
+  wanted: 0,
+  found: 1,
+  done: 2,
+};
+
 export function filterWishlist(
   items: WishlistItem[],
   filter: WishlistFilter,
@@ -115,10 +130,46 @@ export function filterWishlist(
       if (!q) return true;
       return (item.notes ?? "").toLowerCase().includes(q);
     })
-    .sort((a, b) => {
-      if (b.priority !== a.priority) return b.priority - a.priority;
-      return b.updated_at.localeCompare(a.updated_at);
-    });
+    .sort((a, b) => compareWishlistItems(a, b, "priority"));
+}
+
+export function compareWishlistItems(
+  a: WishlistItem,
+  b: WishlistItem,
+  sort: WishlistSort,
+  names?: { a: string; b: string },
+): number {
+  if (sort === "priority") {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return b.updated_at.localeCompare(a.updated_at);
+  }
+  if (sort === "status") {
+    const byStatus = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+    if (byStatus !== 0) return byStatus;
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return b.updated_at.localeCompare(a.updated_at);
+  }
+  if (sort === "alpha") {
+    const left = (names?.a ?? a.species_id).toLocaleLowerCase("de");
+    const right = (names?.b ?? b.species_id).toLocaleLowerCase("de");
+    const byName = left.localeCompare(right, "de");
+    if (byName !== 0) return byName;
+    return b.priority - a.priority;
+  }
+  return b.created_at.localeCompare(a.created_at);
+}
+
+export function sortWishlist(
+  items: WishlistItem[],
+  sort: WishlistSort,
+  nameOf?: (item: WishlistItem) => string,
+): WishlistItem[] {
+  return [...items].sort((a, b) =>
+    compareWishlistItems(a, b, sort, {
+      a: nameOf?.(a) ?? a.species_id,
+      b: nameOf?.(b) ?? b.species_id,
+    }),
+  );
 }
 
 export async function listWishlist(): Promise<WishlistItem[]> {
@@ -231,6 +282,13 @@ export async function updateWishlistItem(
   all[idx] = updated;
   writeLocal(all);
   return updated;
+}
+
+export async function listWishlistForSpecies(
+  speciesId: string,
+): Promise<WishlistItem[]> {
+  const items = await listWishlist();
+  return items.filter((item) => item.species_id === speciesId);
 }
 
 export async function toggleSpeciesWishlist(speciesId: string): Promise<boolean> {

@@ -14,6 +14,7 @@ import {
   type SpeciesSteckbrief,
 } from "@/lib/species";
 import type { FruitSpot } from "@/lib/spots";
+import { WishlistEditor } from "@/components/WishlistEditor";
 import styles from "./SpotDetailModal.module.css";
 
 type SpotDetailModalProps = {
@@ -358,6 +359,8 @@ export function SpotDetailModal({
               Steckbrief öffnen
             </Link>
           ) : null}
+
+          {speciesId ? <WishlistEditor speciesId={speciesId} /> : null}
         </div>
 
         <footer className={styles.secondary}>

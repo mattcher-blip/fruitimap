@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { listWishlist, toggleSpeciesWishlist } from "@/lib/wishlist";
+import { FruitModal } from "@/components/FruitModal";
+import { listWishlist } from "@/lib/wishlist";
 import {
   clearBookmark,
   readBookmark,
@@ -27,14 +28,18 @@ export function BookLeafActions({
   const readerNav = useBookReaderNav();
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
   const [onWishlist, setOnWishlist] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [wishOpen, setWishOpen] = useState(false);
 
-  useEffect(() => {
-    setBookmark(readBookmark());
+  const refreshWishlist = useCallback(() => {
     listWishlist()
       .then((rows) => setOnWishlist(rows.some((row) => row.species_id === speciesId)))
       .catch(() => setOnWishlist(false));
   }, [speciesId]);
+
+  useEffect(() => {
+    setBookmark(readBookmark());
+    refreshWishlist();
+  }, [refreshWishlist]);
 
   const isBookmarked = bookmark?.speciesId === speciesId;
 
@@ -49,17 +54,8 @@ export function BookLeafActions({
     setBookmark(next);
   }
 
-  async function toggleWish() {
-    setBusy(true);
-    try {
-      const next = await toggleSpeciesWishlist(speciesId);
-      setOnWishlist(next);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
+    <>
     <div className={styles.actions} aria-label="Merklisten">
       <button
         type="button"
@@ -85,10 +81,9 @@ export function BookLeafActions({
         type="button"
         className={`${styles.actionBtn} ${styles.actionWish}${onWishlist ? ` ${styles.actionOn}` : ""}`}
         aria-pressed={onWishlist}
-        disabled={busy}
-        onClick={() => void toggleWish()}
+        onClick={() => setWishOpen(true)}
       >
-        {onWishlist ? "Von Wunschliste nehmen" : "Auf Wunschliste"}
+        {onWishlist ? "Wunsch bearbeiten" : "Auf Wunschliste"}
       </button>
       <button
         type="button"
@@ -127,5 +122,13 @@ export function BookLeafActions({
         Auf Karte zeigen
       </button>
     </div>
+    {wishOpen && (
+      <FruitModal
+        speciesId={speciesId}
+        onClose={() => setWishOpen(false)}
+        onWishlistChanged={refreshWishlist}
+      />
+    )}
+    </>
   );
 }

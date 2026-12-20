@@ -1,51 +1,62 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ProHint } from "@/components/ProHint";
-import { SpeciesQuickLinks } from "@/frucht-buch/SpeciesQuickLinks";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { listSteckbriefe } from "@/lib/species";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FruitModal, preferredGermanName } from "@/components/FruitModal";
+import { PhotoPlaceholder } from "@/frucht-buch/PhotoPlaceholder";
+import { fetchSteckbrief } from "@/lib/catalog/client";
+import { pickFruitPlate } from "@/lib/fruit-media";
+import { getSteckbriefById, type SpeciesSteckbrief } from "@/lib/species";
 import {
+  WISH_SORT_LABELS,
   WISH_STATUS_LABELS,
   WISH_TYPE_LABELS,
-  createWishlistItem,
-  deleteWishlistItem,
-  filterWishlist,
   listWishlist,
-  updateWishlistItem,
-  type WishlistInput,
+  sortWishlist,
   type WishlistItem,
-  type WishlistStatus,
-  type WishlistWishType,
+  type WishlistSort,
 } from "@/lib/wishlist";
 import styles from "./wunschliste.module.css";
 
-function emptyForm(speciesId: string): WishlistInput {
-  return {
-    species_id: speciesId,
-    notes: "",
-    priority: 1,
-    wish_type: "fruit",
-    status: "wanted",
-  };
+const INTRO_KEY = "fruitimap.wishlist.intro";
+const INTRO_SRC = "/videos/wishlist-intro.mp4";
+const SHELF_COLUMNS_MIN = 4;
+
+type IntroPhase = "boot" | "intro" | "fade" | "shelf";
+
+type ShelfEntry = {
+  item: WishlistItem;
+  steckbrief: SpeciesSteckbrief | null;
+  germanName: string;
+  scientificName: string;
+  photoUrl: string | null;
+};
+
+function readIntroSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(INTRO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeIntroSeen() {
+  try {
+    window.sessionStorage.setItem(INTRO_KEY, "1");
+  } catch {
+    /* Session-Speicher kann blockiert sein */
+  }
 }
 
 export function WunschlisteView() {
-  const species = useMemo(() => listSteckbriefe(), []);
-  const speciesById = useMemo(
-    () => new Map(species.map((s) => [s.species.id, s])),
-    [species],
-  );
-  const defaultSpeciesId = species[0]?.species.id ?? "";
-
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [items, setItems] = useState<WishlistItem[]>([]);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<WishlistInput>(emptyForm(defaultSpeciesId));
-  const [query, setQuery] = useState("");
-  const [wishType, setWishType] = useState<WishlistWishType | "all">("all");
-  const [status, setStatus] = useState<WishlistStatus | "all">("all");
+  const [catalog, setCatalog] = useState<Record<string, SpeciesSteckbrief | null>>({});
+  const [sort, setSort] = useState<WishlistSort>("priority");
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [introPhase, setIntroPhase] = useState<IntroPhase>("boot");
+  const [openWish, setOpenWish] = useState<{ speciesId: string; wishId: string } | null>(
+    null,
+  );
 
   const reload = useCallback(async () => {
     setItems(await listWishlist());
@@ -58,386 +69,245 @@ export function WunschlisteView() {
   }, [reload]);
 
   useEffect(() => {
-    if (!form.species_id && defaultSpeciesId) {
-      setForm(emptyForm(defaultSpeciesId));
-    }
-  }, [defaultSpeciesId, form.species_id]);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setIntroPhase(readIntroSeen() || reduceMotion ? "shelf" : "intro");
+  }, []);
 
-  const visible = useMemo(
-    () =>
-      filterWishlist(items, {
-        query,
-        wish_type: wishType,
-        status,
+  useEffect(() => {
+    const missing = [...new Set(items.map((item) => item.species_id))].filter(
+      (id) => !(id in catalog),
+    );
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void Promise.all(
+      missing.map(async (speciesId) => {
+        try {
+          const result = await fetchSteckbrief(speciesId);
+          return [speciesId, result.data] as const;
+        } catch {
+          return [speciesId, getSteckbriefById(speciesId) ?? null] as const;
+        }
       }),
-    [items, query, wishType, status],
+    ).then((rows) => {
+      if (cancelled) return;
+      setCatalog((current) => {
+        const next = { ...current };
+        for (const [speciesId, steckbrief] of rows) next[speciesId] = steckbrief;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalog, items]);
+
+  const entries = useMemo<ShelfEntry[]>(() => {
+    const mapped = items.map((item) => {
+      const steckbrief = catalog[item.species_id] ?? null;
+      const scientificName = steckbrief?.species.scientific_name ?? item.species_id;
+      return {
+        item,
+        steckbrief,
+        scientificName,
+        germanName: preferredGermanName(steckbrief ?? undefined, scientificName),
+        photoUrl: steckbrief ? pickFruitPlate(steckbrief.media)?.url ?? null : null,
+      };
+    });
+    const sorted = sortWishlist(
+      mapped.map((entry) => entry.item),
+      sort,
+      (item) => {
+        const match = mapped.find((entry) => entry.item.id === item.id);
+        return match?.germanName || match?.scientificName || item.species_id;
+      },
+    );
+    return sorted
+      .map((item) => mapped.find((entry) => entry.item.id === item.id))
+      .filter((entry): entry is ShelfEntry => Boolean(entry));
+  }, [catalog, items, sort]);
+
+  const emptySlots = Math.max(
+    0,
+    SHELF_COLUMNS_MIN - (entries.length % SHELF_COLUMNS_MIN || SHELF_COLUMNS_MIN),
   );
 
-  function startCreate() {
-    setEditingId(null);
-    setForm(emptyForm(defaultSpeciesId));
-    setError(null);
+  function finishIntro() {
+    writeIntroSeen();
+    setIntroPhase("fade");
+    window.setTimeout(() => setIntroPhase("shelf"), 700);
   }
 
-  function startEdit(item: WishlistItem) {
-    setEditingId(item.id);
-    setForm({
-      species_id: item.species_id,
-      notes: item.notes ?? "",
-      priority: item.priority,
-      wish_type: item.wish_type,
-      status: item.status,
+  function failIntro() {
+    writeIntroSeen();
+    setIntroPhase("shelf");
+  }
+
+  function replayIntro() {
+    setIntroPhase("intro");
+    const video = videoRef.current;
+    if (!video) return;
+    video.currentTime = 0;
+    void video.play().catch(() => {
+      /* Autoplay kann blockiert sein; Überspringen bleibt sichtbar */
     });
-    setError(null);
   }
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.species_id) {
-      setError("Bitte eine Art wählen.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      if (editingId) await updateWishlistItem(editingId, form);
-      else await createWishlistItem(form);
-      await reload();
-      startCreate();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Speichern fehlgeschlagen");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onDelete(id: string) {
-    if (!window.confirm("Wunsch wirklich löschen?")) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await deleteWishlistItem(id);
-      if (editingId === id) startCreate();
-      await reload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Löschen fehlgeschlagen");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function setItemStatus(item: WishlistItem, next: WishlistStatus) {
-    setBusy(true);
-    setError(null);
-    try {
-      await updateWishlistItem(item.id, {
-        species_id: item.species_id,
-        notes: item.notes ?? "",
-        priority: item.priority,
-        wish_type: item.wish_type,
-        status: next,
-      });
-      await reload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Status-Update fehlgeschlagen");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const selected = form.species_id ? speciesById.get(form.species_id) : undefined;
+  const showIntro = introPhase === "intro" || introPhase === "fade";
+  const showShelf = introPhase === "shelf" || introPhase === "fade";
 
   return (
-    <div className={styles.layout}>
-      <section className={styles.panel}>
-        <div className={styles.itemHead}>
-          <h2 className={styles.panelTitle}>
-            {editingId ? "Wunsch bearbeiten" : "Neuer Wunsch"}
-          </h2>
-          {editingId && (
-            <button type="button" className={styles.secondary} onClick={startCreate}>
-              Neu
+    <div className={styles.stage}>
+      {showIntro && (
+        <div
+          className={
+            introPhase === "fade" ? `${styles.intro} ${styles.introFade}` : styles.intro
+          }
+        >
+          <video
+            ref={videoRef}
+            className={styles.introVideo}
+            src={INTRO_SRC}
+            playsInline
+            muted
+            autoPlay
+            onEnded={finishIntro}
+            onError={failIntro}
+          />
+          <div className={styles.introActions}>
+            <button type="button" className={styles.introBtn} onClick={replayIntro}>
+              Intro abspielen
             </button>
-          )}
+            <button type="button" className={styles.introSkip} onClick={finishIntro}>
+              Überspringen
+            </button>
+          </div>
         </div>
+      )}
 
-        <p className={styles.status}>
-          {isSupabaseConfigured()
-            ? "Supabase bereit — wishlist_items mit RLS (nur eigene Einträge)."
-            : "Lokaler Modus (localStorage). Später Sync über wishlist_items + RLS."}
-        </p>
-
-        <form className={styles.form} onSubmit={onSubmit}>
-          <label className={styles.label}>
-            Art
-            <select
-              className={styles.select}
-              value={form.species_id}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, species_id: e.target.value }))
-              }
-              required
-            >
-              {species.length === 0 && <option value="">Keine Arten</option>}
-              {species.map((s) => (
-                <option key={s.species.id} value={s.species.id}>
-                  {s.species.scientific_name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className={styles.row2}>
-            <label className={styles.label}>
-              Wunschtyp
+      <section
+        className={
+          showShelf
+            ? introPhase === "fade"
+              ? `${styles.shelfWrap} ${styles.shelfReveal}`
+              : styles.shelfWrap
+            : `${styles.shelfWrap} ${styles.shelfHidden}`
+        }
+        aria-hidden={!showShelf}
+      >
+        <div className={styles.toolbar}>
+          <div>
+            <h2 className={styles.shelfTitle}>Mein Wunschregal</h2>
+            <p className={styles.shelfLead}>
+              {entries.length} {entries.length === 1 ? "Fach" : "Fächer"} · Wünsche
+              kommen aus dem Frucht-Modal im Buch oder auf der Weltkarte.
+            </p>
+          </div>
+          <div className={styles.toolbarActions}>
+            <label className={styles.sortLabel}>
+              Sortierung
               <select
-                className={styles.select}
-                value={form.wish_type}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    wish_type: e.target.value as WishlistWishType,
-                  }))
-                }
+                className={styles.sortSelect}
+                value={sort}
+                onChange={(event) => setSort(event.target.value as WishlistSort)}
               >
-                {(Object.keys(WISH_TYPE_LABELS) as WishlistWishType[]).map((key) => (
+                {(Object.keys(WISH_SORT_LABELS) as WishlistSort[]).map((key) => (
                   <option key={key} value={key}>
-                    {WISH_TYPE_LABELS[key]}
+                    {WISH_SORT_LABELS[key]}
                   </option>
                 ))}
               </select>
             </label>
-
-            <label className={styles.label}>
-              Status
-              <select
-                className={styles.select}
-                value={form.status}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    status: e.target.value as WishlistStatus,
-                  }))
-                }
-              >
-                {(Object.keys(WISH_STATUS_LABELS) as WishlistStatus[]).map((key) => (
-                  <option key={key} value={key}>
-                    {WISH_STATUS_LABELS[key]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <label className={styles.label}>
-            Priorität (0–5)
-            <input
-              className={styles.input}
-              type="number"
-              min={0}
-              max={5}
-              value={form.priority}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  priority: Number(e.target.value) || 0,
-                }))
-              }
-            />
-          </label>
-
-          <label className={styles.label}>
-            Notiz
-            <textarea
-              className={styles.textarea}
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Quelle, Menge, Standort …"
-            />
-          </label>
-
-          {selected && (
-            <SpeciesQuickLinks
-              speciesId={selected.species.id}
-              genusName={selected.genus.scientific_name}
-              compact
-            />
-          )}
-
-          {error && <p className={styles.error}>{error}</p>}
-
-          <div className={styles.actions}>
-            <button className={styles.primary} type="submit" disabled={busy}>
-              {editingId ? "Aktualisieren" : "Hinzufügen"}
+            <button type="button" className={styles.replayBtn} onClick={replayIntro}>
+              Intro abspielen
             </button>
-            {editingId && (
-              <button
-                type="button"
-                className={styles.danger}
-                disabled={busy}
-                onClick={() => void onDelete(editingId)}
-              >
-                Löschen
-              </button>
-            )}
           </div>
-        </form>
-
-        <ProHint feature="Geteilte Wunschlisten und Prioritäten-Sync" compact />
-      </section>
-
-      <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>Wünsche ({visible.length})</h2>
-
-        <div className={styles.filters}>
-          <label className={styles.label}>
-            Suche
-            <input
-              className={styles.input}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Notiz filtern …"
-            />
-          </label>
-          <label className={styles.label}>
-            Typ
-            <select
-              className={styles.select}
-              value={wishType}
-              onChange={(e) =>
-                setWishType(e.target.value as WishlistWishType | "all")
-              }
-            >
-              <option value="all">Alle</option>
-              {(Object.keys(WISH_TYPE_LABELS) as WishlistWishType[]).map((key) => (
-                <option key={key} value={key}>
-                  {WISH_TYPE_LABELS[key]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.label}>
-            Status
-            <select
-              className={styles.select}
-              value={status}
-              onChange={(e) =>
-                setStatus(e.target.value as WishlistStatus | "all")
-              }
-            >
-              <option value="all">Alle</option>
-              {(Object.keys(WISH_STATUS_LABELS) as WishlistStatus[]).map((key) => (
-                <option key={key} value={key}>
-                  {WISH_STATUS_LABELS[key]}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
 
-        {visible.length === 0 ? (
-          <p className={styles.empty}>Keine Einträge für diese Filter.</p>
+        {error && <p className={styles.error}>{error}</p>}
+
+        {entries.length === 0 ? (
+          <p className={styles.empty}>
+            Das Regal ist noch leer. Öffne eine Frucht im Buch oder auf der Weltkarte
+            und lege sie dort auf die Wunschliste.
+          </p>
         ) : (
-          <ul className={styles.list}>
-            {visible.map((item) => {
-              const linked = speciesById.get(item.species_id);
-              const done = item.status === "done";
-              return (
-                <li
-                  key={item.id}
-                  className={[
-                    styles.item,
-                    editingId === item.id ? styles.itemActive : "",
-                    done ? styles.itemDone : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <div className={styles.itemHead}>
-                    <h3 className={styles.itemTitle}>
-                      {linked?.species.scientific_name ?? item.species_id}
-                    </h3>
-                    <div className={styles.badges}>
-                      <span className={styles.badge}>
-                        {WISH_TYPE_LABELS[item.wish_type]}
-                      </span>
-                      <span
-                        className={[
-                          styles.badge,
-                          item.status === "found" ? styles.badgeFound : "",
-                          item.status === "done" ? styles.badgeDone : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {WISH_STATUS_LABELS[item.status]}
-                      </span>
-                      <span className={styles.badge}>Prio {item.priority}</span>
-                    </div>
-                  </div>
-                  {item.notes && <p className={styles.body}>{item.notes}</p>}
-                  <p className={styles.meta}>
-                    {new Date(item.updated_at).toLocaleString("de-DE")}
-                  </p>
-                  <div className={styles.itemActions}>
-                    <button
-                      type="button"
-                      className={styles.secondary}
-                      onClick={() => startEdit(item)}
+          <div className={styles.cabinet} aria-label="Wunschregal">
+            <ol className={styles.shelf}>
+              {entries.map((entry, index) => (
+                <li key={entry.item.id}>
+                  <button
+                    type="button"
+                    className={styles.slot}
+                    onClick={() =>
+                      setOpenWish({
+                        speciesId: entry.item.species_id,
+                        wishId: entry.item.id,
+                      })
+                    }
+                  >
+                    <span className={styles.slotNumber}>{index + 1}</span>
+                    <span className={styles.slotPhoto}>
+                      {entry.photoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={entry.photoUrl}
+                          alt=""
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <PhotoPlaceholder
+                          scientificName={entry.scientificName}
+                          family={entry.steckbrief?.family.scientific_name}
+                          genus={entry.steckbrief?.genus.scientific_name}
+                          variant="card"
+                        />
+                      )}
+                    </span>
+                    <span className={styles.slotGerman}>{entry.germanName}</span>
+                    <span className={styles.slotScientific}>{entry.scientificName}</span>
+                    <span
+                      className={[
+                        styles.badge,
+                        entry.item.status === "found" ? styles.badgeFound : "",
+                        entry.item.status === "done" ? styles.badgeDone : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                     >
-                      Bearbeiten
-                    </button>
-                    {item.status !== "found" && (
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        disabled={busy}
-                        onClick={() => void setItemStatus(item, "found")}
-                      >
-                        Gefunden
-                      </button>
-                    )}
-                    {item.status !== "done" && (
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        disabled={busy}
-                        onClick={() => void setItemStatus(item, "done")}
-                      >
-                        Erledigt
-                      </button>
-                    )}
-                    {item.status !== "wanted" && (
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        disabled={busy}
-                        onClick={() => void setItemStatus(item, "wanted")}
-                      >
-                        Wieder suchen
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.danger}
-                      disabled={busy}
-                      onClick={() => void onDelete(item.id)}
-                    >
-                      Löschen
-                    </button>
-                    <SpeciesQuickLinks
-                      speciesId={item.species_id}
-                      genusName={linked?.genus.scientific_name}
-                      compact
-                    />
+                      {WISH_STATUS_LABELS[entry.item.status]}
+                    </span>
+                    <span className={styles.slotMeta}>
+                      {WISH_TYPE_LABELS[entry.item.wish_type]} · Prio {entry.item.priority}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {Array.from({ length: emptySlots }, (_, index) => (
+                <li key={`empty-${index}`} aria-hidden>
+                  <div className={styles.slotEmpty}>
+                    <span className={styles.slotNumber}>
+                      {entries.length + index + 1}
+                    </span>
                   </div>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ol>
+          </div>
         )}
       </section>
+
+      {openWish && (
+        <FruitModal
+          speciesId={openWish.speciesId}
+          focusWishId={openWish.wishId}
+          onClose={() => setOpenWish(null)}
+          onWishlistChanged={() => {
+            void reload();
+          }}
+        />
+      )}
     </div>
   );
 }

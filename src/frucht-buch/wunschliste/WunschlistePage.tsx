@@ -8,7 +8,8 @@ export function WunschlistePage() {
       <header className={moduleStyles.intro}>
         <h1 className={moduleStyles.title}>Wunschliste</h1>
         <p className={moduleStyles.lead}>
-          Früchte, Samen und Jungpflanzen merken — mit Status Gesucht, Gefunden oder Erledigt.
+          Dein Wunschregal für Früchte, Samen und Jungpflanzen. Einträge entstehen im
+          Frucht-Modal aus dem Buch oder von der Weltkarte.
         </p>
       </header>
 
