@@ -1,5 +1,5 @@
 /**
- * Sucht Ersatz-Fruchtfotos nur für Arten mit Audit-Status needs_replacement.
+ * Sucht Fruchtfotos für Audit-Fälle needs_replacement oder Arten ohne Bild.
  * Reihenfolge: iNaturalist (Frucht-Annotationen), GBIF (ohne Specimen),
  * Wikimedia Commons nur als Fallback, wenn die ersten beiden keine Treffer liefern.
  * Neue Treffer landen als candidate in species_media_audit.
@@ -7,6 +7,7 @@
  *
  *   npx tsx scripts/refetch-fruit-only.ts --dry-run --limit 10
  *   npx tsx scripts/refetch-fruit-only.ts --limit 25 --offset 0
+ *   npx tsx scripts/refetch-fruit-only.ts --missing-media --genus Eugenia --dry-run --limit 25
  *
  * Vorher Audit ausführen und 009_species_media_audit.sql anwenden.
  */
@@ -25,6 +26,7 @@ const MAX_FETCH_ATTEMPTS = 6;
 const WIKI_MAX_ATTEMPTS = 2;
 const ID_IN_CHUNK = 50;
 const USER_AGENT = "Fruitimap/0.1 (fruit-only media refetch; educational catalog)";
+const PHOTO_MEDIA_TYPES = ["fruit", "image", "illustration"] as const;
 const ALLOWED_INAT_LICENSES = new Set(["cc0", "cc-by", "cc-by-sa"]);
 const HERBARIUM_RE =
   /\b(herbarium|herbar(?:ium)? sheet|pressed specimen|exsiccata|isotype|holotype|lectotype|syntype|specimen sheet|museum specimen)\b/i;
@@ -39,6 +41,8 @@ type CliOptions = {
   limit: number;
   offset: number;
   dryRun: boolean;
+  missingMedia: boolean;
+  genus: string | null;
   skipInaturalist: boolean;
   skipGbif: boolean;
   skipWikimedia: boolean;
@@ -87,6 +91,8 @@ function parseArgs(argv: string[]): CliOptions {
   let limit = DEFAULT_LIMIT;
   let offset = 0;
   let dryRun = false;
+  let missingMedia = false;
+  let genus: string | null = null;
   let skipInaturalist = false;
   let skipGbif = false;
   let skipWikimedia = false;
@@ -96,6 +102,7 @@ function parseArgs(argv: string[]): CliOptions {
     const next = argv[i + 1];
     if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--dry-run") dryRun = true;
+    else if (arg === "--missing-media") missingMedia = true;
     else if (arg === "--skip-inaturalist") skipInaturalist = true;
     else if (arg === "--skip-gbif") skipGbif = true;
     else if (arg === "--skip-wikimedia") skipWikimedia = true;
@@ -109,9 +116,17 @@ function parseArgs(argv: string[]): CliOptions {
       i += 1;
     } else if (arg.startsWith("--offset=")) {
       offset = Number(arg.slice("--offset=".length));
+    } else if (arg === "--genus" && next) {
+      genus = next.trim();
+      i += 1;
+    } else if (arg.startsWith("--genus=")) {
+      genus = arg.slice("--genus=".length).trim();
     } else {
       throw new Error(`Unbekanntes Argument: ${arg}`);
     }
+  }
+  if (genus !== null && !genus) {
+    throw new Error("--genus braucht einen Gattungsnamen, z. B. Eugenia");
   }
   if (!Number.isInteger(limit) || limit < 1) {
     throw new Error("--limit muss eine ganze Zahl >= 1 sein");
@@ -119,17 +134,30 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isInteger(offset) || offset < 0) {
     throw new Error("--offset muss eine ganze Zahl >= 0 sein");
   }
-  return { limit, offset, dryRun, skipInaturalist, skipGbif, skipWikimedia, help };
+  return {
+    limit,
+    offset,
+    dryRun,
+    missingMedia,
+    genus,
+    skipInaturalist,
+    skipGbif,
+    skipWikimedia,
+    help,
+  };
 }
 
 function printHelp() {
-  console.log(`Frucht-Kandidaten für Audit-Fälle needs_replacement
+  console.log(`Frucht-Kandidaten für needs_replacement oder fehlende Medien
 
   npx tsx scripts/refetch-fruit-only.ts --dry-run --limit 10
   npx tsx scripts/refetch-fruit-only.ts --limit 25 --offset 0
+  npx tsx scripts/refetch-fruit-only.ts --missing-media --genus Eugenia --dry-run --limit 25
 
   --limit             Anzahl Arten (Standard: 25)
-  --offset            Start in der needs_replacement-Liste
+  --offset            Start in der Zielliste
+  --missing-media     Arten aus species ohne nutzbares Foto in species_media
+  --genus             Optional auf eine Gattung begrenzen, z. B. Eugenia
   --dry-run           Treffer nur ausgeben, nichts in die Audit-Queue schreiben
   --skip-inaturalist  iNaturalist überspringen
   --skip-gbif         GBIF überspringen
@@ -433,7 +461,71 @@ async function ensureAuditTable(sb: SupabaseClient) {
   }
 }
 
-async function loadReplacementTargets(sb: SupabaseClient): Promise<TargetSpecies[]> {
+async function resolveGenusId(sb: SupabaseClient, genus: string): Promise<string> {
+  const { data, error } = await sb
+    .from("genera")
+    .select("id, scientific_name")
+    .ilike("scientific_name", genus)
+    .maybeSingle();
+  if (error) throw new Error(`Gattung laden fehlgeschlagen: ${error.message}`);
+  if (!data?.id) throw new Error(`Gattung nicht gefunden: ${genus}`);
+  return data.id as string;
+}
+
+async function loadSpeciesRows(
+  sb: SupabaseClient,
+  genusId: string | null,
+): Promise<TargetSpecies[]> {
+  return fetchAllRows<TargetSpecies>((from, to) => {
+    let query = sb.from("species").select("id, scientific_name").order("scientific_name", {
+      ascending: true,
+    });
+    if (genusId) query = query.eq("genus_id", genusId);
+    return query.range(from, to);
+  });
+}
+
+async function speciesIdsWithUsablePhoto(
+  sb: SupabaseClient,
+  speciesIds: string[],
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (let i = 0; i < speciesIds.length; i += ID_IN_CHUNK) {
+    const chunk = speciesIds.slice(i, i + ID_IN_CHUNK);
+    const { data, error } = await sb
+      .from("species_media")
+      .select("species_id, media_type, url")
+      .in("species_id", chunk)
+      .in("media_type", [...PHOTO_MEDIA_TYPES]);
+    if (error) throw new Error(`Medien laden fehlgeschlagen: ${error.message}`);
+    for (const row of data ?? []) {
+      if (isUsableImageUrl(row.url as string | null)) found.add(row.species_id as string);
+    }
+  }
+  return found;
+}
+
+async function loadMissingMediaTargets(
+  sb: SupabaseClient,
+  genusId: string | null,
+): Promise<TargetSpecies[]> {
+  const species = await loadSpeciesRows(sb, genusId);
+  const withPhoto = await speciesIdsWithUsablePhoto(
+    sb,
+    species.map((row) => row.id),
+  );
+  return species
+    .filter((row) => !withPhoto.has(row.id))
+    .sort(
+      (a, b) =>
+        a.scientific_name.localeCompare(b.scientific_name, "en") || a.id.localeCompare(b.id),
+    );
+}
+
+async function loadReplacementTargets(
+  sb: SupabaseClient,
+  genusId: string | null,
+): Promise<TargetSpecies[]> {
   const auditRows = await fetchAllRows<{ species_id: string }>((from, to) =>
     sb
       .from("species_media_audit")
@@ -445,10 +537,9 @@ async function loadReplacementTargets(sb: SupabaseClient): Promise<TargetSpecies
   const species: TargetSpecies[] = [];
   for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
     const chunk = ids.slice(i, i + ID_IN_CHUNK);
-    const { data, error } = await sb
-      .from("species")
-      .select("id, scientific_name")
-      .in("id", chunk);
+    let query = sb.from("species").select("id, scientific_name").in("id", chunk);
+    if (genusId) query = query.eq("genus_id", genusId);
+    const { data, error } = await query;
     if (error) throw new Error(`Arten laden fehlgeschlagen: ${error.message}`);
     for (const row of data ?? []) {
       species.push({
@@ -922,11 +1013,16 @@ async function main() {
   );
   await ensureAuditTable(sb);
 
-  const targets = await loadReplacementTargets(sb);
+  const genusId = options.genus ? await resolveGenusId(sb, options.genus) : null;
+  const targets = options.missingMedia
+    ? await loadMissingMediaTargets(sb, genusId)
+    : await loadReplacementTargets(sb, genusId);
   const batch = targets.slice(options.offset, options.offset + options.limit);
+  const mode = options.missingMedia ? "ohne Bild" : "needs_replacement";
   console.log(
-    `Refetch · ${batch.length} von ${targets.length} Arten mit needs_replacement · ` +
-      `Offset ${options.offset}${options.dryRun ? " · dry-run" : ""}`,
+    `Refetch · ${batch.length} von ${targets.length} Arten · ${mode}` +
+      `${options.genus ? ` · Gattung ${options.genus}` : ""}` +
+      ` · Offset ${options.offset}${options.dryRun ? " · dry-run" : ""}`,
   );
 
   let queued = 0;
