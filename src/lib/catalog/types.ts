@@ -162,3 +162,21 @@ export type BookStreamResult = {
   source: "supabase" | "demo";
   coverage?: TraitCoverage;
 };
+
+export type VernacularSuggestHit = {
+  species_id: string;
+  scientific_name: string;
+  genus: string;
+  matched_vernacular_name: string;
+  language_code: string;
+  is_preferred: boolean;
+  photoUrl: string | null;
+};
+
+export type VernacularSuggestResult = {
+  query: string;
+  items: VernacularSuggestHit[];
+  total: number;
+  limit: number;
+  source: "supabase" | "demo";
+};

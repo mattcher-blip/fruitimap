@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { fetchVernacularSuggest } from "@/lib/catalog/client";
+import type { VernacularSuggestHit } from "@/lib/catalog/types";
+import { DEFAULT_BOOK_LANGUAGE } from "@/lib/book-sort";
+import styles from "./vernacular-suggest.module.css";
+
+type VernacularSuggestFieldProps = {
+  value: string;
+  onChange: (next: string) => void;
+  onSelect?: (hit: VernacularSuggestHit) => void;
+  language?: string;
+  allLanguages?: boolean;
+  placeholder?: string;
+  ariaLabel?: string;
+  className?: string;
+  inputClassName?: string;
+  tone?: "light" | "header";
+};
+
+function languageBadge(code: string): string {
+  const short = code.trim().toLowerCase().slice(0, 2);
+  return short || "?";
+}
+
+export function VernacularSuggestField({
+  value,
+  onChange,
+  onSelect,
+  language = DEFAULT_BOOK_LANGUAGE,
+  allLanguages = true,
+  placeholder = "Art, Trivialname, Synonym …",
+  ariaLabel = "Schnellsuche",
+  className,
+  inputClassName,
+  tone = "light",
+}: VernacularSuggestFieldProps) {
+  const listId = useId();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [items, setItems] = useState<VernacularSuggestHit[]>([]);
+  const [pending, startTransition] = useTransition();
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    const q = value.trim();
+    if (q.length < 2) {
+      setItems([]);
+      setOpen(false);
+      return;
+    }
+    const requestId = ++requestRef.current;
+    const timer = window.setTimeout(() => {
+      startTransition(async () => {
+        try {
+          const result = await fetchVernacularSuggest({
+            q,
+            limit: 25,
+            language,
+            allLanguages,
+          });
+          if (requestId !== requestRef.current) return;
+          setItems(result.items);
+          setActiveIndex(0);
+          setOpen(result.items.length > 0);
+        } catch {
+          if (requestId !== requestRef.current) return;
+          setItems([]);
+          setOpen(false);
+        }
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [value, language, allLanguages]);
+
+  useEffect(() => {
+    function onPointerDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    window.addEventListener("mousedown", onPointerDown);
+    return () => window.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  function choose(hit: VernacularSuggestHit) {
+    onSelect?.(hit);
+    onChange(hit.scientific_name);
+    setOpen(false);
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className={[
+        styles.root,
+        tone === "header" ? styles.rootHeader : "",
+        className ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <input
+        className={inputClassName ?? styles.input}
+        type="search"
+        value={value}
+        aria-label={ariaLabel}
+        aria-autocomplete="list"
+        aria-controls={listId}
+        aria-expanded={open}
+        role="combobox"
+        placeholder={placeholder}
+        autoComplete="off"
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          if (items.length > 0) setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (!open || items.length === 0) return;
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setActiveIndex((index) => (index + 1) % items.length);
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setActiveIndex((index) => (index - 1 + items.length) % items.length);
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            const hit = items[activeIndex];
+            if (hit) choose(hit);
+          } else if (event.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+      />
+      {open && items.length > 0 && (
+        <ul
+          id={listId}
+          className={styles.list}
+          role="listbox"
+          aria-label="Trivialnamen-Treffer"
+        >
+          {items.map((hit, index) => (
+            <li key={`${hit.species_id}:${hit.language_code}:${hit.matched_vernacular_name}`}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === activeIndex}
+                className={
+                  index === activeIndex
+                    ? `${styles.option} ${styles.optionActive}`
+                    : styles.option
+                }
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(hit)}
+              >
+                {hit.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    className={styles.thumb}
+                    src={hit.photoUrl}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <span className={styles.thumbEmpty} aria-hidden />
+                )}
+                <span className={styles.meta}>
+                  <span className={styles.vernacularRow}>
+                    <span className={styles.vernacular}>
+                      {hit.matched_vernacular_name}
+                    </span>
+                    <span className={styles.langBadge}>
+                      {languageBadge(hit.language_code)}
+                      {hit.is_preferred ? " · pref" : ""}
+                    </span>
+                  </span>
+                  <span className={styles.scientific}>{hit.scientific_name}</span>
+                  <span className={styles.genus}>{hit.genus}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pending && open && items.length === 0 && value.trim().length >= 2 && (
+        <p className={styles.status} role="status">
+          Suche …
+        </p>
+      )}
+    </div>
+  );
+}

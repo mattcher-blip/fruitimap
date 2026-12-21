@@ -390,8 +390,17 @@ export function FruchtBuchPage() {
         <BookCatalogBar
           sort={sort}
           search={search}
+          language="de"
           onSearchChange={(next) => {
             setSearch(next);
+            setPage(1);
+          }}
+          onVernacularSelect={(hit) => {
+            setSearch({
+              ...search,
+              query: hit.scientific_name,
+              speciesIds: [hit.species_id],
+            });
             setPage(1);
           }}
           bookmark={bookmark}

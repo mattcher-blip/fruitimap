@@ -612,8 +612,19 @@ export function BookReader({
                 tone="book"
                 sort={stream.sort}
                 search={stream.search}
+                language={stream.language}
                 onSearchChange={(search) =>
                   setStream((prevState) => ({ ...prevState, search }))
+                }
+                onVernacularSelect={(hit) =>
+                  setStream((prevState) => ({
+                    ...prevState,
+                    search: {
+                      ...prevState.search,
+                      query: hit.scientific_name,
+                      speciesIds: [hit.species_id],
+                    },
+                  }))
                 }
                 bookmark={bookmark}
                 wishlistIds={wishlistIds}

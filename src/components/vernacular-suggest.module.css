@@ -1,0 +1,132 @@
+.root {
+  position: relative;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.rootHeader {
+  flex: 1 1 auto;
+}
+
+.input {
+  width: 100%;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.input:focus {
+  outline: 2px solid var(--leaf);
+  outline-offset: 1px;
+}
+
+.list {
+  position: absolute;
+  z-index: 120;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  max-height: min(22rem, 60vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--surface-raised, #fff);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr;
+  gap: 0.55rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.5rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.optionActive,
+.option:hover {
+  background: rgba(4, 120, 87, 0.1);
+}
+
+.thumb,
+.thumbEmpty {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.45rem;
+  object-fit: cover;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.vernacularRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.vernacular {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.langBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.04);
+  color: rgba(15, 23, 42, 0.72);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.scientific {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: rgba(15, 23, 42, 0.78);
+}
+
+.genus {
+  font-size: 0.72rem;
+  color: rgba(15, 23, 42, 0.55);
+}
+
+.status {
+  position: absolute;
+  z-index: 120;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface-raised, #fff);
+  color: rgba(15, 23, 42, 0.65);
+  font-size: 0.8rem;
+}

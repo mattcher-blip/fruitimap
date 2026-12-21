@@ -5,12 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
   useEffect,
-  useRef,
   useState,
   useTransition,
 } from "react";
 import { BookFilterButton } from "./BookFilterButton";
 import { BookThemeToggle } from "./BookThemeToggle";
+import { VernacularSuggestField } from "./VernacularSuggestField";
 import styles from "./AppNav.module.css";
 
 function FruitSignet({ className }: { className?: string }) {
@@ -42,18 +42,10 @@ function HeaderSearch() {
   const [pending, startTransition] = useTransition();
   const urlQ = searchParams.get("q") ?? "";
   const [value, setValue] = useState(urlQ);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setValue(urlQ);
   }, [urlQ]);
-
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    },
-    [],
-  );
 
   function pushQuery(next: string) {
     const trimmed = next.trim();
@@ -73,32 +65,30 @@ function HeaderSearch() {
   }
 
   return (
-    <label className={styles.search}>
+    <div className={styles.search}>
       <span className={styles.searchIcon} aria-hidden>
         ⌕
       </span>
-      <input
-        type="search"
-        className={styles.searchInput}
-        placeholder="Art, Gattung, Familie, Land …"
-        aria-label="Suche nach Arten, Gattungen, Familien oder Ländern"
+      <VernacularSuggestField
         value={value}
-        disabled={pending}
-        onChange={(event) => {
-          const next = event.target.value;
+        tone="header"
+        allLanguages
+        ariaLabel="Suche nach Arten und Trivialnamen"
+        placeholder="Art, Trivialname, Gattung …"
+        inputClassName={styles.searchInput}
+        onChange={(next) => {
           setValue(next);
-          if (debounceRef.current) clearTimeout(debounceRef.current);
-          debounceRef.current = setTimeout(() => pushQuery(next), 180);
+          pushQuery(next);
         }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            if (debounceRef.current) clearTimeout(debounceRef.current);
-            pushQuery(value);
-          }
+        onSelect={(hit) => {
+          setValue(hit.scientific_name);
+          startTransition(() => {
+            router.push(`/frucht-buch/${hit.species_id}`);
+          });
         }}
       />
-    </label>
+      {pending ? <span className={styles.srOnly}>Suche läuft</span> : null}
+    </div>
   );
 }
 

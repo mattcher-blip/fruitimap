@@ -183,15 +183,19 @@ export function fallbackVernacularEntries(): { name: string; taxon: string }[] {
   const scientificKeys = new Set(
     (catalog.scientificNames ?? []).map((name) => foldName(name)),
   );
-  const byKey = new Map<string, { name: string; taxon: string }>();
+  /** Mehrere Arten dürfen denselben Trivialnamen tragen — kein stilles Verschlucken. */
+  const out: { name: string; taxon: string }[] = [];
+  const seen = new Set<string>();
   for (const entry of catalog.entries ?? []) {
     const key = foldName(entry.name);
     if (!key || scientificKeys.has(key)) continue;
-    const previous = byKey.get(key);
-    if (previous && foldName(previous.taxon) !== foldName(entry.taxon)) continue;
-    if (!previous) byKey.set(key, { name: entry.name, taxon: entry.taxon });
+    const taxonKey = foldName(entry.taxon);
+    const dedupe = `${key}::${taxonKey}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    out.push({ name: entry.name, taxon: entry.taxon });
   }
-  return [...byKey.values()];
+  return out;
 }
 
 export function fallbackScientificKeys(): Set<string> {

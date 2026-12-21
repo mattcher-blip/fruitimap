@@ -8,11 +8,12 @@ import {
   type SearchState,
 } from "@/lib/filters";
 import { formatCount } from "@/lib/catalog/scope";
-import type { TraitCoverage } from "@/lib/catalog/types";
+import type { TraitCoverage, VernacularSuggestHit } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import type { BookBookmark } from "./book-storage";
 import { resolveBookPaint } from "@/lib/book-colors";
 import type { BookSortMode } from "@/lib/book-sort";
+import { VernacularSuggestField } from "@/components/VernacularSuggestField";
 import styles from "./book-catalog-bar.module.css";
 
 const COLOR_CHIPS = [
@@ -32,6 +33,7 @@ type ChipMenu = "color" | "taste" | "usda" | null;
 type BookCatalogBarProps = {
   search: SearchState;
   onSearchChange: (next: SearchState) => void;
+  onVernacularSelect?: (hit: VernacularSuggestHit) => void;
   bookmark: BookBookmark | null;
   wishlistIds: string[];
   bookmarkOnly: boolean;
@@ -42,6 +44,7 @@ type BookCatalogBarProps = {
   coverage?: TraitCoverage | null;
   tone?: "light" | "book";
   sort?: BookSortMode;
+  language?: string;
 };
 
 function colorLabel(value: FilterValue | undefined): string {
@@ -66,6 +69,7 @@ function usdaLabel(value: FilterValue | undefined): string {
 export function BookCatalogBar({
   search,
   onSearchChange,
+  onVernacularSelect,
   bookmark,
   wishlistIds,
   bookmarkOnly,
@@ -76,6 +80,7 @@ export function BookCatalogBar({
   coverage,
   tone = "light",
   sort = "curated",
+  language = "de",
 }: BookCatalogBarProps) {
   const [menu, setMenu] = useState<ChipMenu>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -131,17 +136,27 @@ export function BookCatalogBar({
       style={chipPaint}
     >
       <div className={styles.row}>
-        <label className={styles.searchWrap}>
+        <div className={styles.searchWrap}>
           <span className={styles.srOnly}>Schnellsuche</span>
-          <input
-            className={styles.search}
-            type="search"
+          <VernacularSuggestField
             value={search.query}
-            onChange={(e) => patch({ query: e.target.value })}
+            language={language}
+            allLanguages
+            inputClassName={styles.search}
             placeholder="Art, Trivialname, Synonym …"
-            autoComplete="off"
+            onChange={(query) => patch({ query, speciesIds: undefined })}
+            onSelect={(hit) => {
+              if (onVernacularSelect) onVernacularSelect(hit);
+              else {
+                onSearchChange({
+                  ...search,
+                  query: hit.scientific_name,
+                  speciesIds: [hit.species_id],
+                });
+              }
+            }}
           />
-        </label>
+        </div>
         <button type="button" className={styles.mapBtn} onClick={onShowOnMap}>
           Auf Karte zeigen
         </button>

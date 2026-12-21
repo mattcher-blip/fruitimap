@@ -9,6 +9,7 @@ import type {
   CatalogSearchResult,
   CatalogSpotResult,
   ScopeCounts,
+  VernacularSuggestResult,
 } from "./types";
 import type { SearchState } from "@/lib/filters";
 import type { SpeciesSteckbrief } from "@/lib/species";
@@ -35,6 +36,23 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function fetchScopeCounts(): Promise<ScopeCounts> {
   return getJson<ScopeCounts>("/api/catalog/counts");
+}
+
+export async function fetchVernacularSuggest(params: {
+  q: string;
+  limit?: number;
+  language?: string;
+  allLanguages?: boolean;
+}): Promise<VernacularSuggestResult> {
+  const qs = new URLSearchParams({
+    q: params.q,
+    limit: String(params.limit ?? 25),
+    locale: params.language ?? DEFAULT_BOOK_LANGUAGE,
+  });
+  if (params.allLanguages) qs.set("allLang", "1");
+  return getJson<VernacularSuggestResult>(
+    `/api/catalog/vernacular-suggest?${qs.toString()}`,
+  );
 }
 
 export async function fetchCatalogSearch(params: {
