@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MISSING_TRAIT_LABELS, type MissingTrait } from "@/lib/data-tiers";
+import { TASTE_LABELS } from "@/lib/species";
 import { PhotoPlaceholder } from "./PhotoPlaceholder";
 import styles from "./frucht-buch.module.css";
 
@@ -18,9 +19,13 @@ export type SpeciesCardData = {
   missingTraits?: MissingTrait[];
   matchKind?: "exact" | "unreviewed";
   photoUrl?: string | null;
+  photoFullUrl?: string | null;
   photoLicense?: string | null;
   photoAttribution?: string | null;
   photoNeedsReview?: boolean;
+  tastes?: string[];
+  freshRating?: number | null;
+  processedRating?: number | null;
 };
 
 export function SpeciesCard({
@@ -35,15 +40,25 @@ export function SpeciesCard({
   missingTraits,
   matchKind,
   photoUrl,
+  photoFullUrl,
   photoLicense,
   photoAttribution,
   photoNeedsReview,
+  tastes,
+  freshRating,
+  processedRating,
 }: SpeciesCardData) {
   const missingColor = missingTraits?.includes("color");
   const missingPhoto = missingTraits?.includes("photo");
+  const [photoSrc, setPhotoSrc] = useState(photoUrl ?? "");
   const [photoFailed, setPhotoFailed] = useState(false);
-  const showPhoto = Boolean(photoUrl) && !photoFailed;
+  useEffect(() => {
+    setPhotoSrc(photoUrl ?? "");
+    setPhotoFailed(false);
+  }, [photoUrl, id]);
+  const showPhoto = Boolean(photoSrc) && !photoFailed;
   const credit = [photoAttribution, photoLicense].filter(Boolean).join(" · ");
+  const tasteBadges = (tastes ?? []).slice(0, 3).map((taste) => TASTE_LABELS[taste] ?? taste);
 
   return (
     <article className={styles.card}>
@@ -53,9 +68,17 @@ export function SpeciesCard({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               className={styles.cardPhoto}
-              src={photoUrl ?? ""}
+              src={photoSrc}
               alt={scientificName}
-              onError={() => setPhotoFailed(true)}
+              loading="lazy"
+              decoding="async"
+              onError={() => {
+                if (photoFullUrl && photoSrc !== photoFullUrl) {
+                  setPhotoSrc(photoFullUrl);
+                  return;
+                }
+                setPhotoFailed(true);
+              }}
             />
           ) : (
             <PhotoPlaceholder
@@ -84,6 +107,9 @@ export function SpeciesCard({
             {dataTier === 1 ? "Tier 1 · Top-Art" : "Tier 2 · Katalog"}
             {reviewStatus === "needs_review" ? " · Review" : ""}
             {matchKind === "unreviewed" ? " · Merkmal ungeprüft" : ""}
+            {freshRating ? ` · Frisch ${freshRating}/5` : ""}
+            {processedRating ? ` · Verarbeitung ${processedRating}/5` : ""}
+            {tasteBadges.length ? ` · ${tasteBadges.join(", ")}` : ""}
             {missingColor ? ` · ${MISSING_TRAIT_LABELS.color}` : ""}
             {missingPhoto ? ` · ${MISSING_TRAIT_LABELS.photo}` : ""}
           </p>

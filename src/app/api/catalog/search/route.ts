@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { searchCatalog } from "@/lib/catalog/queries";
+import { queryCatalogPage } from "@/lib/catalog/locale-query";
 import { parseFoodScope } from "@/lib/catalog/scope";
+import { parseBookLanguage } from "@/lib/book-sort";
 import type { FilterKey, FilterValue, SearchState } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
@@ -34,12 +35,15 @@ export async function GET(request: Request) {
   };
 
   try {
-    const result = await searchCatalog({
-      scope,
-      search,
-      page: Number.isFinite(page) ? page : 1,
-      pageSize: Number.isFinite(pageSize) ? pageSize : 24,
-    });
+    const result = await queryCatalogPage(
+      {
+        scope,
+        search,
+        page: Number.isFinite(page) ? page : 1,
+        pageSize: Number.isFinite(pageSize) ? pageSize : 24,
+      },
+      parseBookLanguage(url.searchParams.get("locale") ?? url.searchParams.get("lang")),
+    );
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unbekannter Fehler";
@@ -60,20 +64,25 @@ export async function POST(request: Request) {
       traitMode?: "resilient" | "strict";
       page?: number;
       pageSize?: number;
+      language?: string;
+      locale?: string;
     };
-    const result = await searchCatalog({
-      scope: parseFoodScope(body.scope ?? null),
-      search: {
-        query: body.query ?? "",
-        filters: body.filters ?? {},
-        photoOnly: Boolean(body.photoOnly),
-        photoOpen: Boolean(body.photoOpen),
-        speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
-        traitMode: body.traitMode === "strict" ? "strict" : "resilient",
+    const result = await queryCatalogPage(
+      {
+        scope: parseFoodScope(body.scope ?? null),
+        search: {
+          query: body.query ?? "",
+          filters: body.filters ?? {},
+          photoOnly: Boolean(body.photoOnly),
+          photoOpen: Boolean(body.photoOpen),
+          speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
+          traitMode: body.traitMode === "strict" ? "strict" : "resilient",
+        },
+        page: body.page ?? 1,
+        pageSize: body.pageSize ?? 24,
       },
-      page: body.page ?? 1,
-      pageSize: body.pageSize ?? 24,
-    });
+      parseBookLanguage(body.locale ?? body.language),
+    );
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unbekannter Fehler";

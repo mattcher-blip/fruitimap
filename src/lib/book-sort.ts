@@ -1,6 +1,6 @@
 /** Deterministische Buch-Sortierung für den paginierten Artenseiten-Strom. */
 
-import { pickLocalizedName } from "@/lib/vernacular-search";
+import { normalizeLanguageCode, pickLocalizedName } from "@/lib/vernacular-search";
 
 
 export const BOOK_SORT_MODES = [
@@ -47,8 +47,7 @@ export function parseBookSort(value: string | null | undefined): BookSortMode {
 }
 
 export function parseBookLanguage(value: string | null | undefined): string {
-  const trimmed = value?.trim().toLowerCase();
-  return trimmed || DEFAULT_BOOK_LANGUAGE;
+  return normalizeLanguageCode(value, DEFAULT_BOOK_LANGUAGE);
 }
 
 export function pickVernacularName(

@@ -88,6 +88,18 @@ export function isSearchLocale(value: string | null | undefined): value is Searc
   return Boolean(value && (SEARCH_LOCALES as readonly string[]).includes(value));
 }
 
+/** Datenbank-Codes, unter denen dieselbe Anzeigesprache gespeichert sein kann. */
+export function languageCodesForLocale(language = "de"): string[] {
+  const locale = normalizeLanguageCode(language);
+  return [
+    ...new Set(
+      Object.entries(LANGUAGE_ALIASES)
+        .filter(([, mapped]) => mapped === locale)
+        .map(([code]) => code),
+    ),
+  ];
+}
+
 /**
  * Sprach-Fallback wie Exotimap `textByLang`:
  * aktive Sprache → Englisch → Deutsch → bevorzugter Name → erster Name.

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
+import { useEffect, useState } from "react";
+import { fruitMediaDisplayUrl, fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
 import type { SpeciesMedia } from "@/lib/species";
 import { PhotoPlaceholder } from "./PhotoPlaceholder";
 import styles from "./ArtSteckbrief.module.css";
@@ -20,7 +20,13 @@ export function FruitPlate({
   genus,
 }: FruitPlateProps) {
   const plate = pickFruitPlate(media);
+  const previewUrl = fruitMediaDisplayUrl(plate?.url, "medium") ?? plate?.url ?? "";
+  const [src, setSrc] = useState(previewUrl);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setSrc(previewUrl);
+    setFailed(false);
+  }, [previewUrl, plate?.url]);
 
   if (!plate || failed) {
     return (
@@ -39,9 +45,17 @@ export function FruitPlate({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className={styles.plateImg}
-        src={plate.url}
+        src={src || plate.url}
         alt={plate.caption || scientificName}
-        onError={() => setFailed(true)}
+        loading="lazy"
+        decoding="async"
+        onError={() => {
+          if (plate.url && src !== plate.url) {
+            setSrc(plate.url);
+            return;
+          }
+          setFailed(true);
+        }}
       />
       {(credit || plate.needs_review) && (
         <figcaption className={styles.plateCaption}>

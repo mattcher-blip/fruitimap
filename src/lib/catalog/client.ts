@@ -42,6 +42,7 @@ export async function fetchCatalogSearch(params: {
   search: SearchState;
   page?: number;
   pageSize?: number;
+  language?: string;
 }): Promise<CatalogSearchResult> {
   return getJson<CatalogSearchResult>("/api/catalog/search", {
     method: "POST",
@@ -56,6 +57,8 @@ export async function fetchCatalogSearch(params: {
       traitMode: params.search.traitMode ?? "resilient",
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 24,
+      language: params.language ?? DEFAULT_BOOK_LANGUAGE,
+      locale: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
   });
 }
@@ -106,12 +109,21 @@ export async function fetchIdentify(params: {
   return getJson(`/api/catalog/identify?${qs.toString()}`);
 }
 
-export async function fetchSteckbrief(speciesId: string): Promise<{
+export async function fetchSteckbrief(
+  speciesId: string,
+  options?: { locale?: string; includeMeta?: boolean },
+): Promise<{
   data: SpeciesSteckbrief;
   source: string;
-  meta: BookLeafMeta;
+  meta?: BookLeafMeta;
 }> {
-  return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}`);
+  const qs = new URLSearchParams({
+    locale: options?.locale ?? DEFAULT_BOOK_LANGUAGE,
+  });
+  if (options?.includeMeta === false) qs.set("meta", "0");
+  return getJson(
+    `/api/catalog/species/${encodeURIComponent(speciesId)}?${qs.toString()}`,
+  );
 }
 
 export async function fetchBookMeta(params: {

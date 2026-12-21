@@ -133,6 +133,7 @@ function BookLeafView({
   onNext,
   sort,
   filters,
+  language,
 }: {
   bundle: LeafBundle;
   interactive: boolean;
@@ -140,6 +141,7 @@ function BookLeafView({
   onNext?: () => void;
   sort: BookStreamState["sort"];
   filters: SearchState["filters"];
+  language: string;
 }) {
   if (bundle.kind === "outlook") {
     return (
@@ -161,6 +163,7 @@ function BookLeafView({
       onNext={onNext}
       sort={sort}
       filters={filters}
+      language={language}
     />
   );
 }
@@ -242,7 +245,10 @@ export function BookReader({
       const [result, meta] = await Promise.all([
         hit && hit.kind === "species"
           ? Promise.resolve({ data: hit.data, meta: hit.meta })
-          : fetchSteckbrief(leafId),
+          : fetchSteckbrief(leafId, {
+              locale: streamState.language,
+              includeMeta: !streamReadyRef.current,
+            }),
         streamReadyRef.current
           ? fetchBookMeta(metaRequest)
           : Promise.resolve(null),
@@ -251,7 +257,13 @@ export function BookReader({
         kind: "species",
         id: leafId,
         data: result.data,
-        meta: meta ?? result.meta,
+        meta: meta ??
+          result.meta ?? {
+            pageNumber: 1,
+            pageCount: 1,
+            prevId: null,
+            nextId: null,
+          },
       };
       remember(bundle);
       return bundle;
@@ -700,6 +712,7 @@ export function BookReader({
                     interactive={false}
                     sort={stream.sort}
                     filters={stream.search.filters}
+                    language={stream.language}
                   />
                 </div>
               )}
@@ -711,6 +724,7 @@ export function BookReader({
                   onNext={goNext}
                   sort={stream.sort}
                   filters={stream.search.filters}
+                  language={stream.language}
                 />
               </div>
               {next && (
@@ -720,6 +734,7 @@ export function BookReader({
                     interactive={false}
                     sort={stream.sort}
                     filters={stream.search.filters}
+                    language={stream.language}
                   />
                 </div>
               )}

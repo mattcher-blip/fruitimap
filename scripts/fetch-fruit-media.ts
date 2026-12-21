@@ -2,12 +2,14 @@
  * Batch: Fruchtfotos nach species_media.
  * Reihenfolge: iNaturalist (research, CC0/CC-BY/CC-BY-SA), Synonyme, GBIF.
  * Wikimedia Commons nur mit --allow-wikimedia-fallback, wenn iNat/GBIF kein freies Foto liefern.
+ * Mit --skip-inaturalist beginnt die Suche direkt bei GBIF, danach optional Wikimedia.
  *
  *   npx tsx scripts/fetch-fruit-media.ts --limit 25 --offset 0
  *   npx tsx scripts/fetch-fruit-media.ts --include-seed --include-unprofiled
  *   npx tsx scripts/fetch-fruit-media.ts --retry-gaps --limit 25
  *   npx tsx scripts/fetch-fruit-media.ts --only-missing-media --limit 25
  *   npx tsx scripts/fetch-fruit-media.ts --allow-wikimedia-fallback --limit 25
+ *   npx tsx scripts/fetch-fruit-media.ts --skip-inaturalist --allow-wikimedia-fallback --limit 25
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -34,6 +36,7 @@ type CliOptions = {
   retryGaps: boolean;
   onlyMissingMedia: boolean;
   allowWikimediaFallback: boolean;
+  skipInaturalist: boolean;
 };
 
 type SpeciesRow = {
@@ -103,6 +106,7 @@ function parseArgs(argv: string[]): CliOptions {
   let retryGaps = false;
   let onlyMissingMedia = false;
   let allowWikimediaFallback = false;
+  let skipInaturalist = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -126,6 +130,8 @@ function parseArgs(argv: string[]): CliOptions {
       onlyMissingMedia = true;
     } else if (arg === "--allow-wikimedia-fallback") {
       allowWikimediaFallback = true;
+    } else if (arg === "--skip-inaturalist") {
+      skipInaturalist = true;
     }
   }
   if (!Number.isFinite(limit) || limit < 1) {
@@ -142,6 +148,7 @@ function parseArgs(argv: string[]): CliOptions {
     retryGaps,
     onlyMissingMedia,
     allowWikimediaFallback,
+    skipInaturalist,
   };
 }
 
@@ -817,7 +824,13 @@ function gapPayload(
   scientificName: string,
   notes?: string | null,
   allowWikimediaFallback = false,
+  skipInaturalist = false,
 ) {
+  const checkedSources = [
+    ...(skipInaturalist ? [] : ["inaturalist"]),
+    "gbif",
+    ...(allowWikimediaFallback ? ["wikimedia"] : []),
+  ];
   const payload: {
     species_id: string;
     scientific_name: string;
@@ -829,9 +842,7 @@ function gapPayload(
     species_id: speciesId,
     scientific_name: scientificName,
     status: "missing",
-    checked_sources: allowWikimediaFallback
-      ? ["inaturalist", "gbif", "wikimedia"]
-      : ["inaturalist", "gbif"],
+    checked_sources: checkedSources,
     last_checked_at: new Date().toISOString(),
   };
   if (notes !== undefined) payload.notes = notes;
@@ -843,6 +854,7 @@ async function upsertMediaGap(
   speciesId: string,
   scientificName: string,
   allowWikimediaFallback = false,
+  skipInaturalist = false,
 ) {
   const existing = await sb
     .from("species_media_gaps")
@@ -862,6 +874,7 @@ async function upsertMediaGap(
     scientificName,
     notes,
     allowWikimediaFallback,
+    skipInaturalist,
   );
 
   if (!existing.data) {
@@ -922,16 +935,19 @@ async function resolveHit(
   scientificName: string,
   synonyms: string[],
   allowWikimediaFallback: boolean,
+  skipInaturalist: boolean,
 ): Promise<MediaHit | null> {
   const names = [scientificName, ...synonyms.filter((name) => name !== scientificName)];
-  for (const name of names) {
-    try {
-      const hit = await findInatPhoto(name);
-      if (hit) return hit;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.warn(`iNaturalist ${name}: ${message}`);
-      await sleep(inatSleepMs);
+  if (!skipInaturalist) {
+    for (const name of names) {
+      try {
+        const hit = await findInatPhoto(name);
+        if (hit) return hit;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(`iNaturalist ${name}: ${message}`);
+        await sleep(inatSleepMs);
+      }
     }
   }
   for (const name of names) {
@@ -1024,6 +1040,7 @@ async function main() {
       row.scientific_name,
       synonyms.get(row.id) ?? [],
       options.allowWikimediaFallback,
+      options.skipInaturalist,
     );
     if (!hit) {
       missed += 1;
@@ -1032,6 +1049,7 @@ async function main() {
         row.id,
         row.scientific_name,
         options.allowWikimediaFallback,
+        options.skipInaturalist,
       );
       misses.push({
         speciesId: row.id,
@@ -1058,7 +1076,8 @@ async function main() {
       `${options.includeUnprofiled ? " · inkl. ohne Profil" : ""}` +
       `${options.retryGaps ? " · retry-gaps" : ""}` +
       `${options.onlyMissingMedia ? " · only-missing-media" : ""}` +
-      `${options.allowWikimediaFallback ? " · wikimedia-fallback" : ""}`,
+      `${options.allowWikimediaFallback ? " · wikimedia-fallback" : ""}` +
+      `${options.skipInaturalist ? " · skip-inaturalist" : ""}`,
   );
 }
 

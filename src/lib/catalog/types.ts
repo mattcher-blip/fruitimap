@@ -29,9 +29,14 @@ export type SpeciesListItem = {
   reviewStatus: ReviewStatus;
   hasPhoto: boolean;
   photoUrl: string | null;
+  photoFullUrl?: string | null;
   photoLicense: string | null;
   photoAttribution: string | null;
   photoNeedsReview?: boolean;
+  vernacularName?: string | null;
+  tastes?: string[];
+  freshRating?: number | null;
+  processedRating?: number | null;
   missingTraits: MissingTrait[];
   matchKind?: MatchKind;
 };
@@ -54,6 +59,7 @@ export type CatalogSearchParams = {
   pageSize?: number;
   sort?: BookSortMode;
   language?: string;
+  locale?: string;
 };
 
 export type CatalogSearchResult = {
@@ -125,6 +131,7 @@ export type BookPageRef = {
   pageCount: number;
   hasPhoto: boolean;
   photoUrl: string | null;
+  photoFullUrl?: string | null;
   photoLicense: string | null;
   photoAttribution: string | null;
   photoNeedsReview?: boolean;

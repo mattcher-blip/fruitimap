@@ -81,25 +81,28 @@ function fillNumber(
 
 export function applySamplePageOverlay(
   data: SpeciesSteckbrief,
+  locale = "de",
 ): SpeciesSteckbrief {
   const sample = getSamplePage(data.species.scientific_name);
   if (!sample) return data;
+  const useGermanSample = locale === "de";
 
   const hasVernacular = data.vernacular_names.some(
     (name) => name.name.toLowerCase() === sample.vernacularDe.toLowerCase(),
   );
-  const vernacular: VernacularName[] = hasVernacular
-    ? data.vernacular_names
-    : [
-        {
-          id: `sample-vn-${data.species.id}`,
-          species_id: data.species.id,
-          name: sample.vernacularDe,
-          language_code: "de",
-          is_preferred: true,
-        },
-        ...data.vernacular_names,
-      ];
+  const vernacular: VernacularName[] =
+    !useGermanSample || hasVernacular
+      ? data.vernacular_names
+      : [
+          {
+            id: `sample-vn-${data.species.id}`,
+            species_id: data.species.id,
+            name: sample.vernacularDe,
+            language_code: "de",
+            is_preferred: true,
+          },
+          ...data.vernacular_names,
+        ];
 
   const profile: SpeciesProfile = {
     ...data.profile,

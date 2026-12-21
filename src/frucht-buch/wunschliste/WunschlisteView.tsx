@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FruitModal, preferredGermanName } from "@/components/FruitModal";
 import { PhotoPlaceholder } from "@/frucht-buch/PhotoPlaceholder";
 import { fetchSteckbrief } from "@/lib/catalog/client";
-import { pickFruitPlate } from "@/lib/fruit-media";
+import { fruitMediaDisplayUrl, pickFruitPlate } from "@/lib/fruit-media";
+import { readBookStreamState } from "@/frucht-buch/book-storage";
 import { getSteckbriefById, type SpeciesSteckbrief } from "@/lib/species";
 import {
   WISH_SORT_LABELS,
@@ -82,7 +83,10 @@ export function WunschlisteView() {
     void Promise.all(
       missing.map(async (speciesId) => {
         try {
-          const result = await fetchSteckbrief(speciesId);
+          const result = await fetchSteckbrief(speciesId, {
+            locale: readBookStreamState().language,
+            includeMeta: false,
+          });
           return [speciesId, result.data] as const;
         } catch {
           return [speciesId, getSteckbriefById(speciesId) ?? null] as const;
@@ -109,8 +113,14 @@ export function WunschlisteView() {
         item,
         steckbrief,
         scientificName,
-        germanName: preferredGermanName(steckbrief ?? undefined, scientificName),
-        photoUrl: steckbrief ? pickFruitPlate(steckbrief.media)?.url ?? null : null,
+        germanName: preferredGermanName(
+          steckbrief ?? undefined,
+          scientificName,
+          readBookStreamState().language,
+        ),
+        photoUrl: steckbrief
+          ? fruitMediaDisplayUrl(pickFruitPlate(steckbrief.media)?.url, "thumb")
+          : null,
       };
     });
     const sorted = sortWishlist(
@@ -252,6 +262,8 @@ export function WunschlisteView() {
                         <img
                           src={entry.photoUrl}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           onError={(event) => {
                             event.currentTarget.style.display = "none";
                           }}

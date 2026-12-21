@@ -65,7 +65,7 @@ export function ScannerView() {
       return;
     }
     let cancelled = false;
-    fetchSteckbrief(selected.speciesId)
+    fetchSteckbrief(selected.speciesId, { includeMeta: false })
       .then((res) => {
         if (!cancelled) setSteckbrief(res.data);
       })

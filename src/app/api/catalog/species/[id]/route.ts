@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { getBookLeafMeta, getSteckbriefLive } from "@/lib/catalog/queries";
+import { parseBookLanguage } from "@/lib/book-sort";
+import { querySpeciesSteckbrief } from "@/lib/catalog/locale-query";
+import { getBookLeafMeta } from "@/lib/catalog/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -7,12 +9,20 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   const { id } = await context.params;
+  const url = new URL(request.url);
+  const locale = parseBookLanguage(
+    url.searchParams.get("locale") ?? url.searchParams.get("lang"),
+  );
+  const includeMeta = url.searchParams.get("meta") !== "0";
   try {
-    const result = await getSteckbriefLive(id);
+    const result = await querySpeciesSteckbrief(id, locale);
     if (!result.data) {
       return NextResponse.json({ error: "Nicht gefunden" }, { status: 404 });
+    }
+    if (!includeMeta) {
+      return NextResponse.json(result);
     }
     const meta = await getBookLeafMeta(id, result.data.profile.used_parts);
     return NextResponse.json({ ...result, meta });

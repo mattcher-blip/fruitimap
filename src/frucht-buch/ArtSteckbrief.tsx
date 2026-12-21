@@ -20,6 +20,7 @@ import {
   resolveReviewStatus,
 } from "@/lib/data-tiers";
 import { pickFruitPlate } from "@/lib/fruit-media";
+import { pickVernacularName } from "@/lib/book-sort";
 import { bookPageHref } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
@@ -38,6 +39,7 @@ type ArtSteckbriefProps = {
   onNext?: () => void;
   sort?: BookSortMode;
   filters?: FilterValues;
+  language?: string;
 };
 
 const USE_LABELS: Record<string, string> = {
@@ -143,6 +145,7 @@ export function ArtSteckbrief({
   onNext,
   sort = "curated",
   filters,
+  language = "de",
 }: ArtSteckbriefProps) {
   const readerNav = useBookReaderNav();
   const { species, family, genus, profile, vernacular_names, synonyms, regions, related, media } =
@@ -155,9 +158,7 @@ export function ArtSteckbrief({
   }
 
   const sample = getSamplePage(species.scientific_name);
-  const preferredName =
-    vernacular_names.find((n) => n.is_preferred && n.language_code === "de")?.name ??
-    vernacular_names[0]?.name;
+  const preferredName = pickVernacularName(vernacular_names, language) || undefined;
 
   const bookPaint = resolveBookPaint({
     sort,
@@ -184,6 +185,9 @@ export function ArtSteckbrief({
   const tastingNote = filledText(sample?.tastingNote);
   const uniqueFeature = filledText(profile.unique_feature);
   const storageNotes = filledText(profile.storage_notes);
+  const bestUse = filledText(profile.best_use);
+  const prepTip = filledText(profile.prep_tip);
+  const flavorNotes = filledText(profile.flavor_notes);
   const description = filledText(species.description);
   const sampleDescription = filledText(sample?.description);
   const whereToFind = filledText(profile.where_to_find);
@@ -216,7 +220,9 @@ export function ArtSteckbrief({
     "Tage",
   );
 
-  const showTaste = Boolean(tasteLabels.length || tastingNote || uniqueFeature);
+  const showTaste = Boolean(
+    tasteLabels.length || tastingNote || uniqueFeature || flavorNotes || bestUse || prepTip,
+  );
   const mediaSources = media
     .map((item) =>
       [item.source_name ?? item.source, item.attribution, item.license]
@@ -330,6 +336,9 @@ export function ArtSteckbrief({
             <Fact label="Süße / Säure / Aroma" value={tasteLabels.join(", ")} />
           )}
           <Fact label="Verkostung / Textur" value={tastingNote} />
+          <Fact label="Geschmacksnotiz" value={flavorNotes} />
+          <Fact label="Beste Verwendung" value={bestUse} />
+          <Fact label="Zubereitung" value={prepTip} />
           <Fact label="Besonderheit" value={uniqueFeature} />
         </LeafSection>
       )}

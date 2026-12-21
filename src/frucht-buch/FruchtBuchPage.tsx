@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { ProHint } from "@/components/ProHint";
 import moduleStyles from "@/components/ModulePage.module.css";
 import { fetchBookPage, fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, type FoodScope } from "@/lib/catalog/scope";
-import type { SpeciesListItem, TraitCoverage } from "@/lib/catalog/types";
+import type { CatalogSearchResult, SpeciesListItem, TraitCoverage } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
 import { listWishlist } from "@/lib/wishlist";
@@ -59,6 +59,11 @@ export function FruchtBuchPage() {
   const [streamHydrated, setStreamHydrated] = useState(false);
   const [sort, setSort] = useState<BookStreamState["sort"]>("curated");
   const [language, setLanguage] = useState("de");
+  const prefetchRef = useRef<{
+    key: string;
+    page: number;
+    result: CatalogSearchResult;
+  } | null>(null);
 
   const loadCounts = useCallback(() => {
     fetchScopeCounts()
@@ -71,22 +76,87 @@ export function FruchtBuchPage() {
       });
   }, []);
 
+  const catalogKey = useCallback(
+    (nextSearch: SearchState, nextScope: FoodScope, nextLanguage: string) =>
+      JSON.stringify({ search: nextSearch, scope: nextScope, language: nextLanguage }),
+    [],
+  );
+
+  const applyCatalogPage = useCallback((result: CatalogSearchResult) => {
+    setItems(result.items);
+    setTotal(result.total);
+    setSource(result.source);
+    setPage(result.page);
+    setCoverage(result.coverage ?? null);
+  }, []);
+
+  const prefetchCatalogPage = useCallback(
+    (
+      nextSearch: SearchState,
+      nextScope: FoodScope,
+      nextLanguage: string,
+      nextPage: number,
+      totalHint: number,
+    ) => {
+      const pageCount = Math.max(1, Math.ceil(totalHint / PAGE_SIZE));
+      if (nextPage < 1 || nextPage > pageCount) return;
+      const key = catalogKey(nextSearch, nextScope, nextLanguage);
+      if (prefetchRef.current?.key === key && prefetchRef.current.page === nextPage) {
+        return;
+      }
+      void fetchCatalogSearch({
+        scope: nextScope,
+        search: nextSearch,
+        page: nextPage,
+        pageSize: PAGE_SIZE,
+        language: nextLanguage,
+      })
+        .then((result) => {
+          prefetchRef.current = { key, page: result.page, result };
+        })
+        .catch(() => undefined);
+    },
+    [catalogKey],
+  );
+
   const loadPage = useCallback(
-    (nextSearch: SearchState, nextScope: FoodScope, nextPage: number) => {
+    (
+      nextSearch: SearchState,
+      nextScope: FoodScope,
+      nextPage: number,
+      nextLanguage = language,
+    ) => {
       startTransition(async () => {
         setError(null);
+        const key = catalogKey(nextSearch, nextScope, nextLanguage);
+        const cached = prefetchRef.current;
+        if (cached && cached.key === key && cached.page === nextPage) {
+          applyCatalogPage(cached.result);
+          prefetchCatalogPage(
+            nextSearch,
+            nextScope,
+            nextLanguage,
+            nextPage + 1,
+            cached.result.total,
+          );
+          return;
+        }
         try {
           const result = await fetchCatalogSearch({
             scope: nextScope,
             search: nextSearch,
             page: nextPage,
             pageSize: PAGE_SIZE,
+            language: nextLanguage,
           });
-          setItems(result.items);
-          setTotal(result.total);
-          setSource(result.source);
-          setPage(result.page);
-          setCoverage(result.coverage ?? null);
+          applyCatalogPage(result);
+          prefetchCatalogPage(
+            nextSearch,
+            nextScope,
+            nextLanguage,
+            result.page + 1,
+            result.total,
+          );
         } catch (err) {
           setError(err instanceof Error ? err.message : "Laden fehlgeschlagen");
           setItems([]);
@@ -94,7 +164,7 @@ export function FruchtBuchPage() {
         }
       });
     },
-    [],
+    [applyCatalogPage, catalogKey, language, prefetchCatalogPage],
   );
 
   useEffect(() => {
@@ -155,10 +225,10 @@ export function FruchtBuchPage() {
   useEffect(() => {
     if (bookView !== "catalog") return;
     const handle = window.setTimeout(() => {
-      loadPage(effectiveSearch, scope, 1);
+      loadPage(effectiveSearch, scope, 1, language);
     }, 220);
     return () => window.clearTimeout(handle);
-  }, [effectiveSearch, scope, loadPage, bookView]);
+  }, [effectiveSearch, scope, loadPage, bookView, language]);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -205,6 +275,7 @@ export function FruchtBuchPage() {
         search: { ...emptySearchState(), query: "Pouteria caimito" },
         page: 1,
         pageSize: 8,
+        language,
       });
       const hit =
         result.items.find((item) => item.scientificName === "Pouteria caimito") ??
@@ -370,15 +441,19 @@ export function FruchtBuchPage() {
                 scientificName={item.scientificName}
                 family={item.family}
                 genus={item.genus}
-                summary={item.description ?? item.distribution ?? undefined}
+                vernacularName={item.vernacularName ?? undefined}
                 dataTier={item.dataTier}
                 reviewStatus={item.reviewStatus}
                 missingTraits={item.missingTraits}
                 matchKind={item.matchKind}
                 photoUrl={item.photoUrl}
+                photoFullUrl={item.photoFullUrl}
                 photoLicense={item.photoLicense}
                 photoAttribution={item.photoAttribution}
                 photoNeedsReview={item.photoNeedsReview}
+                tastes={item.tastes}
+                freshRating={item.freshRating}
+                processedRating={item.processedRating}
               />
             ))}
             {!pending && items.length === 0 && (
@@ -396,7 +471,7 @@ export function FruchtBuchPage() {
                 type="button"
                 className={styles.pagerBtn}
                 disabled={pending || page <= 1}
-                onClick={() => loadPage(effectiveSearch, scope, page - 1)}
+                onClick={() => loadPage(effectiveSearch, scope, page - 1, language)}
               >
                 Zurück
               </button>
@@ -407,7 +482,7 @@ export function FruchtBuchPage() {
                 type="button"
                 className={styles.pagerBtn}
                 disabled={pending || page >= pageCount}
-                onClick={() => loadPage(effectiveSearch, scope, page + 1)}
+                onClick={() => loadPage(effectiveSearch, scope, page + 1, language)}
               >
                 Weiter
               </button>

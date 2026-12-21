@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchSteckbrief } from "@/lib/catalog/client";
 import { pickFruitPlate } from "@/lib/fruit-media";
+import { pickVernacularName } from "@/lib/book-sort";
+import { readBookStreamState } from "@/frucht-buch/book-storage";
 import { getSteckbriefById, type SpeciesSteckbrief } from "@/lib/species";
 import { PhotoPlaceholder } from "@/frucht-buch/PhotoPlaceholder";
 import { WishlistEditor } from "./WishlistEditor";
@@ -19,13 +21,10 @@ type FruitModalProps = {
 export function preferredGermanName(
   steckbrief: SpeciesSteckbrief | undefined,
   fallback: string,
+  language = "de",
 ) {
-  const preferred = steckbrief?.vernacular_names.find(
-    (item) => item.language_code === "de" && item.is_preferred,
-  );
-  if (preferred?.name) return preferred.name;
-  const anyDe = steckbrief?.vernacular_names.find((item) => item.language_code === "de");
-  return anyDe?.name ?? fallback;
+  const picked = pickVernacularName(steckbrief?.vernacular_names ?? [], language);
+  return picked || fallback;
 }
 
 export function FruitModal({
@@ -44,7 +43,8 @@ export function FruitModal({
     let cancelled = false;
     setPhotoFailed(false);
     setError(null);
-    void fetchSteckbrief(speciesId)
+    const locale = readBookStreamState().language;
+    void fetchSteckbrief(speciesId, { locale, includeMeta: false })
       .then((result) => {
         if (!cancelled) setData(result.data);
       })
@@ -68,7 +68,11 @@ export function FruitModal({
   }, [onClose]);
 
   const scientific = data?.species.scientific_name ?? speciesId;
-  const german = preferredGermanName(data ?? undefined, scientific);
+  const german = preferredGermanName(
+    data ?? undefined,
+    scientific,
+    typeof window === "undefined" ? "de" : readBookStreamState().language,
+  );
   const plate = data ? pickFruitPlate(data.media) : null;
   const showPhoto = Boolean(plate?.url) && !photoFailed;
 
@@ -109,6 +113,7 @@ export function FruitModal({
                 className={styles.plateImg}
                 src={plate?.url ?? ""}
                 alt={plate?.caption || scientific}
+                decoding="async"
                 onError={() => setPhotoFailed(true)}
               />
             ) : (

@@ -103,6 +103,11 @@ export type SpeciesProfile = {
   germination_days_max?: number | null;
   germination_rate_pct?: number | null;
   fruiting_season?: string | null;
+  fresh_rating?: number | null;
+  processed_rating?: number | null;
+  best_use?: string | null;
+  prep_tip?: string | null;
+  flavor_notes?: string | null;
 };
 
 export type SpeciesMedia = {
