@@ -20,11 +20,43 @@ import { resolve } from "node:path";
 const DEFAULT_LIMIT = 25;
 const VISION_SLEEP_MS = 900;
 const MAX_FETCH_ATTEMPTS = 6;
+const DOWNLOAD_MAX_ATTEMPTS = 2;
+const DOWNLOAD_RETRY_MS = 2000;
 const FETCH_TIMEOUT_MS = 60_000;
+const DOWNLOAD_TIMEOUT_MS = 20_000;
 const ID_IN_CHUNK = 50;
 const PHOTO_MEDIA_TYPES = ["fruit", "image", "illustration"] as const;
 const USER_AGENT = "Fruitimap/0.1 (fruit-media vision audit; educational catalog)";
 const FRUIT_SCORE_MIN = 60;
+const HERBARIUM_HOSTS = [
+  "sweetgum.nybg.org",
+  "nybg.org",
+  "images.data.kew.org",
+  "specimens.kew.org",
+  "iiif.rbge.org.uk",
+  "collections.nmnh.si.edu",
+  "oxalis.br.fgov.be",
+  "plant.depo.msu.ru",
+  "mediaphoto.mnhn.fr",
+  "openherbarium.org",
+  "tcdherbarium.org",
+  "coicatalogue.uc.pt",
+  "data.nhm.ac.uk",
+  "media-service.nrm.se",
+  "medialib.naturalis.nl",
+  "herbariovirtualreflora.jbrj.gov.br",
+  "jbrj.gov.br",
+  "bellatlas.umn.edu",
+  "bellatlas-images.s3.msi.umn.edu",
+  "ifpindia.org",
+  "midwestherbaria.org",
+  "sernecportal.org",
+  "swbiodiversity.org",
+  "portal.torcherbaria.org",
+  "idigbio.org",
+];
+const HERBARIUM_URL_RE =
+  /herbarium|herbario|herbier|virtual.?herb|herbariovirtual|openherbarium|tcdherbarium|\/science\/vh\/|\/herb\/iiif\/|specimens\.kew\.org/i;
 
 const CATEGORIES = [
   "fruit_close_up",
@@ -57,6 +89,8 @@ type MediaRow = {
   url: string;
   media_type: string;
   caption: string | null;
+  source_url: string | null;
+  source_name: string | null;
   scientific_name: string;
 };
 
@@ -67,6 +101,7 @@ type AuditRow = {
   image_url: string;
   status: string;
   candidate_caption: string | null;
+  candidate_source_url: string | null;
 };
 
 type VisionResult = {
@@ -88,6 +123,8 @@ type WorkItem = {
   mediaId: string | null;
   auditId: string | null;
   imageUrl: string;
+  sourceUrl: string | null;
+  sourceName: string | null;
   scientificName: string;
   caption: string | null;
 };
@@ -180,6 +217,10 @@ function printHelp() {
   --only-candidates  Nur die Kandidaten-Queue prüfen
   --list-only        Nur laden und auflisten, ohne Vision-Aufruf
   --dry-run          Vision ausführen, aber nichts in die Audit-Tabelle schreiben
+
+  Bekannte Herbarium-Hosts wie sweetgum.nybg.org werden ohne Download und ohne Vision
+  direkt als needs_replacement / herbarium_sheet markiert.
+  Bild-Downloads: höchstens ein Retry nach 2s.
 `);
 }
 
@@ -294,6 +335,34 @@ async function fetchWithRetry(
   return response;
 }
 
+async function fetchImageWithShortRetry(
+  url: string,
+  init: RequestInit,
+  attempt = 0,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (attempt + 1 < DOWNLOAD_MAX_ATTEMPTS) {
+      console.warn(`Bild-Download fehlgeschlagen für ${url}: ${message} · warte ${DOWNLOAD_RETRY_MS} ms`);
+      await sleep(DOWNLOAD_RETRY_MS);
+      return fetchImageWithShortRetry(url, init, attempt + 1);
+    }
+    throw err;
+  }
+  if ((response.status === 429 || response.status >= 500) && attempt + 1 < DOWNLOAD_MAX_ATTEMPTS) {
+    console.warn(`Bild-Download HTTP ${response.status} für ${url} · warte ${DOWNLOAD_RETRY_MS} ms`);
+    await sleep(DOWNLOAD_RETRY_MS);
+    return fetchImageWithShortRetry(url, init, attempt + 1);
+  }
+  return response;
+}
+
 async function fetchAllRows<T>(
   load: (
     from: number,
@@ -321,6 +390,39 @@ function isUsableImageUrl(url: string | null | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+function hostnameOf(url: string | null | undefined): string | null {
+  const trimmed = (url ?? "").trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(trimmed).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function hostMatches(hostname: string, known: string): boolean {
+  return hostname === known || hostname.endsWith(`.${known}`);
+}
+
+function isKnownHerbariumSource(...parts: Array<string | null | undefined>): boolean {
+  for (const part of parts) {
+    const value = (part ?? "").trim();
+    if (!value) continue;
+    if (HERBARIUM_URL_RE.test(value)) return true;
+    const hostname = hostnameOf(value);
+    if (hostname && HERBARIUM_HOSTS.some((host) => hostMatches(hostname, host))) return true;
+  }
+  return false;
+}
+
+function herbariumShortcutResult(): VisionResult {
+  return {
+    category: "herbarium_sheet",
+    fruit_score: 0,
+    is_herbarium_or_specimen: true,
+  };
 }
 
 function previewImageUrl(url: string): string {
@@ -405,10 +507,12 @@ async function loadPhotoMedia(sb: SupabaseClient): Promise<MediaRow[]> {
     url: string;
     media_type: string;
     caption: string | null;
+    source_url: string | null;
+    source_name: string | null;
   }>((from, to) =>
     sb
       .from("species_media")
-      .select("id, species_id, url, media_type, caption")
+      .select("id, species_id, url, media_type, caption, source_url, source_name")
       .in("media_type", [...PHOTO_MEDIA_TYPES])
       .order("id", { ascending: true })
       .range(from, to),
@@ -438,7 +542,7 @@ async function loadCandidateQueue(sb: SupabaseClient, onlyUnchecked: boolean): P
     (from, to) => {
       let query = sb
         .from("species_media_audit")
-        .select("id, species_id, media_id, image_url, status, candidate_caption")
+        .select("id, species_id, media_id, image_url, status, candidate_caption, candidate_source_url")
         .is("media_id", null)
         .order("created_at", { ascending: true })
         .order("id", { ascending: true });
@@ -467,13 +571,15 @@ async function loadCandidateQueue(sb: SupabaseClient, onlyUnchecked: boolean): P
       mediaId: null,
       auditId: row.id,
       imageUrl: row.image_url,
+      sourceUrl: row.candidate_source_url,
+      sourceName: null,
       scientificName: names.get(row.species_id) ?? row.species_id,
       caption: row.candidate_caption,
     }));
 }
 
 async function downloadAsDataUrl(url: string): Promise<string> {
-  const response = await fetchWithRetry(url, {
+  const response = await fetchImageWithShortRetry(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
   });
   if (!response.ok) {
@@ -643,6 +749,8 @@ async function main() {
         mediaId: row.id,
         auditId: null,
         imageUrl: row.url,
+        sourceUrl: row.source_url,
+        sourceName: row.source_name,
         scientificName: row.scientific_name,
         caption: row.caption,
       });
@@ -667,22 +775,47 @@ async function main() {
     return;
   }
 
-  const ai = resolveAiConfig();
-  console.log(`Vision · ${ai.provider} · ${ai.model}`);
+  const needsVision = batch.some(
+    (item) => !isKnownHerbariumSource(item.imageUrl, item.sourceUrl, item.sourceName, item.caption),
+  );
+  const ai = needsVision ? resolveAiConfig() : null;
+  if (ai) console.log(`Vision · ${ai.provider} · ${ai.model}`);
+  else console.log("Vision · übersprungen · nur bekannte Herbarium-URLs");
 
   let ok = 0;
   let replace = 0;
   let failed = 0;
+  let skippedHerbarium = 0;
   for (let index = 0; index < batch.length; index += 1) {
     const item = batch[index];
+    let usedVision = false;
     try {
-      const { result, raw } = await classifyWithFallback(ai, item);
+      const herbariumHit = isKnownHerbariumSource(
+        item.imageUrl,
+        item.sourceUrl,
+        item.sourceName,
+        item.caption,
+      );
+      const classified = herbariumHit
+        ? {
+            result: herbariumShortcutResult(),
+            raw: {
+              shortcut: "known_herbarium_host",
+              image_url: item.imageUrl,
+              source_url: item.sourceUrl,
+            },
+          }
+        : await classifyWithFallback(ai as AiConfig, item);
+      if (herbariumHit) skippedHerbarium += 1;
+      else usedVision = true;
+      const { result, raw } = classified;
       const status = statusForResult(item.kind, result);
       if (status === "ok" || status === "candidate_ok") ok += 1;
       else replace += 1;
       console.log(
         `${status} · ${item.scientificName} · ${result.category} · ` +
-          `score ${result.fruit_score} · herbarium ${result.is_herbarium_or_specimen}`,
+          `score ${result.fruit_score} · herbarium ${result.is_herbarium_or_specimen}` +
+          `${herbariumHit ? " · herbarium-host" : ""}`,
       );
       if (!options.dryRun) {
         await writeAudit(sb, item, {
@@ -695,7 +828,7 @@ async function main() {
           status,
           checked_at: new Date().toISOString(),
           error_message: null,
-          model: `${ai.provider}:${ai.model}`,
+          model: herbariumHit ? "herbarium-host" : `${ai?.provider}:${ai?.model}`,
           raw_result: raw,
         });
       }
@@ -710,11 +843,11 @@ async function main() {
         console.error(`Audit-Fehlerstatus konnte nicht gespeichert werden: ${writeMessage}`);
       }
     }
-    if (index + 1 < batch.length) await sleep(VISION_SLEEP_MS);
+    if (usedVision && index + 1 < batch.length) await sleep(VISION_SLEEP_MS);
   }
 
   console.log(
-    `fertig · ok ${ok} · ersetzen/ablehnen ${replace} · fehler ${failed}` +
+    `fertig · ok ${ok} · ersetzen/ablehnen ${replace} · herbarium-host ${skippedHerbarium} · fehler ${failed}` +
       `${options.dryRun ? " · dry-run" : ""}`,
   );
   if (failed > 0) process.exitCode = 1;
