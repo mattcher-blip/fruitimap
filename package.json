@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "next lint",
     "fetch-media": "tsx scripts/fetch-fruit-media.ts",
-    "enrich-profiles": "tsx scripts/enrich-species-profiles.ts"
+    "enrich-profiles": "tsx scripts/enrich-species-profiles.ts",
+    "audit-media": "tsx scripts/audit-fruit-media.ts",
+    "refetch-fruit": "tsx scripts/refetch-fruit-only.ts",
+    "promote-fruit": "tsx scripts/promote-fruit-candidates.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
