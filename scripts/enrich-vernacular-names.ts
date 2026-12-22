@@ -5,6 +5,7 @@
  * Schreibt nur in vernacular_names, wenn für Art+Sprache noch kein Eintrag existiert.
  *
  *   npx tsx scripts/enrich-vernacular-names.ts --dry-run --limit 25
+ *   npx tsx scripts/enrich-vernacular-names.ts --dry-run --limit 25 --locales ja
  *   npx tsx scripts/enrich-vernacular-names.ts --limit 50 --offset 0
  *
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
@@ -22,8 +23,9 @@ const ID_IN_CHUNK = 50;
 const MAX_NAMES_PER_LANGUAGE = 8;
 const USER_AGENT = "Fruitimap/0.1 (vernacular-name enrichment; educational catalog)";
 
-const TARGET_LOCALES = ["de", "en", "es", "pt", "fr"] as const;
-type TargetLocale = (typeof TARGET_LOCALES)[number];
+const DEFAULT_LOCALES = ["de", "en", "es", "pt", "fr"] as const;
+const SUPPORTED_LOCALES = ["de", "en", "es", "pt", "fr", "ja", "zh", "hi"] as const;
+type TargetLocale = (typeof SUPPORTED_LOCALES)[number];
 
 const LANGUAGE_ALIASES: Record<string, TargetLocale> = {
   de: "de",
@@ -45,6 +47,36 @@ const LANGUAGE_ALIASES: Record<string, TargetLocale> = {
   fra: "fr",
   fre: "fr",
   french: "fr",
+  ja: "ja",
+  jpn: "ja",
+  jp: "ja",
+  japanese: "ja",
+  zh: "zh",
+  zho: "zh",
+  chi: "zh",
+  cmn: "zh",
+  yue: "zh",
+  chinese: "zh",
+  "zh-hans": "zh",
+  "zh-hant": "zh",
+  "zh-cn": "zh",
+  "zh-tw": "zh",
+  "zh-hk": "zh",
+  "zh-sg": "zh",
+  hi: "hi",
+  hin: "hi",
+  hindi: "hi",
+};
+
+const WIKI_LANGS_BY_LOCALE: Record<TargetLocale, string[]> = {
+  de: ["de"],
+  en: ["en"],
+  es: ["es"],
+  pt: ["pt"],
+  fr: ["fr"],
+  ja: ["ja"],
+  zh: ["zh", "zh-hans", "zh-hant", "zh-cn", "zh-tw", "zh-hk", "zh-sg"],
+  hi: ["hi"],
 };
 
 type CliOptions = {
@@ -52,6 +84,7 @@ type CliOptions = {
   offset: number;
   dryRun: boolean;
   help: boolean;
+  locales: TargetLocale[];
 };
 
 type TargetSpecies = {
@@ -95,11 +128,32 @@ function loadEnvFiles() {
   }
 }
 
+function parseLocales(raw: string): TargetLocale[] {
+  const locales: TargetLocale[] = [];
+  const seen = new Set<TargetLocale>();
+  for (const part of raw.split(",")) {
+    const mapped = mapLanguage(part);
+    if (!mapped) {
+      throw new Error(
+        `--locales enthält unbekannte Sprache "${part.trim()}". Erlaubt: ${SUPPORTED_LOCALES.join(", ")}`,
+      );
+    }
+    if (seen.has(mapped)) continue;
+    seen.add(mapped);
+    locales.push(mapped);
+  }
+  if (locales.length === 0) {
+    throw new Error("--locales braucht mindestens eine Sprache");
+  }
+  return locales;
+}
+
 function parseArgs(argv: string[]): CliOptions {
   let limit = DEFAULT_LIMIT;
   let offset = 0;
   let dryRun = false;
   let help = false;
+  let locales: TargetLocale[] = [...DEFAULT_LOCALES];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -115,6 +169,11 @@ function parseArgs(argv: string[]): CliOptions {
       i += 1;
     } else if (arg.startsWith("--offset=")) {
       offset = Number(arg.slice("--offset=".length));
+    } else if (arg === "--locales" && next) {
+      locales = parseLocales(next);
+      i += 1;
+    } else if (arg.startsWith("--locales=")) {
+      locales = parseLocales(arg.slice("--locales=".length));
     } else {
       throw new Error(`Unbekanntes Argument: ${arg}`);
     }
@@ -125,17 +184,19 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isInteger(offset) || offset < 0) {
     throw new Error("--offset muss eine ganze Zahl >= 0 sein");
   }
-  return { limit, offset, dryRun, help };
+  return { limit, offset, dryRun, help, locales };
 }
 
 function printHelp() {
   console.log(`Trivialnamen für Fruchtarten (Stufe 1)
 
   npx tsx scripts/enrich-vernacular-names.ts --dry-run --limit 25
+  npx tsx scripts/enrich-vernacular-names.ts --dry-run --limit 25 --locales ja
   npx tsx scripts/enrich-vernacular-names.ts --limit 50 --offset 0
 
   --limit     Anzahl Arten (Standard: 25)
   --offset    Start in der Fruchtarten-Liste
+  --locales   kommagetrennte Sprachen (Standard: de,en,es,pt,fr). Optional: ja, zh, hi
   --dry-run   Treffer nur ausgeben, vernacular_names unverändert lassen
 
   Zielgruppe: species mit used_parts inkl. fruit.
@@ -218,15 +279,19 @@ async function fetchJson(url: string, attempt = 0): Promise<unknown> {
 function mapLanguage(raw: string | null | undefined): TargetLocale | null {
   const value = (raw ?? "").trim().toLowerCase();
   if (!value) return null;
-  return LANGUAGE_ALIASES[value] ?? LANGUAGE_ALIASES[value.slice(0, 2)] ?? null;
+  if (LANGUAGE_ALIASES[value]) return LANGUAGE_ALIASES[value];
+  const base = value.split(/[-_]/)[0] ?? "";
+  if (base && LANGUAGE_ALIASES[base]) return LANGUAGE_ALIASES[base];
+  return LANGUAGE_ALIASES[value.slice(0, 2)] ?? null;
 }
 
 function foldName(value: string): string {
   return value
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -248,7 +313,10 @@ function cleanVernacularName(raw: string, scientificName: string): string[] {
 
   for (const candidate of candidates) {
     let name = candidate
-      .replace(/\s*\((de|en|es|pt|fr|deu|eng|spa|por|fra)\)\s*$/i, "")
+      .replace(
+        /\s*\((de|en|es|pt|fr|ja|zh|hi|deu|eng|spa|por|fra|jpn|zho|chi|hin)\)\s*$/i,
+        "",
+      )
       .replace(/\s+/g, " ")
       .trim();
     if (name.length < 2 || name.length > 80) continue;
@@ -381,13 +449,20 @@ async function fetchGbifVernaculars(scientificName: string): Promise<NameHit[]> 
   return hits;
 }
 
-async function fetchWikidataVernaculars(scientificName: string): Promise<NameHit[]> {
+async function fetchWikidataVernaculars(
+  scientificName: string,
+  locales: TargetLocale[],
+): Promise<NameHit[]> {
+  const wikiLangs = [
+    ...new Set(locales.flatMap((locale) => WIKI_LANGS_BY_LOCALE[locale])),
+  ];
+  const langFilter = wikiLangs.map((lang) => JSON.stringify(lang)).join(",");
   const sparql = `
 SELECT ?lang ?name WHERE {
   ?item wdt:P225 ${JSON.stringify(scientificName)};
         wdt:P1843 ?name.
   BIND(LANG(?name) AS ?lang)
-  FILTER(?lang IN ("de","en","es","pt","fr"))
+  FILTER(?lang IN (${langFilter}))
 }
 LIMIT 80
 `.trim();
@@ -513,10 +588,12 @@ async function main() {
     sb,
     batch.map((row) => row.id),
   );
+  const targetLocales = options.locales;
 
   console.log(
     `Vernacular · ${batch.length} von ${targets.length} Fruchtarten` +
       ` · Offset ${options.offset}` +
+      ` · Sprachen ${targetLocales.join(",")}` +
       `${options.dryRun ? " · dry-run" : ""}`,
   );
 
@@ -530,7 +607,7 @@ async function main() {
     try {
       const occupiedLangs = occupied.get(species.id) ?? new Set<TargetLocale>();
       const openLanguages = new Set(
-        TARGET_LOCALES.filter((locale) => !occupiedLangs.has(locale)),
+        targetLocales.filter((locale) => !occupiedLangs.has(locale)),
       );
       if (openLanguages.size === 0) {
         skippedFull += 1;
@@ -543,7 +620,12 @@ async function main() {
       const missingAfterGbif = [...openLanguages].filter((locale) => !covered.has(locale));
       if (missingAfterGbif.length > 0) {
         try {
-          hits = [...hits, ...(await fetchWikidataVernaculars(species.scientific_name))];
+          hits = [
+            ...hits,
+            ...(await fetchWikidataVernaculars(species.scientific_name, [
+              ...openLanguages,
+            ])),
+          ];
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           console.warn(`Wikidata · ${species.scientific_name} · ${message}`);

@@ -6,7 +6,17 @@
 
 import vernacularCatalog from "@/lib/data/vernacular-names.json";
 
-export const SEARCH_LOCALES = ["de", "en", "pt", "es", "fr", "it"] as const;
+export const SEARCH_LOCALES = [
+  "de",
+  "en",
+  "pt",
+  "es",
+  "fr",
+  "it",
+  "ja",
+  "zh",
+  "hi",
+] as const;
 export type SearchLocale = (typeof SEARCH_LOCALES)[number];
 
 const LANGUAGE_ALIASES: Record<string, SearchLocale> = {
@@ -32,6 +42,25 @@ const LANGUAGE_ALIASES: Record<string, SearchLocale> = {
   it: "it",
   ita: "it",
   italian: "it",
+  ja: "ja",
+  jpn: "ja",
+  jp: "ja",
+  japanese: "ja",
+  zh: "zh",
+  zho: "zh",
+  chi: "zh",
+  cmn: "zh",
+  yue: "zh",
+  chinese: "zh",
+  "zh-hans": "zh",
+  "zh-hant": "zh",
+  "zh-cn": "zh",
+  "zh-tw": "zh",
+  "zh-hk": "zh",
+  "zh-sg": "zh",
+  hi: "hi",
+  hin: "hi",
+  hindi: "hi",
 };
 
 type VernacularCatalog = {
@@ -63,25 +92,48 @@ export type NameSearchIndex = {
   scientificKeys: Set<string>;
 };
 
-/** Dieselbe Faltung wie Exotimap `foldTaxonName`. */
+/**
+ * Namensfaltung: lateinische Diakritika entfernen, Unicode-Buchstaben,
+ * Ziffern und kombinierende Zeichen behalten (`\p{L}\p{N}\p{M}`),
+ * damit CJK/Devanagari suchbar bleiben.
+ */
 export function foldName(value: string): string {
   return value
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function resolveSearchLocale(
+  value: string | null | undefined,
+): SearchLocale | null {
+  const raw = value?.trim().toLowerCase() ?? "";
+  if (!raw) return null;
+  if (LANGUAGE_ALIASES[raw]) return LANGUAGE_ALIASES[raw];
+  const base = raw.split(/[-_]/)[0] ?? "";
+  if (base && LANGUAGE_ALIASES[base]) return LANGUAGE_ALIASES[base];
+  const short = raw.slice(0, 2);
+  return LANGUAGE_ALIASES[short] ?? null;
 }
 
 export function normalizeLanguageCode(
   value: string | null | undefined,
   fallback: SearchLocale = "de",
 ): SearchLocale {
+  return resolveSearchLocale(value) ?? fallback;
+}
+
+/** ISO-639-1 für Badges: `jpn` → `ja`, unbekannte 2-Zeichen-Codes bleiben erhalten. */
+export function canonicalLanguageCode(value: string | null | undefined): string {
+  const resolved = resolveSearchLocale(value);
+  if (resolved) return resolved;
   const raw = value?.trim().toLowerCase() ?? "";
-  if (!raw) return fallback;
-  const short = raw.slice(0, 2);
-  return LANGUAGE_ALIASES[raw] ?? LANGUAGE_ALIASES[short] ?? fallback;
+  if (/^[a-z]{2}$/.test(raw)) return raw;
+  return raw.slice(0, 2);
 }
 
 export function isSearchLocale(value: string | null | undefined): value is SearchLocale {

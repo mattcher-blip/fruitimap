@@ -40,6 +40,7 @@ import {
   fallbackVernacularEntries,
   foldName,
   languageCodesForLocale,
+  resolveSearchLocale,
   matchNameIndex,
   speciesMatchScore,
   type SearchableSpecies,
@@ -1138,7 +1139,10 @@ async function vernacularNamesForSpecies(
     const allowed = new Set(codes);
     for (const row of data ?? []) {
       const code = ((row.language_code as string | null) ?? "").trim().toLowerCase();
-      if (code && !allowed.has(code) && !allowed.has(code.slice(0, 2))) continue;
+      const mapped = resolveSearchLocale(code);
+      if (code && mapped !== language && !allowed.has(code) && !allowed.has(code.slice(0, 2))) {
+        continue;
+      }
       const speciesId = row.species_id as string;
       const list = grouped.get(speciesId) ?? [];
       list.push({
@@ -2598,7 +2602,11 @@ export async function getSteckbriefLive(
         const code = ((n.language_code as string | null) ?? "").trim().toLowerCase();
         if (!code) return true;
         const allowed = new Set(languageCodesForLocale(language));
-        return allowed.has(code) || allowed.has(code.slice(0, 2));
+        return (
+          allowed.has(code) ||
+          allowed.has(code.slice(0, 2)) ||
+          resolveSearchLocale(code) === language
+        );
       })
       .map((n) => ({
         id: n.id as string,

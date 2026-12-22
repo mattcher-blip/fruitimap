@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { fetchVernacularSuggest } from "@/lib/catalog/client";
 import type { VernacularSuggestHit } from "@/lib/catalog/types";
 import { DEFAULT_BOOK_LANGUAGE } from "@/lib/book-sort";
+import { canonicalLanguageCode } from "@/lib/vernacular-search";
 import styles from "./vernacular-suggest.module.css";
 
 type VernacularSuggestFieldProps = {
@@ -20,8 +21,8 @@ type VernacularSuggestFieldProps = {
 };
 
 function languageBadge(code: string): string {
-  const short = code.trim().toLowerCase().slice(0, 2);
-  return short || "?";
+  const canonical = canonicalLanguageCode(code);
+  return (canonical || "?").toUpperCase();
 }
 
 export function VernacularSuggestField({
