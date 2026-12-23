@@ -1,10 +1,12 @@
 /**
  * Batch-KI-Enrichment für species_profiles.
- * Erzeugt deutsche Entwürfe für unvollständige Profile und markiert sie zum Review.
+ * Zielgruppe: akzeptierte Arten mit used_parts inkl. fruit.
+ * Erzeugt Entwürfe für unvollständige Profile und markiert sie zum Review.
+ * Bestehende Texte und Bewertungen bleiben unangetastet.
  * curated_by_team = true wird niemals überschrieben.
  *
- *   npx tsx scripts/enrich-species-profiles.ts --dry-run --limit 50
- *   npx tsx scripts/enrich-species-profiles.ts --limit 50 --offset 0
+ *   npx tsx scripts/enrich-species-profiles.ts --dry-run --limit 10 --offset 0 --locales de
+ *   npx tsx scripts/enrich-species-profiles.ts --limit 50 --offset 0 --locales de
  *
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
  *      OPENAI_API_KEY oder XAI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY
@@ -29,11 +31,16 @@ const TARGET_FIELDS = [
   "flavor_notes",
 ] as const;
 
+const SUPPORTED_LOCALES = ["de", "en"] as const;
+type TargetLocale = (typeof SUPPORTED_LOCALES)[number];
+const DEFAULT_LOCALE: TargetLocale = "de";
+
 type CliOptions = {
   limit: number;
   offset: number;
   dryRun: boolean;
   help: boolean;
+  locale: TargetLocale;
 };
 
 type SpeciesRow = {
@@ -56,6 +63,9 @@ type ProfileRow = {
   best_use?: string | null;
   prep_tip?: string | null;
   flavor_notes?: string | null;
+  best_use_en?: string | null;
+  prep_tip_en?: string | null;
+  flavor_notes_en?: string | null;
   needs_review?: boolean | null;
   review_status?: string | null;
   enrichment_source?: string | null;
@@ -95,6 +105,9 @@ type SchemaCaps = {
   bestUse: boolean;
   prepTip: boolean;
   flavorNotes: boolean;
+  bestUseEn: boolean;
+  prepTipEn: boolean;
+  flavorNotesEn: boolean;
   needsReview: boolean;
   reviewStatus: boolean;
   enrichmentSource: boolean;
@@ -129,11 +142,27 @@ function loadEnvFiles() {
   }
 }
 
+function parseLocale(raw: string): TargetLocale {
+  const parts = raw
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length !== 1) {
+    throw new Error("--locales braucht genau eine Sprache: de oder en");
+  }
+  const locale = parts[0];
+  if (locale !== "de" && locale !== "en") {
+    throw new Error(`--locales enthält unbekannte Sprache "${raw.trim()}". Erlaubt: de, en`);
+  }
+  return locale;
+}
+
 function parseArgs(argv: string[]): CliOptions {
   let limit = DEFAULT_LIMIT;
   let offset = 0;
   let dryRun = false;
   let help = false;
+  let locale: TargetLocale = DEFAULT_LOCALE;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
@@ -151,6 +180,11 @@ function parseArgs(argv: string[]): CliOptions {
       i += 1;
     } else if (arg.startsWith("--offset=")) {
       offset = Number(arg.slice("--offset=".length));
+    } else if (arg === "--locales" && next) {
+      locale = parseLocale(next);
+      i += 1;
+    } else if (arg.startsWith("--locales=")) {
+      locale = parseLocale(arg.slice("--locales=".length));
     } else {
       throw new Error(`Unbekanntes Argument: ${arg}`);
     }
@@ -161,17 +195,18 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isInteger(offset) || offset < 0) {
     throw new Error("--offset muss eine ganze Zahl >= 0 sein");
   }
-  return { limit, offset, dryRun, help };
+  return { limit, offset, dryRun, help, locale };
 }
 
 function printHelp() {
-  console.log(`Batch-KI-Enrichment für species_profiles
+  console.log(`Batch-KI-Enrichment für Fruchtprofile
 
-  npx tsx scripts/enrich-species-profiles.ts --dry-run --limit 50
-  npx tsx scripts/enrich-species-profiles.ts --limit 50 --offset 0
+  npx tsx scripts/enrich-species-profiles.ts --dry-run --limit 10 --offset 0 --locales de
+  npx tsx scripts/enrich-species-profiles.ts --limit 50 --offset 0 --locales de
 
-  --limit     Anzahl Arten (Standard: 50)
-  --offset    Start in species, sortiert nach scientific_name
+  --limit     Anzahl Fruchtarten (Standard: 50)
+  --offset    Start in der Fruchtarten-Liste, sortiert nach scientific_name
+  --locales   Zielsprache: de (Standard) oder en
   --dry-run   Nur Terminal-Ausgabe, kein Schreibzugriff
 `);
 }
@@ -296,6 +331,9 @@ async function detectSchema(sb: SupabaseClient): Promise<SchemaCaps> {
     bestUse,
     prepTip,
     flavorNotes,
+    bestUseEn,
+    prepTipEn,
+    flavorNotesEn,
     needsReview,
     reviewStatus,
     enrichmentSource,
@@ -306,6 +344,9 @@ async function detectSchema(sb: SupabaseClient): Promise<SchemaCaps> {
     columnExists(sb, "best_use"),
     columnExists(sb, "prep_tip"),
     columnExists(sb, "flavor_notes"),
+    columnExists(sb, "best_use_en"),
+    columnExists(sb, "prep_tip_en"),
+    columnExists(sb, "flavor_notes_en"),
     columnExists(sb, "needs_review"),
     columnExists(sb, "review_status"),
     columnExists(sb, "enrichment_source"),
@@ -317,20 +358,31 @@ async function detectSchema(sb: SupabaseClient): Promise<SchemaCaps> {
     bestUse,
     prepTip,
     flavorNotes,
+    bestUseEn,
+    prepTipEn,
+    flavorNotesEn,
     needsReview,
     reviewStatus,
     enrichmentSource,
   };
 }
 
-function missingWriteColumns(schema: SchemaCaps): string[] {
+function missingWriteColumns(schema: SchemaCaps, locale: TargetLocale): string[] {
   const missing: string[] = [];
   if (!schema.curatedByTeam) missing.push("curated_by_team");
   if (!schema.freshRating) missing.push("fresh_rating");
   if (!schema.processedRating) missing.push("processed_rating");
-  if (!schema.bestUse) missing.push("best_use");
-  if (!schema.prepTip) missing.push("prep_tip");
-  if (!schema.flavorNotes) missing.push("flavor_notes");
+  if (locale === "de") {
+    if (!schema.bestUse) missing.push("best_use");
+    if (!schema.prepTip) missing.push("prep_tip");
+    if (!schema.flavorNotes) missing.push("flavor_notes");
+  } else {
+    if (!schema.bestUseEn) missing.push("best_use_en");
+    if (!schema.prepTipEn) missing.push("prep_tip_en");
+    if (!schema.flavorNotesEn) missing.push("flavor_notes_en");
+  }
+  if (!schema.needsReview) missing.push("needs_review");
+  if (!schema.enrichmentSource) missing.push("enrichment_source");
   return missing;
 }
 
@@ -342,10 +394,31 @@ function profileSelect(schema: SchemaCaps): string {
   if (schema.bestUse) fields.push("best_use");
   if (schema.prepTip) fields.push("prep_tip");
   if (schema.flavorNotes) fields.push("flavor_notes");
+  if (schema.bestUseEn) fields.push("best_use_en");
+  if (schema.prepTipEn) fields.push("prep_tip_en");
+  if (schema.flavorNotesEn) fields.push("flavor_notes_en");
   if (schema.needsReview) fields.push("needs_review");
   if (schema.reviewStatus) fields.push("review_status");
   if (schema.enrichmentSource) fields.push("enrichment_source");
   return fields.join(", ");
+}
+
+async function fetchAllRows<T>(
+  load: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await load(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const chunk = data ?? [];
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return rows;
 }
 
 async function loadInChunks<T>(
@@ -367,16 +440,41 @@ function hasRating(value: number | null | undefined): boolean {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isCompleteProfile(profile: ProfileRow | undefined, schema: SchemaCaps): boolean {
+function localeTexts(profile: ProfileRow | undefined, locale: TargetLocale) {
+  if (locale === "en") {
+    return {
+      best_use: profile?.best_use_en,
+      prep_tip: profile?.prep_tip_en,
+      flavor_notes: profile?.flavor_notes_en,
+    };
+  }
+  return {
+    best_use: profile?.best_use,
+    prep_tip: profile?.prep_tip,
+    flavor_notes: profile?.flavor_notes,
+  };
+}
+
+function isCompleteProfile(
+  profile: ProfileRow | undefined,
+  schema: SchemaCaps,
+  locale: TargetLocale,
+): boolean {
   if (!profile) return false;
   if (schema.freshRating && !hasRating(profile.fresh_rating)) return false;
   if (schema.processedRating && !hasRating(profile.processed_rating)) return false;
-  if (schema.bestUse && !hasText(profile.best_use)) return false;
-  if (schema.prepTip && !hasText(profile.prep_tip)) return false;
-  if (schema.flavorNotes && !hasText(profile.flavor_notes)) return false;
+  const texts = localeTexts(profile, locale);
+  if (!hasText(texts.best_use) || !hasText(texts.prep_tip) || !hasText(texts.flavor_notes)) {
+    return false;
+  }
   return TARGET_FIELDS.every((field) => {
     if (field === "fresh_rating") return schema.freshRating;
     if (field === "processed_rating") return schema.processedRating;
+    if (locale === "en") {
+      if (field === "best_use") return schema.bestUseEn;
+      if (field === "prep_tip") return schema.prepTipEn;
+      return schema.flavorNotesEn;
+    }
     if (field === "best_use") return schema.bestUse;
     if (field === "prep_tip") return schema.prepTip;
     return schema.flavorNotes;
@@ -391,7 +489,7 @@ function clampRating(value: unknown): number | null {
   return rounded;
 }
 
-function cleanGermanText(value: unknown, maxLen: number): string | null {
+function cleanProfileText(value: unknown, maxLen: number): string | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/\s+/g, " ").trim();
   if (!text) return null;
@@ -405,9 +503,9 @@ function parseDraft(payload: unknown): EnrichmentDraft {
   const row = payload as Record<string, unknown>;
   const fresh = clampRating(row.fresh_rating);
   const processed = clampRating(row.processed_rating);
-  const bestUse = cleanGermanText(row.best_use, 240);
-  const prepTip = cleanGermanText(row.prep_tip, 500);
-  const flavorNotes = cleanGermanText(row.flavor_notes, 500);
+  const bestUse = cleanProfileText(row.best_use, 240);
+  const prepTip = cleanProfileText(row.prep_tip, 500);
+  const flavorNotes = cleanProfileText(row.flavor_notes, 500);
   if (fresh == null || processed == null || !bestUse || !prepTip || !flavorNotes) {
     throw new Error("KI-Antwort unvollständig oder außerhalb der Skala 1-5");
   }
@@ -434,42 +532,68 @@ function extractJsonObject(text: string): unknown {
   }
 }
 
-function mergeDraft(profile: ProfileRow | undefined, draft: EnrichmentDraft): EnrichmentDraft {
+function mergeDraft(
+  profile: ProfileRow | undefined,
+  draft: EnrichmentDraft,
+  locale: TargetLocale,
+): EnrichmentDraft {
+  const texts = localeTexts(profile, locale);
   return {
     fresh_rating: hasRating(profile?.fresh_rating) ? Number(profile?.fresh_rating) : draft.fresh_rating,
     processed_rating: hasRating(profile?.processed_rating)
       ? Number(profile?.processed_rating)
       : draft.processed_rating,
-    best_use: hasText(profile?.best_use) ? String(profile?.best_use).trim() : draft.best_use,
-    prep_tip: hasText(profile?.prep_tip) ? String(profile?.prep_tip).trim() : draft.prep_tip,
-    flavor_notes: hasText(profile?.flavor_notes)
-      ? String(profile?.flavor_notes).trim()
+    best_use: hasText(texts.best_use) ? String(texts.best_use).trim() : draft.best_use,
+    prep_tip: hasText(texts.prep_tip) ? String(texts.prep_tip).trim() : draft.prep_tip,
+    flavor_notes: hasText(texts.flavor_notes)
+      ? String(texts.flavor_notes).trim()
       : draft.flavor_notes,
   };
 }
 
 function buildWritePayload(
   speciesId: string,
+  profile: ProfileRow | undefined,
   draft: EnrichmentDraft,
   schema: SchemaCaps,
   ai: AiConfig,
+  locale: TargetLocale,
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = { species_id: speciesId };
-  if (schema.freshRating) payload.fresh_rating = draft.fresh_rating;
-  if (schema.processedRating) payload.processed_rating = draft.processed_rating;
-  if (schema.bestUse) payload.best_use = draft.best_use;
-  if (schema.prepTip) payload.prep_tip = draft.prep_tip;
-  if (schema.flavorNotes) payload.flavor_notes = draft.flavor_notes;
+  const texts = localeTexts(profile, locale);
+  if (schema.freshRating && !hasRating(profile?.fresh_rating)) {
+    payload.fresh_rating = draft.fresh_rating;
+  }
+  if (schema.processedRating && !hasRating(profile?.processed_rating)) {
+    payload.processed_rating = draft.processed_rating;
+  }
+  if (locale === "de") {
+    if (schema.bestUse && !hasText(texts.best_use)) payload.best_use = draft.best_use;
+    if (schema.prepTip && !hasText(texts.prep_tip)) payload.prep_tip = draft.prep_tip;
+    if (schema.flavorNotes && !hasText(texts.flavor_notes)) {
+      payload.flavor_notes = draft.flavor_notes;
+    }
+  } else {
+    if (schema.bestUseEn && !hasText(texts.best_use)) payload.best_use_en = draft.best_use;
+    if (schema.prepTipEn && !hasText(texts.prep_tip)) payload.prep_tip_en = draft.prep_tip;
+    if (schema.flavorNotesEn && !hasText(texts.flavor_notes)) {
+      payload.flavor_notes_en = draft.flavor_notes;
+    }
+  }
   if (schema.needsReview) payload.needs_review = true;
   if (schema.reviewStatus) payload.review_status = "needs_review";
-  if (schema.enrichmentSource) payload.enrichment_source = `ai:${ai.provider}:${ai.model}`;
+  if (schema.enrichmentSource) {
+    payload.enrichment_source = `ai:${ai.provider}:${ai.model}:${locale}`;
+  }
   return payload;
 }
 
 async function generateDraft(
   ai: AiConfig,
   context: Record<string, unknown>,
+  locale: TargetLocale,
 ): Promise<EnrichmentDraft> {
+  const german = locale === "de";
   const response = await fetchWithRetry(`${ai.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
@@ -484,26 +608,38 @@ async function generateDraft(
       messages: [
         {
           role: "system",
-          content:
-            "Du bist Botanikerin für essbare Früchte. Antworte nur mit JSON. " +
-            "fresh_rating und processed_rating sind ganze Zahlen von 1 bis 5. " +
-            "best_use, prep_tip und flavor_notes schreibst du auf Deutsch, knapp und sachlich. " +
-            "Keine erfundenen Studien, keine medizinischen Heilversprechen.",
+          content: german
+            ? "Du bist Botanikerin für essbare Früchte. Antworte nur mit JSON. " +
+              "fresh_rating und processed_rating sind ganze Zahlen von 1 bis 5. " +
+              "best_use, prep_tip und flavor_notes schreibst du auf Deutsch, knapp und sachlich. " +
+              "Keine erfundenen Studien, keine medizinischen Heilversprechen."
+            : "You are a botanist for edible fruits. Reply only with JSON. " +
+              "fresh_rating and processed_rating are integers from 1 to 5. " +
+              "Write best_use, prep_tip and flavor_notes in English, concise and factual. " +
+              "No invented studies, no medical cure claims.",
         },
         {
           role: "user",
           content: JSON.stringify({
-            aufgabe:
-              "Erzeuge einen Review-Entwurf für das Fruchtprofil. " +
-              "1 = kaum geeignet, 5 = sehr gut geeignet.",
-            felder: {
-              fresh_rating: "Eignung zum Frischverzehr",
-              processed_rating: "Eignung zur Verarbeitung",
-              best_use: "beste Verwendung, ein kurzer deutscher Satz oder Stichwort",
-              prep_tip: "kurzer Zubereitungshinweis",
-              flavor_notes: "Geschmack, Textur, typische Aromen",
-            },
-            art: context,
+            task: german
+              ? "Erzeuge einen Review-Entwurf für das Fruchtprofil. 1 = kaum geeignet, 5 = sehr gut geeignet."
+              : "Create a review draft for the fruit profile. 1 = barely suitable, 5 = very suitable.",
+            fields: german
+              ? {
+                  fresh_rating: "Eignung zum Frischverzehr",
+                  processed_rating: "Eignung zur Verarbeitung",
+                  best_use: "beste Verwendung, ein kurzer deutscher Satz oder Stichwort",
+                  prep_tip: "kurzer Zubereitungshinweis",
+                  flavor_notes: "Geschmack, Textur, typische Aromen",
+                }
+              : {
+                  fresh_rating: "suitability for fresh eating",
+                  processed_rating: "suitability for processing",
+                  best_use: "best use, a short English phrase",
+                  prep_tip: "short preparation tip",
+                  flavor_notes: "taste, texture, typical aromas",
+                },
+            species: context,
           }),
         },
       ],
@@ -523,20 +659,42 @@ async function generateDraft(
   return parseDraft(extractJsonObject(content));
 }
 
-async function loadSpeciesPage(
-  sb: SupabaseClient,
-  options: CliOptions,
-): Promise<SpeciesRow[]> {
-  const from = options.offset;
-  const to = options.offset + options.limit - 1;
-  const { data, error } = await sb
-    .from("species")
-    .select("id, scientific_name, authorship, description, genus_id")
-    .order("scientific_name", { ascending: true })
-    .order("id", { ascending: true })
-    .range(from, to);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as SpeciesRow[];
+async function loadFruitTargets(sb: SupabaseClient): Promise<SpeciesRow[]> {
+  const profiles = await fetchAllRows<{ species_id: string }>((from, to) =>
+    sb
+      .from("species_profiles")
+      .select("species_id")
+      .contains("used_parts", ["fruit"])
+      .order("species_id", { ascending: true })
+      .range(from, to),
+  );
+
+  const ids = profiles.map((row) => row.species_id);
+  const species: SpeciesRow[] = [];
+  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
+    const chunk = ids.slice(i, i + ID_IN_CHUNK);
+    const { data, error } = await sb
+      .from("species")
+      .select("id, scientific_name, authorship, description, genus_id, is_accepted")
+      .in("id", chunk)
+      .eq("is_accepted", true);
+    if (error) throw new Error(`Arten laden fehlgeschlagen: ${error.message}`);
+    for (const row of data ?? []) {
+      species.push({
+        id: row.id as string,
+        scientific_name: row.scientific_name as string,
+        authorship: (row.authorship as string | null) ?? null,
+        description: (row.description as string | null) ?? null,
+        genus_id: row.genus_id as string,
+      });
+    }
+  }
+
+  species.sort(
+    (a, b) =>
+      a.scientific_name.localeCompare(b.scientific_name, "en") || a.id.localeCompare(b.id),
+  );
+  return species;
 }
 
 async function loadProfiles(
@@ -609,20 +767,24 @@ async function main() {
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
   const schema = await detectSchema(sb);
-  const missing = missingWriteColumns(schema);
+  const missing = missingWriteColumns(schema, options.locale);
   if (missing.length > 0) {
-    const message =
-      `species_profiles fehlen Spalten: ${missing.join(", ")}. ` +
-      "Bitte supabase/migrations/008_species_profiles_ai_enrichment.sql anwenden.";
+    const migrationHint =
+      options.locale === "en"
+        ? "Englische Profilspalten fehlen noch; zuerst de anreichern, danach die EN-Migration anwenden."
+        : "Bitte supabase/migrations/008_species_profiles_ai_enrichment.sql anwenden.";
+    const message = `species_profiles fehlen Spalten: ${missing.join(", ")}. ${migrationHint}`;
     if (!options.dryRun) throw new Error(message);
     console.warn(message);
   }
 
   const ai = resolveAiConfig();
-  const species = await loadSpeciesPage(sb, options);
+  const targets = await loadFruitTargets(sb);
+  const species = targets.slice(options.offset, options.offset + options.limit);
   console.log(
-    `${options.dryRun ? "Dry-run" : "Schreiben"} · ${species.length} Arten · ` +
-      `offset ${options.offset} · limit ${options.limit} · Modell ${ai.provider}:${ai.model}`,
+    `${options.dryRun ? "Dry-run" : "Schreiben"} · ${species.length} von ${targets.length} Fruchtarten · ` +
+      `offset ${options.offset} · limit ${options.limit} · Sprache ${options.locale} · ` +
+      `Modell ${ai.provider}:${ai.model}`,
   );
 
   if (species.length === 0) {
@@ -684,7 +846,7 @@ async function main() {
       console.log(`skip curated · ${row.scientific_name}`);
       continue;
     }
-    if (isCompleteProfile(profile, schema)) {
+    if (isCompleteProfile(profile, schema, options.locale)) {
       skippedComplete += 1;
       console.log(`skip complete · ${row.scientific_name}`);
       continue;
@@ -694,32 +856,44 @@ async function main() {
     const family = genus ? familyById.get(genus.family_id) : undefined;
     const names = namesBySpecies.get(row.id) ?? [];
     try {
-      const draft = await generateDraft(ai, {
-        scientific_name: row.scientific_name,
-        authorship: row.authorship,
-        description: row.description,
-        genus: genus?.scientific_name ?? null,
-        family: family?.scientific_name ?? null,
-        family_de: family?.name_de ?? null,
-        vernacular_names: names.map((item) => ({
-          name: item.name,
-          language_code: item.language_code,
-          is_preferred: item.is_preferred,
-        })),
-        tastes: profile?.tastes ?? [],
-        uses: profile?.uses ?? [],
-        used_parts: profile?.used_parts ?? [],
-        unique_feature: profile?.unique_feature ?? null,
-        existing: {
-          fresh_rating: profile?.fresh_rating ?? null,
-          processed_rating: profile?.processed_rating ?? null,
-          best_use: profile?.best_use ?? null,
-          prep_tip: profile?.prep_tip ?? null,
-          flavor_notes: profile?.flavor_notes ?? null,
+      const existingTexts = localeTexts(profile, options.locale);
+      const draft = await generateDraft(
+        ai,
+        {
+          scientific_name: row.scientific_name,
+          authorship: row.authorship,
+          description: row.description,
+          genus: genus?.scientific_name ?? null,
+          family: family?.scientific_name ?? null,
+          family_de: family?.name_de ?? null,
+          vernacular_names: names.map((item) => ({
+            name: item.name,
+            language_code: item.language_code,
+            is_preferred: item.is_preferred,
+          })),
+          tastes: profile?.tastes ?? [],
+          uses: profile?.uses ?? [],
+          used_parts: profile?.used_parts ?? [],
+          unique_feature: profile?.unique_feature ?? null,
+          existing: {
+            fresh_rating: profile?.fresh_rating ?? null,
+            processed_rating: profile?.processed_rating ?? null,
+            best_use: existingTexts.best_use ?? null,
+            prep_tip: existingTexts.prep_tip ?? null,
+            flavor_notes: existingTexts.flavor_notes ?? null,
+          },
         },
-      });
-      const merged = mergeDraft(profile, draft);
-      const payload = buildWritePayload(row.id, merged, schema, ai);
+        options.locale,
+      );
+      const merged = mergeDraft(profile, draft, options.locale);
+      const payload = buildWritePayload(
+        row.id,
+        profile,
+        merged,
+        schema,
+        ai,
+        options.locale,
+      );
       drafted += 1;
       console.log(
         `${options.dryRun ? "würde schreiben" : "entwurf"} · ${row.scientific_name}\n` +
@@ -734,7 +908,23 @@ async function main() {
           console.log(`skip curated · ${row.scientific_name}`);
           continue;
         }
-        await writeProfile(sb, row.id, payload, Boolean(profile));
+        const freshProfiles = await loadProfiles(sb, [row.id], schema);
+        const freshProfile = freshProfiles.get(row.id);
+        if (freshProfile?.curated_by_team === true) {
+          skippedCurated += 1;
+          console.log(`skip curated · ${row.scientific_name}`);
+          continue;
+        }
+        const liveMerged = mergeDraft(freshProfile, draft, options.locale);
+        const livePayload = buildWritePayload(
+          row.id,
+          freshProfile,
+          liveMerged,
+          schema,
+          ai,
+          options.locale,
+        );
+        await writeProfile(sb, row.id, livePayload, Boolean(freshProfile ?? profile));
         written += 1;
       }
     } catch (err) {
