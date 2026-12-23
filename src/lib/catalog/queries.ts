@@ -2993,6 +2993,7 @@ export async function identifyCatalogMatches(
   queryText: string,
   scope: FoodScope,
   client?: SupabaseClient | null,
+  locale: string = DEFAULT_BOOK_LANGUAGE,
 ): Promise<
   {
     id: string;
@@ -3013,6 +3014,8 @@ export async function identifyCatalogMatches(
       search: { query: q, filters: {} },
       page: 1,
       pageSize: 8,
+      locale,
+      language: locale,
     },
     client,
   );

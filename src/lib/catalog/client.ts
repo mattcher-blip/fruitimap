@@ -106,6 +106,7 @@ export async function fetchCatalogSpots(params: {
 export async function fetchIdentify(params: {
   q: string;
   scope: FoodScope;
+  locale?: string;
 }): Promise<{
   source: string;
   label: string;
@@ -123,6 +124,7 @@ export async function fetchIdentify(params: {
   const qs = new URLSearchParams({
     q: params.q,
     scope: params.scope,
+    locale: params.locale ?? DEFAULT_BOOK_LANGUAGE,
   });
   return getJson(`/api/catalog/identify?${qs.toString()}`);
 }

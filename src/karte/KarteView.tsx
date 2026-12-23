@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { readMapFromBook } from "@/frucht-buch/book-storage";
+import { useAppLocale } from "@/lib/use-app-locale";
 import { fetchCatalogSearch, fetchCatalogSpots, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, parseFoodScope, type FoodScope } from "@/lib/catalog/scope";
 import type { CatalogSpot } from "@/lib/catalog/types";
@@ -55,6 +56,7 @@ export function KarteView() {
   const focusSpecies = params.get("species");
   const headerQuery = params.get("q") ?? "";
   const fromBook = params.get("from") === "book";
+  const language = useAppLocale();
 
   const [search, setSearch] = useState<SearchState>(() => ({
     ...emptySearchState(),
@@ -120,6 +122,7 @@ export function KarteView() {
             search: nextSearch,
             page: 1,
             pageSize: 120,
+            language,
           });
           const speciesId =
             focusSpecies ||
@@ -148,7 +151,7 @@ export function KarteView() {
         }
       });
     },
-    [focusSpecies],
+    [focusSpecies, language],
   );
 
   useEffect(() => {

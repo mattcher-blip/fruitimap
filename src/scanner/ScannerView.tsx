@@ -14,6 +14,7 @@ import {
   type ScanResult,
 } from "@/lib/scanner";
 import type { SpeciesSteckbrief } from "@/lib/species";
+import { useAppLocale } from "@/lib/use-app-locale";
 import styles from "./scanner.module.css";
 
 export function ScannerView() {
@@ -30,6 +31,7 @@ export function ScannerView() {
   const [allCount, setAllCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const language = useAppLocale();
 
   const visibleMatches = useMemo(() => {
     if (!result) return [];
@@ -65,7 +67,7 @@ export function ScannerView() {
       return;
     }
     let cancelled = false;
-    fetchSteckbrief(selected.speciesId, { includeMeta: false })
+    fetchSteckbrief(selected.speciesId, { locale: language, includeMeta: false })
       .then((res) => {
         if (!cancelled) setSteckbrief(res.data);
       })
@@ -75,13 +77,13 @@ export function ScannerView() {
     return () => {
       cancelled = true;
     };
-  }, [selected?.speciesId]);
+  }, [selected?.speciesId, language]);
 
   function runIdentify(q: string, source: ScanResult["source"], label: string) {
     startTransition(async () => {
       setError(null);
       try {
-        const live = await fetchIdentify({ q, scope });
+        const live = await fetchIdentify({ q, scope, locale: language });
         const next: ScanResult = {
           source,
           label,

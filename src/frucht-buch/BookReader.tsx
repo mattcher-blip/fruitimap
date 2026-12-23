@@ -37,6 +37,7 @@ import {
 } from "@/lib/book-pages";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
+import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
 import { ArtSteckbrief } from "./ArtSteckbrief";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
@@ -336,7 +337,7 @@ export function BookReader({
 
   useEffect(() => {
     setBookmark(readBookmark());
-    setStream(readBookStreamState());
+    setStream({ ...readBookStreamState(), language: readAppLocale() });
     listWishlist()
       .then((rows) => setWishlistIds([...new Set(rows.map((row) => row.species_id))]))
       .catch(() => setWishlistIds([]));
@@ -355,9 +356,16 @@ export function BookReader({
       applyBookTheme(nextTheme);
     });
     const stopFilters = subscribeBookFilters(() => setFiltersOpen((open) => !open));
+    const stopLocale = subscribeAppLocale((locale) => {
+      cache.current.clear();
+      setStream((prev) =>
+        prev.language === locale ? prev : { ...prev, language: locale },
+      );
+    });
     return () => {
       stopTheme();
       stopFilters();
+      stopLocale();
     };
   }, []);
 
@@ -432,6 +440,26 @@ export function BookReader({
       window.clearTimeout(handle);
     };
   }, [streamReady, stream, effectiveSearch]);
+
+  useEffect(() => {
+    if (!streamReady) return;
+    const leafId = currentIdRef.current;
+    if (!leafId || isGenusOutlookId(leafId)) return;
+    let cancelled = false;
+    fetchSteckbrief(leafId, { locale: stream.language, includeMeta: false })
+      .then((result) => {
+        if (cancelled) return;
+        setCurrent((prevLeaf) =>
+          prevLeaf.kind === "species" && prevLeaf.id === leafId
+            ? { ...prevLeaf, data: result.data }
+            : prevLeaf,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [stream.language, streamReady]);
 
   useEffect(() => {
     let cancelled = false;

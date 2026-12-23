@@ -15,6 +15,8 @@ import {
 } from "@/lib/species";
 import type { FruitSpot } from "@/lib/spots";
 import { WishlistEditor } from "@/components/WishlistEditor";
+import { pickVernacularName } from "@/lib/book-sort";
+import { useAppLocale } from "@/lib/use-app-locale";
 import styles from "./SpotDetailModal.module.css";
 
 type SpotDetailModalProps = {
@@ -25,13 +27,13 @@ type SpotDetailModalProps = {
 
 type Chip = { label: string; color: string; text: string };
 
-function preferredGermanName(steckbrief: SpeciesSteckbrief | undefined, fallback: string) {
-  const de = steckbrief?.vernacular_names.find(
-    (v) => v.language_code === "de" && v.is_preferred,
-  );
-  if (de?.name) return de.name;
-  const anyDe = steckbrief?.vernacular_names.find((v) => v.language_code === "de");
-  return anyDe?.name ?? fallback;
+function preferredLocalizedName(
+  steckbrief: SpeciesSteckbrief | undefined,
+  fallback: string,
+  language: string,
+) {
+  const picked = pickVernacularName(steckbrief?.vernacular_names ?? [], language);
+  return picked || fallback;
 }
 
 function formatSize(profile: SpeciesSteckbrief["profile"]): string | null {
@@ -166,6 +168,7 @@ export function SpotDetailModal({
   onClose,
   onShowOnMap,
 }: SpotDetailModalProps) {
+  const language = useAppLocale();
   if (!spot) return null;
 
   const steckbrief = spot.speciesId
@@ -173,7 +176,7 @@ export function SpotDetailModal({
     : undefined;
   const genus = steckbrief?.genus.scientific_name;
   const speciesId = spot.speciesId;
-  const commonName = preferredGermanName(steckbrief, spot.label);
+  const commonName = preferredLocalizedName(steckbrief, spot.label, language);
   const botanical =
     steckbrief?.species.scientific_name ?? spot.speciesName ?? "—";
   const barColor = resolveFruitColorBar(steckbrief?.profile.colors);

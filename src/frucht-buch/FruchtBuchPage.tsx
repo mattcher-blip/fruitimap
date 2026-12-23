@@ -12,6 +12,7 @@ import type { CatalogSearchResult, SpeciesListItem, TraitCoverage } from "@/lib/
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
 import { listWishlist } from "@/lib/wishlist";
+import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
 import { SpeciesCard } from "./SpeciesCard";
 import { BookCover } from "./BookCover";
 import { BookFrontMatter } from "./BookFrontMatter";
@@ -176,7 +177,7 @@ export function FruchtBuchPage() {
     setBookmarkOnly(stored.bookmarkOnly);
     setWishlistOnly(stored.wishlistOnly);
     setSort(stored.sort);
-    setLanguage(stored.language);
+    setLanguage(readAppLocale());
     setStreamHydrated(true);
     listWishlist()
       .then((rows) => {
@@ -184,6 +185,8 @@ export function FruchtBuchPage() {
       })
       .catch(() => setWishlistIds([]));
   }, []);
+
+  useEffect(() => subscribeAppLocale(setLanguage), []);
 
   useEffect(() => {
     loadCounts();
@@ -390,7 +393,7 @@ export function FruchtBuchPage() {
         <BookCatalogBar
           sort={sort}
           search={search}
-          language="de"
+          language={language}
           onSearchChange={(next) => {
             setSearch(next);
             setPage(1);

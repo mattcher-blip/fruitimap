@@ -19,6 +19,18 @@ export const SEARCH_LOCALES = [
 ] as const;
 export type SearchLocale = (typeof SEARCH_LOCALES)[number];
 
+/** Sprachen im Header-Umschalter, Teilmenge von SEARCH_LOCALES. */
+export const HEADER_LOCALES = [
+  "de",
+  "en",
+  "es",
+  "pt",
+  "fr",
+  "it",
+  "ja",
+] as const satisfies readonly SearchLocale[];
+export type HeaderLocale = (typeof HEADER_LOCALES)[number];
+
 const LANGUAGE_ALIASES: Record<string, SearchLocale> = {
   de: "de",
   deu: "de",

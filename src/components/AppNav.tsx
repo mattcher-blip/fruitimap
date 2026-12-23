@@ -10,7 +10,9 @@ import {
 } from "react";
 import { BookFilterButton } from "./BookFilterButton";
 import { BookThemeToggle } from "./BookThemeToggle";
+import { LanguageSwitcherGate } from "./LanguageSwitcherGate";
 import { VernacularSuggestField } from "./VernacularSuggestField";
+import { useAppLocale } from "@/lib/use-app-locale";
 import styles from "./AppNav.module.css";
 
 function FruitSignet({ className }: { className?: string }) {
@@ -39,6 +41,7 @@ function HeaderSearch() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const language = useAppLocale();
   const [pending, startTransition] = useTransition();
   const urlQ = searchParams.get("q") ?? "";
   const [value, setValue] = useState(urlQ);
@@ -71,6 +74,7 @@ function HeaderSearch() {
       </span>
       <VernacularSuggestField
         value={value}
+        language={language}
         tone="header"
         allLanguages
         ariaLabel="Suche nach Arten und Trivialnamen"
@@ -128,6 +132,7 @@ export function AppNav() {
           <Suspense fallback={null}>
             <HeaderSearchGate />
           </Suspense>
+          <LanguageSwitcherGate />
           <BookThemeToggle />
           <Suspense fallback={null}>
             <BookFilterButton />

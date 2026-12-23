@@ -5,7 +5,7 @@ import { FruitModal, preferredGermanName } from "@/components/FruitModal";
 import { PhotoPlaceholder } from "@/frucht-buch/PhotoPlaceholder";
 import { fetchSteckbrief } from "@/lib/catalog/client";
 import { fruitMediaDisplayUrl, pickFruitPlate } from "@/lib/fruit-media";
-import { readBookStreamState } from "@/frucht-buch/book-storage";
+import { useAppLocale } from "@/lib/use-app-locale";
 import { getSteckbriefById, type SpeciesSteckbrief } from "@/lib/species";
 import {
   WISH_SORT_LABELS,
@@ -58,6 +58,11 @@ export function WunschlisteView() {
   const [openWish, setOpenWish] = useState<{ speciesId: string; wishId: string } | null>(
     null,
   );
+  const language = useAppLocale();
+
+  useEffect(() => {
+    setCatalog({});
+  }, [language]);
 
   const reload = useCallback(async () => {
     setItems(await listWishlist());
@@ -84,7 +89,7 @@ export function WunschlisteView() {
       missing.map(async (speciesId) => {
         try {
           const result = await fetchSteckbrief(speciesId, {
-            locale: readBookStreamState().language,
+            locale: language,
             includeMeta: false,
           });
           return [speciesId, result.data] as const;
@@ -103,7 +108,7 @@ export function WunschlisteView() {
     return () => {
       cancelled = true;
     };
-  }, [catalog, items]);
+  }, [catalog, items, language]);
 
   const entries = useMemo<ShelfEntry[]>(() => {
     const mapped = items.map((item) => {
@@ -116,7 +121,7 @@ export function WunschlisteView() {
         germanName: preferredGermanName(
           steckbrief ?? undefined,
           scientificName,
-          readBookStreamState().language,
+          language,
         ),
         photoUrl: steckbrief
           ? fruitMediaDisplayUrl(pickFruitPlate(steckbrief.media)?.url, "thumb")
@@ -134,7 +139,7 @@ export function WunschlisteView() {
     return sorted
       .map((item) => mapped.find((entry) => entry.item.id === item.id))
       .filter((entry): entry is ShelfEntry => Boolean(entry));
-  }, [catalog, items, sort]);
+  }, [catalog, items, sort, language]);
 
   const emptySlots = Math.max(
     0,

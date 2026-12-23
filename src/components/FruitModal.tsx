@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { fetchSteckbrief } from "@/lib/catalog/client";
 import { pickFruitPlate } from "@/lib/fruit-media";
 import { pickVernacularName } from "@/lib/book-sort";
-import { readBookStreamState } from "@/frucht-buch/book-storage";
+import { useAppLocale } from "@/lib/use-app-locale";
 import { getSteckbriefById, type SpeciesSteckbrief } from "@/lib/species";
 import { PhotoPlaceholder } from "@/frucht-buch/PhotoPlaceholder";
 import { WishlistEditor } from "./WishlistEditor";
@@ -38,13 +38,13 @@ export function FruitModal({
   );
   const [photoFailed, setPhotoFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const language = useAppLocale();
 
   useEffect(() => {
     let cancelled = false;
     setPhotoFailed(false);
     setError(null);
-    const locale = readBookStreamState().language;
-    void fetchSteckbrief(speciesId, { locale, includeMeta: false })
+    void fetchSteckbrief(speciesId, { locale: language, includeMeta: false })
       .then((result) => {
         if (!cancelled) setData(result.data);
       })
@@ -57,7 +57,7 @@ export function FruitModal({
     return () => {
       cancelled = true;
     };
-  }, [speciesId]);
+  }, [speciesId, language]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -71,7 +71,7 @@ export function FruitModal({
   const german = preferredGermanName(
     data ?? undefined,
     scientific,
-    typeof window === "undefined" ? "de" : readBookStreamState().language,
+    language,
   );
   const plate = data ? pickFruitPlate(data.media) : null;
   const showPhoto = Boolean(plate?.url) && !photoFailed;
