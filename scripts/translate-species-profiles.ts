@@ -1,0 +1,900 @@
+/**
+ * Übersetzt die deutschen Master-Texte aus species_profiles.
+ * Schreibt nur fehlende oder per source_hash veraltete Übersetzungen.
+ *
+ *   npx tsx scripts/translate-species-profiles.ts --dry-run --locales en,pt --species "Plinia edulis,Abrus precatorius,Abelmoschus esculentus"
+ *   npx tsx scripts/translate-species-profiles.ts --limit 50 --offset 0 --locales en
+ *
+ * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+ *      OPENAI_API_KEY oder XAI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY
+ */
+
+import { createHash } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const DEFAULT_LIMIT = 50;
+const DEFAULT_OPENAI_MODEL = "gpt-4o";
+const AI_SLEEP_MS = 700;
+const MAX_FETCH_ATTEMPTS = 6;
+const ID_IN_CHUNK = 50;
+const FETCH_TIMEOUT_MS = 90_000;
+const USER_AGENT = "Fruitimap/0.1 (species-profile translation; educational catalog)";
+const HASH_VERSION = "v1";
+
+const SOURCE_FIELDS = [
+  "best_use",
+  "prep_tip",
+  "flavor_notes",
+  "pairings_notes",
+  "pollination_notes",
+  "care_notes",
+] as const;
+type SourceField = (typeof SOURCE_FIELDS)[number];
+
+const TARGET_LOCALES = ["en", "es", "pt", "fr", "it", "ja"] as const;
+type TargetLocale = (typeof TARGET_LOCALES)[number];
+
+type CliOptions = {
+  limit: number;
+  offset: number;
+  dryRun: boolean;
+  help: boolean;
+  locales: TargetLocale[];
+  model: string | null;
+  speciesNames: string[];
+};
+
+type SpeciesRow = {
+  id: string;
+  scientific_name: string;
+};
+
+type ProfileRow = {
+  species_id: string;
+  best_use: string | null;
+  prep_tip: string | null;
+  flavor_notes: string | null;
+  pairings_notes: string | null;
+  pollination_notes: string | null;
+  care_notes: string | null;
+};
+
+type TranslationRow = {
+  species_id: string;
+  locale: string;
+  source_hash: string | null;
+  best_use: string | null;
+  prep_tip: string | null;
+  flavor_notes: string | null;
+  pairings_notes: string | null;
+  pollination_notes: string | null;
+  care_notes: string | null;
+};
+
+type VernacularRow = {
+  species_id: string;
+  name: string;
+  language_code: string;
+  is_preferred: boolean;
+};
+
+type TranslationDraft = Record<SourceField, string>;
+
+type AiConfig = {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  provider: string;
+};
+
+type GlossaryEntry = {
+  de: string;
+  values: Record<TargetLocale, string>;
+};
+
+const GLOSSARY: GlossaryEntry[] = [
+  {
+    de: "giftig",
+    values: {
+      en: "toxic",
+      es: "tóxico",
+      pt: "tóxico",
+      fr: "toxique",
+      it: "tossico",
+      ja: "有毒",
+    },
+  },
+  {
+    de: "hochgiftig",
+    values: {
+      en: "highly toxic",
+      es: "altamente tóxico",
+      pt: "altamente tóxico",
+      fr: "hautement toxique",
+      it: "altamente tossico",
+      ja: "猛毒",
+    },
+  },
+  {
+    de: "nicht verzehren",
+    values: {
+      en: "do not eat",
+      es: "no consumir",
+      pt: "não consumir",
+      fr: "ne pas consommer",
+      it: "non consumare",
+      ja: "食べないでください",
+    },
+  },
+  {
+    de: "lebensgefährlich",
+    values: {
+      en: "life-threatening",
+      es: "potencialmente mortal",
+      pt: "potencialmente fatal",
+      fr: "potentiellement mortel",
+      it: "potenzialmente letale",
+      ja: "生命に危険",
+    },
+  },
+  {
+    de: "selbstfruchtbar",
+    values: {
+      en: "self-fertile",
+      es: "autofértil",
+      pt: "autofértil",
+      fr: "autofertile",
+      it: "autofertile",
+      ja: "自家結実性",
+    },
+  },
+  {
+    de: "Befruchter",
+    values: {
+      en: "pollinizer",
+      es: "polinizador",
+      pt: "polinizador",
+      fr: "pollinisateur",
+      it: "impollinatore",
+      ja: "受粉樹",
+    },
+  },
+];
+
+const WARNING_RULES: {
+  id: string;
+  source: RegExp;
+  target: Record<TargetLocale, RegExp>;
+}[] = [
+  {
+    id: "hochgiftig",
+    source: /hochgiftig|lebensgefährlich/i,
+    target: {
+      en: /highly toxic|deadly|lethal|life-threatening/i,
+      es: /altamente t[oó]xic|mortal|letal/i,
+      pt: /altamente t[oó]xic|extremamente t[oó]xic|fatal|letal|mortal/i,
+      fr: /hautement toxique|mortel|l[ée]tal/i,
+      it: /altamente tossic|letale|mortale/i,
+      ja: /猛毒|致命|生命に危険/,
+    },
+  },
+  {
+    id: "giftig",
+    source: /giftig|toxisch/i,
+    target: {
+      en: /toxic|poison/i,
+      es: /t[oó]xic|veneno/i,
+      pt: /t[oó]xic|venen/i,
+      fr: /toxique|poison|v[ée]n[ée]n/i,
+      it: /tossic|velen/i,
+      ja: /有毒|毒/,
+    },
+  },
+  {
+    id: "nicht-verzehren",
+    source:
+      /nicht (verzehren|essen|verzehrt)|kein verzehr|nicht (zum|für den) verzehr|verzehr.{0,40}vermeiden|nicht essbar|nicht für den menschlichen konsum/i,
+    target: {
+      en: /do not eat|do not consume|should not be (eaten|consumed)|must not be (eaten|consumed)|not (suitable|intended|fit) for (consumption|eating)|not (for consumption|edible)|inedible|never be (eaten|consumed)/i,
+      es: /no (consumir|comer|debe(n)? (consumirse|comerse))|no apto para (el )?consumo|no (es|son) comestible/i,
+      pt: /n[aã]o (consumir|comer|deve(m)? ser (consumid|comid))|n[aã]o (é|são|e) adequad[oa]s? para (o )?consumo|n[aã]o comest[ií]ve(l|is)|impr[oó]pri[oa]s? para (o )?consumo/i,
+      fr: /ne pas (consommer|manger)|ne doivent? pas être (consomm|mang)|non comestible|impropre [àa] la consommation/i,
+      it: /non (consumare|mangiare|deve essere consumat)|non commestibile|non adatto al consumo/i,
+      ja: /食べない|食用ではない|摂取しない|食用に適さない/,
+    },
+  },
+];
+
+const GAP_SOURCE =
+  /keine gesicherten|nicht (bekannt|gesichert|dokumentiert)|unklar|wissenslücke|wenig bekannt|keine spezifischen/i;
+const GAP_TARGET: Record<TargetLocale, RegExp> = {
+  en: /no reliable|no confirmed|no certain|not (known|documented|confirmed|certain|established)|unknown|unclear|knowledge gap|little (is )?known|no specific|no information/i,
+  es: /no (hay|existen) (informaci[oó]n|datos)|desconocid|no documentad|poco conocid|no est[aá] clar|no se sabe|no est[aá] confirmad/i,
+  pt: /n[aã]o (h[aá]|existem) (informa[cç][oõ]es|dados)|desconhecid|n[aã]o documentad|pouco conhecid|n[aã]o est[aá] clar|n[aã]o se sabe|n[aã]o (é|e) certo|n[aã]o (est[aá] )?confirmad|n[aã]o h[aá] certeza|incert/i,
+  fr: /pas d['’]informations? (fiables|s[uû]res)|inconnu|non document|peu connu|pas clair|n['’]est pas (certain|confirm)/i,
+  it: /nessuna informazione|sconosciut|non documentat|poco not|non [eè] chiar|non [eè] certo/i,
+  ja: /確かな情報はな|不明|知られていな|記録がな|確かではな/,
+};
+
+function loadEnvFiles() {
+  for (const name of [".env.local", ".env"]) {
+    const file = resolve(process.cwd(), name);
+    if (!existsSync(file)) continue;
+    for (const raw of readFileSync(file, "utf8").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let value = line.slice(eq + 1).trim();
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      if (!process.env[key]) process.env[key] = value;
+    }
+  }
+}
+
+function parseLocales(raw: string): TargetLocale[] {
+  const parts = raw
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    throw new Error("--locales braucht mindestens eine Sprache: en, es, pt, fr, it, ja");
+  }
+  const locales: TargetLocale[] = [];
+  for (const part of parts) {
+    if (part === "de") {
+      throw new Error("Deutsch ist der Master und wird nicht übersetzt");
+    }
+    if (!TARGET_LOCALES.includes(part as TargetLocale)) {
+      throw new Error(`--locales enthält unbekannte Sprache "${part}"`);
+    }
+    if (!locales.includes(part as TargetLocale)) locales.push(part as TargetLocale);
+  }
+  return locales;
+}
+
+function parseArgs(argv: string[]): CliOptions {
+  let limit = DEFAULT_LIMIT;
+  let offset = 0;
+  let dryRun = false;
+  let help = false;
+  let locales: TargetLocale[] = ["en"];
+  let model: string | null = null;
+  const speciesNames: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const next = argv[i + 1];
+    if (arg === "--help" || arg === "-h") {
+      help = true;
+    } else if (arg === "--dry-run") {
+      dryRun = true;
+    } else if (arg === "--limit" && next) {
+      limit = Number(next);
+      i += 1;
+    } else if (arg.startsWith("--limit=")) {
+      limit = Number(arg.slice("--limit=".length));
+    } else if (arg === "--offset" && next) {
+      offset = Number(next);
+      i += 1;
+    } else if (arg.startsWith("--offset=")) {
+      offset = Number(arg.slice("--offset=".length));
+    } else if (arg === "--locales" && next) {
+      locales = parseLocales(next);
+      i += 1;
+    } else if (arg.startsWith("--locales=")) {
+      locales = parseLocales(arg.slice("--locales=".length));
+    } else if (arg === "--model" && next) {
+      model = next.trim();
+      i += 1;
+    } else if (arg.startsWith("--model=")) {
+      model = arg.slice("--model=".length).trim();
+    } else if (arg === "--species" && next) {
+      speciesNames.push(
+        ...next
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      );
+      i += 1;
+    } else if (arg.startsWith("--species=")) {
+      speciesNames.push(
+        ...arg
+          .slice("--species=".length)
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      );
+    } else {
+      throw new Error(`Unbekanntes Argument: ${arg}`);
+    }
+  }
+  if (model !== null && !model) {
+    throw new Error("--model braucht einen Modellnamen");
+  }
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error("--limit muss eine ganze Zahl >= 1 sein");
+  }
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw new Error("--offset muss eine ganze Zahl >= 0 sein");
+  }
+  return { limit, offset, dryRun, help, locales, model, speciesNames };
+}
+
+function printHelp() {
+  console.log(`Übersetzung der deutschen Fruchtprofil-Texte
+
+  npx tsx scripts/translate-species-profiles.ts --dry-run --locales en,pt --species "Plinia edulis,Abrus precatorius,Abelmoschus esculentus"
+  npx tsx scripts/translate-species-profiles.ts --limit 50 --offset 0 --locales en
+
+  --limit     Anzahl Fruchtarten (Standard: 50)
+  --offset    Start in der Fruchtarten-Liste, sortiert nach scientific_name
+  --species   Kommagetrennte scientific_name-Werte
+  --locales   Zielsprachen, kommagetrennt: en, es, pt, fr, it, ja
+  --model     Modellname; sonst OPENAI_MODEL bzw. Default gpt-4o
+  --dry-run   Nur Terminal-Ausgabe, kein Schreibzugriff
+`);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+}
+
+function requireEnv(names: string[]): string {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  throw new Error(`${names.join(" oder ")} fehlt in der Umgebung`);
+}
+
+function optionalEnv(name: string): string | null {
+  const value = process.env[name]?.trim();
+  return value ? value : null;
+}
+
+function resolveAiConfig(modelOverride?: string | null): AiConfig {
+  const openaiKey = optionalEnv("OPENAI_API_KEY");
+  if (openaiKey) {
+    return {
+      apiKey: openaiKey,
+      baseUrl: (optionalEnv("OPENAI_BASE_URL") ?? "https://api.openai.com/v1").replace(/\/$/, ""),
+      model: modelOverride ?? optionalEnv("OPENAI_MODEL") ?? DEFAULT_OPENAI_MODEL,
+      provider: "openai",
+    };
+  }
+  throw new Error("OPENAI_API_KEY fehlt in der Umgebung");
+}
+
+function retryWaitMs(response: Response, attempt: number): number {
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(60_000, Math.ceil(seconds * 1000));
+    }
+    const dateMs = Date.parse(retryAfter);
+    if (Number.isFinite(dateMs)) {
+      return Math.min(60_000, Math.max(1000, dateMs - Date.now()));
+    }
+  }
+  return Math.min(30_000, 2000 * 2 ** attempt);
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  attempt = 0,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (attempt + 1 < MAX_FETCH_ATTEMPTS) {
+      const wait = Math.min(30_000, 2000 * 2 ** attempt);
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`Netzwerkfehler für ${url}: ${message} · warte ${wait} ms`);
+      await sleep(wait);
+      return fetchWithRetry(url, init, attempt + 1);
+    }
+    throw err;
+  }
+  if (response.status === 429 && attempt + 1 < MAX_FETCH_ATTEMPTS) {
+    const body = await response.clone().text();
+    if (body.includes("credit_balance_exhausted") || body.includes("insufficient_quota")) {
+      throw new Error(`KI HTTP 429: ${body.slice(0, 280)}`);
+    }
+    const wait = retryWaitMs(response, attempt);
+    console.warn(`HTTP 429 für ${url} · warte ${wait} ms`);
+    await sleep(wait);
+    return fetchWithRetry(url, init, attempt + 1);
+  }
+  return response;
+}
+
+async function fetchAllRows<T>(
+  load: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await load(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const chunk = data ?? [];
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function loadInChunks<T>(
+  ids: string[],
+  load: (chunk: string[]) => Promise<T[]>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
+    rows.push(...(await load(ids.slice(i, i + ID_IN_CHUNK))));
+  }
+  return rows;
+}
+
+function hasText(value: string | null | undefined): boolean {
+  return Boolean(value && value.trim());
+}
+
+function cleanText(value: unknown, maxLen: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  return text.slice(0, maxLen);
+}
+
+function sourceTexts(profile: ProfileRow | undefined): TranslationDraft | null {
+  if (!profile) return null;
+  const draft = {} as TranslationDraft;
+  for (const field of SOURCE_FIELDS) {
+    const value = profile[field];
+    if (!hasText(value)) return null;
+    draft[field] = String(value).trim();
+  }
+  return draft;
+}
+
+function sourceHash(source: TranslationDraft): string {
+  const payload = [HASH_VERSION, ...SOURCE_FIELDS.map((field) => source[field])].join("\u001f");
+  return createHash("sha256").update(payload, "utf8").digest("hex");
+}
+
+function translationComplete(row: TranslationRow | undefined): boolean {
+  if (!row) return false;
+  return SOURCE_FIELDS.every((field) => hasText(row[field]));
+}
+
+function needsTranslation(
+  existing: TranslationRow | undefined,
+  hash: string,
+): boolean {
+  if (!existing || !translationComplete(existing)) return true;
+  return existing.source_hash !== hash;
+}
+
+function preferredName(names: VernacularRow[], locale: string): string | null {
+  const matches = names.filter(
+    (row) => row.language_code.trim().toLowerCase().slice(0, 2) === locale,
+  );
+  const preferred = matches.find((row) => row.is_preferred) ?? matches[0];
+  return preferred?.name ?? null;
+}
+
+function glossaryFor(locale: TargetLocale) {
+  return GLOSSARY.map((entry) => ({
+    de: entry.de,
+    target: entry.values[locale],
+  }));
+}
+
+function draftBlob(draft: TranslationDraft): string {
+  return SOURCE_FIELDS.map((field) => draft[field]).join(" ");
+}
+
+function missingWarnings(
+  source: TranslationDraft,
+  draft: TranslationDraft,
+  locale: TargetLocale,
+): string[] {
+  const sourceBlob = draftBlob(source);
+  const targetBlob = draftBlob(draft);
+  const missing: string[] = [];
+  for (const rule of WARNING_RULES) {
+    if (rule.source.test(sourceBlob) && !rule.target[locale].test(targetBlob)) {
+      missing.push(rule.id);
+    }
+  }
+  if (/\babrin\b/i.test(sourceBlob) && !/\babrin[ae]?\b/i.test(targetBlob)) {
+    missing.push("abrin");
+  }
+  if (GAP_SOURCE.test(sourceBlob) && !GAP_TARGET[locale].test(targetBlob)) {
+    missing.push("wissensluecke");
+  }
+  return missing;
+}
+
+function parseDraft(payload: unknown): TranslationDraft {
+  if (!payload || typeof payload !== "object") {
+    throw new Error("KI-Antwort ist kein JSON-Objekt");
+  }
+  const row = payload as Record<string, unknown>;
+  const draft = {} as TranslationDraft;
+  const missing: string[] = [];
+  for (const field of SOURCE_FIELDS) {
+    const text = cleanText(row[field], field === "flavor_notes" || field === "care_notes" ? 2400 : 1800);
+    if (!text) missing.push(field);
+    else draft[field] = text;
+  }
+  if (missing.length > 0) {
+    throw new Error(`KI-Antwort unvollständig: ${missing.join(", ")}`);
+  }
+  return draft;
+}
+
+function extractJsonObject(text: string): unknown {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    }
+    throw new Error("KI-Antwort enthält kein JSON");
+  }
+}
+
+function localeName(locale: TargetLocale): string {
+  switch (locale) {
+    case "en":
+      return "English";
+    case "es":
+      return "Spanish";
+    case "pt":
+      return "Portuguese";
+    case "fr":
+      return "French";
+    case "it":
+      return "Italian";
+    case "ja":
+      return "Japanese";
+  }
+}
+
+function buildPromptMessages(
+  locale: TargetLocale,
+  context: Record<string, unknown>,
+  retryHint?: string,
+) {
+  return [
+    {
+      role: "system",
+      content:
+        `You translate German fruit-encyclopedia entries into ${localeName(locale)}. ` +
+        "Reply only with JSON containing best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes and care_notes. " +
+        "Translate faithfully. Do not add facts, uses, taste notes, care advice or pairings that are absent from the German source. " +
+        "Keep knowledge gaps as knowledge gaps. Keep scientific names unchanged. " +
+        "Keep toxin names such as Abrin unchanged. " +
+        "Preserve the full force of warnings: if the German text says a plant is toxic or must not be eaten, the translation must say so with equal strength.",
+    },
+    {
+      role: "user",
+      content: JSON.stringify({
+        task: `Translate the German master texts into ${localeName(locale)}.`,
+        glossary: glossaryFor(locale),
+        rules: [
+          "Keep scientific names exactly as given.",
+          "Prefer the supplied vernacular name of the target language when naming the plant.",
+          "Do not soften, omit or hedge warnings that are explicit in German.",
+          "Do not fill unknown details.",
+          "Keep the same field structure and approximate length.",
+        ],
+        retry_hint: retryHint ?? null,
+        species: context,
+      }),
+    },
+  ];
+}
+
+async function translateDraft(
+  ai: AiConfig,
+  locale: TargetLocale,
+  context: Record<string, unknown>,
+  source: TranslationDraft,
+): Promise<TranslationDraft> {
+  const requestDraft = async (retryHint?: string) => {
+    const response = await fetchWithRetry(`${ai.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${ai.apiKey}`,
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+      },
+      body: JSON.stringify({
+        model: ai.model,
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: buildPromptMessages(locale, context, retryHint),
+      }),
+    });
+    if (!response.ok) {
+      const body = await response.text();
+      throw new Error(`KI HTTP ${response.status}: ${body.slice(0, 280)}`);
+    }
+    const payload = (await response.json()) as {
+      choices?: { message?: { content?: string | null } }[];
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    if (!content) throw new Error("KI-Antwort ohne Inhalt");
+    return parseDraft(extractJsonObject(content));
+  };
+
+  let draft: TranslationDraft;
+  try {
+    draft = await requestDraft();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    draft = await requestDraft(
+      `The previous translation was incomplete (${message}). Return all six fields and keep warnings and knowledge gaps intact.`,
+    );
+  }
+
+  const missing = missingWarnings(source, draft, locale);
+  if (missing.length === 0) return draft;
+  draft = await requestDraft(
+    `The previous translation weakened or dropped required content: ${missing.join(", ")}. Restore the original warning strength and keep knowledge gaps explicit.`,
+  );
+  const stillMissing = missingWarnings(source, draft, locale);
+  if (stillMissing.length > 0) {
+    throw new Error(
+      `Warnhinweis- oder Lücken-Treue verletzt: ${stillMissing.join(", ")}\n${JSON.stringify(draft, null, 2)}`,
+    );
+  }
+  return draft;
+}
+
+async function translationsTableExists(sb: SupabaseClient): Promise<boolean> {
+  const { error } = await sb.from("species_profile_translations").select("species_id").limit(1);
+  return !error;
+}
+
+async function loadFruitTargets(sb: SupabaseClient): Promise<SpeciesRow[]> {
+  const profiles = await fetchAllRows<{ species_id: string }>((from, to) =>
+    sb
+      .from("species_profiles")
+      .select("species_id")
+      .contains("used_parts", ["fruit"])
+      .order("species_id", { ascending: true })
+      .range(from, to),
+  );
+  const ids = profiles.map((row) => row.species_id);
+  const species: SpeciesRow[] = [];
+  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
+    const chunk = ids.slice(i, i + ID_IN_CHUNK);
+    const { data, error } = await sb
+      .from("species")
+      .select("id, scientific_name, is_accepted")
+      .in("id", chunk)
+      .eq("is_accepted", true);
+    if (error) throw new Error(`Arten laden fehlgeschlagen: ${error.message}`);
+    for (const row of data ?? []) {
+      species.push({
+        id: row.id as string,
+        scientific_name: row.scientific_name as string,
+      });
+    }
+  }
+  species.sort(
+    (a, b) =>
+      a.scientific_name.localeCompare(b.scientific_name, "en") || a.id.localeCompare(b.id),
+  );
+  return species;
+}
+
+async function main() {
+  loadEnvFiles();
+  const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    printHelp();
+    return;
+  }
+
+  const sb = createClient(
+    requireEnv(["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"]),
+    requireEnv(["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY"]),
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+
+  const tableReady = await translationsTableExists(sb);
+  if (!tableReady && !options.dryRun) {
+    throw new Error(
+      "species_profile_translations fehlt. Bitte supabase/migrations/013_species_profile_translations.sql anwenden.",
+    );
+  }
+  if (!tableReady && options.dryRun) {
+    console.warn(
+      "species_profile_translations fehlt noch; Dry-Run liest nur den deutschen Master.",
+    );
+  }
+
+  const ai = resolveAiConfig(options.model);
+  const targets = await loadFruitTargets(sb);
+  let species: SpeciesRow[];
+  if (options.speciesNames.length > 0) {
+    const wanted = new Map(
+      targets.map((row) => [row.scientific_name.toLowerCase(), row] as const),
+    );
+    species = [];
+    for (const name of options.speciesNames) {
+      const match = wanted.get(name.toLowerCase());
+      if (!match) throw new Error(`Fruchtart nicht gefunden: ${name}`);
+      species.push(match);
+    }
+  } else {
+    species = targets.slice(options.offset, options.offset + options.limit);
+  }
+
+  console.log(
+    `${options.dryRun ? "Dry-run" : "Schreiben"} · ${species.length} von ${targets.length} Fruchtarten · ` +
+      `${options.speciesNames.length > 0 ? `Arten ${options.speciesNames.join(", ")}` : `offset ${options.offset} · limit ${options.limit}`} · ` +
+      `Sprachen ${options.locales.join(",")} · Modell ${ai.provider}:${ai.model}`,
+  );
+
+  if (species.length === 0) {
+    console.log("Keine Arten in diesem Fenster.");
+    return;
+  }
+
+  const speciesIds = species.map((row) => row.id);
+  const [profiles, vernaculars, translations] = await Promise.all([
+    loadInChunks(speciesIds, async (chunk) => {
+      const { data, error } = await sb
+        .from("species_profiles")
+        .select(
+          "species_id, best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes",
+        )
+        .in("species_id", chunk);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as ProfileRow[];
+    }),
+    loadInChunks(speciesIds, async (chunk) => {
+      const { data, error } = await sb
+        .from("vernacular_names")
+        .select("species_id, name, language_code, is_preferred")
+        .in("species_id", chunk);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as VernacularRow[];
+    }),
+    tableReady
+      ? loadInChunks(speciesIds, async (chunk) => {
+          const { data, error } = await sb
+            .from("species_profile_translations")
+            .select(
+              "species_id, locale, source_hash, best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes",
+            )
+            .in("species_id", chunk)
+            .in("locale", options.locales);
+          if (error) throw new Error(error.message);
+          return (data ?? []) as TranslationRow[];
+        })
+      : Promise.resolve([] as TranslationRow[]),
+  ]);
+
+  const profileById = new Map(profiles.map((row) => [row.species_id, row]));
+  const namesBySpecies = new Map<string, VernacularRow[]>();
+  for (const row of vernaculars) {
+    const list = namesBySpecies.get(row.species_id) ?? [];
+    list.push(row);
+    namesBySpecies.set(row.species_id, list);
+  }
+  const translationByKey = new Map(
+    translations.map((row) => [`${row.species_id}:${row.locale}`, row] as const),
+  );
+
+  let skippedCurrent = 0;
+  let skippedIncomplete = 0;
+  let drafted = 0;
+  let written = 0;
+  let failed = 0;
+
+  for (const [speciesIndex, row] of species.entries()) {
+    const source = sourceTexts(profileById.get(row.id));
+    if (!source) {
+      skippedIncomplete += 1;
+      console.log(`skip incomplete · ${row.scientific_name}`);
+      continue;
+    }
+    const hash = sourceHash(source);
+    const names = namesBySpecies.get(row.id) ?? [];
+
+    for (const [localeIndex, locale] of options.locales.entries()) {
+      const existing = translationByKey.get(`${row.id}:${locale}`);
+      if (!needsTranslation(existing, hash) && !options.dryRun) {
+        skippedCurrent += 1;
+        console.log(`skip current · ${row.scientific_name} · ${locale}`);
+        continue;
+      }
+      if (!needsTranslation(existing, hash) && options.dryRun) {
+        console.log(
+          `vorschau · ${row.scientific_name} · ${locale}: vorhandene Übersetzung bleibt beim Live-Lauf unangetastet`,
+        );
+      }
+
+      try {
+        const draft = await translateDraft(
+          ai,
+          locale,
+          {
+            scientific_name: row.scientific_name,
+            vernacular_target: preferredName(names, locale),
+            vernacular_de: preferredName(names, "de"),
+            vernacular_en: preferredName(names, "en"),
+            source_hash: hash,
+            german: source,
+          },
+          source,
+        );
+        const payload = {
+          species_id: row.id,
+          locale,
+          ...draft,
+          source_hash: hash,
+          translation_source: `ai:${ai.provider}:${ai.model}:${locale}`,
+          needs_review: true,
+        };
+        drafted += 1;
+        console.log(
+          `${options.dryRun ? "würde schreiben" : "entwurf"} · ${row.scientific_name} · ${locale}\n` +
+            JSON.stringify(payload, null, 2),
+        );
+        if (!options.dryRun) {
+          const { error } = await sb.from("species_profile_translations").upsert(payload, {
+            onConflict: "species_id,locale",
+          });
+          if (error) throw new Error(error.message);
+          written += 1;
+        }
+      } catch (err) {
+        failed += 1;
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(`fehler · ${row.scientific_name} · ${locale} · ${message}`);
+      }
+
+      const moreLocales = localeIndex + 1 < options.locales.length;
+      const moreSpecies = speciesIndex + 1 < species.length;
+      if (moreLocales || moreSpecies) await sleep(AI_SLEEP_MS);
+    }
+  }
+
+  console.log(
+    `fertig · entwürfe ${drafted} · geschrieben ${written} · ` +
+      `aktuell ${skippedCurrent} · unvollständig ${skippedIncomplete} · fehler ${failed}`,
+  );
+  if (failed > 0) process.exitCode = 1;
+}
+
+main().catch((err) => {
+  const message = err instanceof Error ? err.message : String(err);
+  console.error(message);
+  process.exit(1);
+});
