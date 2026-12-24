@@ -199,7 +199,7 @@ const WARNING_RULES: {
     target: {
       en: /do not eat|do not consume|should not be (eaten|consumed)|must not be (eaten|consumed)|not (suitable|intended|fit) for (consumption|eating)|not (for consumption|edible)|inedible|never be (eaten|consumed)/i,
       es: /no (consumir|comer|debe(n)? (consumirse|comerse))|no apto para (el )?consumo|no (es|son) comestible/i,
-      pt: /n[aã]o (consumir|comer|deve(m)? ser (consumid|comid))|n[aã]o (é|são|e) adequad[oa]s? para (o )?consumo|n[aã]o comest[ií]ve(l|is)|impr[oó]pri[oa]s? para (o )?consumo/i,
+      pt: /n[aã]o (consumir|comer|consumi-l[oa]s?|deve(m)? ser (consumid|comid))|n[aã]o (é|são|e) adequad[oa]s? para (o )?consumo|n[aã]o ((é|são|e) )?comest[ií]ve(l|is)|impr[oó]pri[oa]s? para (o )?consumo/i,
       fr: /ne pas (consommer|manger)|ne doivent? pas être (consomm|mang)|non comestible|impropre [àa] la consommation/i,
       it: /non (consumare|mangiare|deve essere consumat)|non commestibile|non adatto al consumo/i,
       ja: /食べない|食用ではない|摂取しない|食用に適さない/,
@@ -208,11 +208,11 @@ const WARNING_RULES: {
 ];
 
 const GAP_SOURCE =
-  /keine gesicherten|nicht (bekannt|gesichert|dokumentiert)|unklar|wissenslücke|wenig bekannt|keine spezifischen/i;
+  /keine gesicherten|nicht bekannt(?!\s+für)|nicht (gesichert|dokumentiert)|unklar|wissenslücke|wenig bekannt|keine spezifischen(?!\s+zubereitung)/i;
 const GAP_TARGET: Record<TargetLocale, RegExp> = {
-  en: /no reliable|no confirmed|no certain|not (known|documented|confirmed|certain|established)|unknown|unclear|knowledge gap|little (is )?known|no specific|no information/i,
+  en: /no reliable|no confirmed|no certain|no secured|not (known|documented|confirmed|certain|established|secured)|unknown|unclear|knowledge gap|little (is )?known|no specific|no information|no secured information/i,
   es: /no (hay|existen) (informaci[oó]n|datos)|desconocid|no documentad|poco conocid|no est[aá] clar|no se sabe|no est[aá] confirmad/i,
-  pt: /n[aã]o (h[aá]|existem) (informa[cç][oõ]es|dados)|desconhecid|n[aã]o documentad|pouco conhecid|n[aã]o est[aá] clar|n[aã]o se sabe|n[aã]o (é|e) certo|n[aã]o (est[aá] )?confirmad|n[aã]o h[aá] certeza|incert/i,
+  pt: /n[aã]o (h[aá]|existem) (informa[cç][oõ]es|dados)|desconhecid|n[aã]o documentad|pouco conhecid|n[aã]o est[aá] clar|n[aã]o se sabe|n[aã]o (é|e) certo|n[aã]o (est[aá] )?confirmad|n[aã]o est[aá] garantid|n[aã]o est[aá] assegurad|n[aã]o h[aá] certeza|incert/i,
   fr: /pas d['’]informations? (fiables|s[uû]res)|inconnu|non document|peu connu|pas clair|n['’]est pas (certain|confirm)/i,
   it: /nessuna informazione|sconosciut|non documentat|poco not|non [eè] chiar|non [eè] certo/i,
   ja: /確かな情報はな|不明|知られていな|記録がな|確かではな/,
