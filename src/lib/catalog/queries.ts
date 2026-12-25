@@ -25,6 +25,7 @@ import {
   pickFruitPlate,
 } from "@/lib/fruit-media";
 import { applySamplePageOverlay, getSamplePage, SAMPLE_PAGES } from "@/lib/sample-pages";
+import { loadCurrentProfileTranslation } from "@/lib/catalog/profile-translations";
 import {
   DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_SORT,
@@ -2702,6 +2703,29 @@ export async function getSteckbriefLive(
       scientific_name: r.scientific_name,
     })),
   };
+
+  if (language !== "de") {
+    const german = await sb
+      .from("species_profiles")
+      .select(
+        "best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes",
+      )
+      .eq("species_id", speciesId)
+      .maybeSingle();
+    if (!german.error) {
+      const translated = await loadCurrentProfileTranslation(
+        sb,
+        speciesId,
+        language,
+        german.data,
+      );
+      if (translated) {
+        data.profile.best_use = translated.best_use;
+        data.profile.prep_tip = translated.prep_tip;
+        data.profile.flavor_notes = translated.flavor_notes;
+      }
+    }
+  }
 
   return { data: applySamplePageOverlay(data, language), source: "supabase" };
 }

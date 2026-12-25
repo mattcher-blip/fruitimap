@@ -12,6 +12,8 @@ import { BookFilterButton } from "./BookFilterButton";
 import { BookThemeToggle } from "./BookThemeToggle";
 import { LanguageSwitcherGate } from "./LanguageSwitcherGate";
 import { VernacularSuggestField } from "./VernacularSuggestField";
+import { useCatalogSessionOptional } from "./CatalogSession";
+import { catalogViewHref } from "@/lib/catalog-view";
 import { useAppLocale } from "@/lib/use-app-locale";
 import styles from "./AppNav.module.css";
 
@@ -42,6 +44,7 @@ function HeaderSearch() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const language = useAppLocale();
+  const session = useCatalogSessionOptional();
   const [pending, startTransition] = useTransition();
   const urlQ = searchParams.get("q") ?? "";
   const [value, setValue] = useState(urlQ);
@@ -53,6 +56,10 @@ function HeaderSearch() {
   function pushQuery(next: string) {
     const trimmed = next.trim();
     startTransition(() => {
+      session?.setStream((prev) => ({
+        ...prev,
+        search: { ...prev.search, query: trimmed, speciesIds: undefined },
+      }));
       if (pathname === "/karte" || pathname.startsWith("/karte/")) {
         const params = new URLSearchParams(searchParams.toString());
         if (trimmed) params.set("q", trimmed);
@@ -61,8 +68,12 @@ function HeaderSearch() {
         router.replace(qs ? `/karte?${qs}` : "/karte", { scroll: false });
         return;
       }
-      if (trimmed) {
-        router.push(`/karte?q=${encodeURIComponent(trimmed)}`);
+      if (pathname === "/galerie" || pathname.startsWith("/galerie/")) {
+        const params = new URLSearchParams(searchParams.toString());
+        if (trimmed) params.set("q", trimmed);
+        else params.delete("q");
+        const qs = params.toString();
+        router.replace(qs ? `/galerie?${qs}` : "/galerie", { scroll: false });
       }
     });
   }
@@ -86,8 +97,9 @@ function HeaderSearch() {
         }}
         onSelect={(hit) => {
           setValue(hit.scientific_name);
+          session?.setActiveSpeciesId(hit.species_id);
           startTransition(() => {
-            router.push(`/frucht-buch/${hit.species_id}`);
+            router.push(catalogViewHref(session?.view ?? "book", hit.species_id));
           });
         }}
       />
@@ -97,8 +109,6 @@ function HeaderSearch() {
 }
 
 function HeaderSearchGate() {
-  const pathname = usePathname();
-  if (pathname.startsWith("/frucht-buch")) return null;
   return (
     <Suspense
       fallback={
@@ -125,13 +135,16 @@ export function AppNav() {
     <header className={styles.header}>
       <div className={styles.inner}>
         <div className={styles.brandRow}>
-          <Link href="/" className={styles.brand}>
+          <Link href="/frucht-buch" className={styles.brand}>
             <FruitSignet className={styles.brandIcon} />
             <span className={styles.brandText}>Fruitimap</span>
           </Link>
           <Suspense fallback={null}>
             <HeaderSearchGate />
           </Suspense>
+          <Link href="/scanner" className={styles.scanLink}>
+            Scan
+          </Link>
           <LanguageSwitcherGate />
           <BookThemeToggle />
           <Suspense fallback={null}>

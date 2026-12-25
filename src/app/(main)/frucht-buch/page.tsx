@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import { FruchtBuchPage } from "@/frucht-buch/FruchtBuchPage";
+import { BookEntry } from "@/frucht-buch/BookEntry";
 
 export default function Page() {
   return (
     <Suspense fallback={<p>Frucht-Buch wird geladen …</p>}>
-      <FruchtBuchPage />
+      <BookEntry />
     </Suspense>
   );
 }

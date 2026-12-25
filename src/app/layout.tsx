@@ -23,7 +23,7 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   title: "Fruitimap",
-  description: "Karte, Scanner und Frucht-Buch für die Welt der Früchte.",
+  description: "Frucht-Buch, Weltkarte, Galerie und Memory für die Welt der Früchte.",
 };
 
 export default function RootLayout({

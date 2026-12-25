@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { useSearchParams } from "next/navigation";
 import { readMapFromBook } from "@/frucht-buch/book-storage";
 import { useAppLocale } from "@/lib/use-app-locale";
+import { useCatalogSession } from "@/components/CatalogSession";
 import { fetchCatalogSearch, fetchCatalogSpots, fetchScopeCounts } from "@/lib/catalog/client";
 import { formatCount, parseFoodScope, type FoodScope } from "@/lib/catalog/scope";
 import type { CatalogSpot } from "@/lib/catalog/types";
@@ -53,17 +54,19 @@ function toFruitSpot(spot: CatalogSpot): FruitSpot {
 
 export function KarteView() {
   const params = useSearchParams();
-  const focusSpecies = params.get("species");
+  const session = useCatalogSession();
+  const focusSpecies = params.get("species") || session.activeSpeciesId;
   const headerQuery = params.get("q") ?? "";
   const fromBook = params.get("from") === "book";
-  const language = useAppLocale();
+  const appLocale = useAppLocale();
+  const language = session.stream.language || appLocale;
 
   const [search, setSearch] = useState<SearchState>(() => ({
     ...emptySearchState(),
     query: headerQuery,
   }));
   const [scope, setScope] = useState<FoodScope>("fruits");
-  const [bookHydrated, setBookHydrated] = useState(!fromBook);
+  const [bookHydrated, setBookHydrated] = useState(false);
   const [spots, setSpots] = useState<FruitSpot[]>([]);
   const [total, setTotal] = useState(0);
   const [source, setSource] = useState<"supabase" | "demo">("demo");
@@ -92,18 +95,25 @@ export function KarteView() {
   }, []);
 
   useEffect(() => {
-    if (!fromBook) return;
-    const payload = readMapFromBook();
-    if (payload) {
-      setScope(parseFoodScope(payload.scope));
-      setSearch({
-        ...emptySearchState(),
-        ...payload.search,
-        query: payload.search.query || headerQuery,
-      });
+    if (!session.hydrated) return;
+    setScope(session.stream.scope);
+    setSearch({
+      ...session.effectiveSearch,
+      query: session.effectiveSearch.query || headerQuery,
+    });
+    if (fromBook) {
+      const payload = readMapFromBook();
+      if (payload) {
+        setScope(parseFoodScope(payload.scope));
+        setSearch({
+          ...emptySearchState(),
+          ...payload.search,
+          query: payload.search.query || headerQuery,
+        });
+      }
     }
     setBookHydrated(true);
-  }, [fromBook, headerQuery]);
+  }, [fromBook, headerQuery, session.hydrated, session.stream.scope, session.effectiveSearch]);
 
   useEffect(() => {
     if (fromBook) return;
@@ -177,11 +187,19 @@ export function KarteView() {
       setDetailOpen(false);
       return;
     }
+    if (focusSpecies) {
+      const match = spots.find((spot) => spot.speciesId === focusSpecies);
+      if (match) {
+        setSelectedId(match.id);
+        setFlyNonce((n) => n + 1);
+        return;
+      }
+    }
     if (!selectedId || !spots.some((s) => s.id === selectedId)) {
       setSelectedId(spots[0].id);
       setDetailOpen(false);
     }
-  }, [spots, selectedId]);
+  }, [spots, selectedId, focusSpecies]);
 
   const selected = useMemo(
     () => spots.find((s) => s.id === selectedId),
@@ -255,6 +273,14 @@ export function KarteView() {
   function selectFromMap(id: string) {
     setSelectedId(id);
     setDetailOpen(true);
+    const spot = spots.find((item) => item.id === id);
+    if (spot?.speciesId) session.setActiveSpeciesId(spot.speciesId);
+  }
+
+  function selectFromList(id: string) {
+    setSelectedId(id);
+    const spot = spots.find((item) => item.id === id);
+    if (spot?.speciesId) session.setActiveSpeciesId(spot.speciesId);
   }
 
   function backToWorld() {
@@ -344,7 +370,7 @@ export function KarteView() {
               source={source}
               pending={pending}
               onClose={() => changeViewMode("map")}
-              onSelect={setSelectedId}
+              onSelect={selectFromList}
               onShowOnMap={showOnMap}
             />
           )}
@@ -368,7 +394,7 @@ export function KarteView() {
           source={source}
           pending={pending}
           onClose={() => changeViewMode("map")}
-          onSelect={setSelectedId}
+          onSelect={selectFromList}
           onShowOnMap={showOnMap}
         />
       )}

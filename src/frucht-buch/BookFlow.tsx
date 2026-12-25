@@ -1,0 +1,330 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useRouter } from "next/navigation";
+import { fetchBookMeta, fetchBookPage, fetchScopeCounts, fetchSteckbrief } from "@/lib/catalog/client";
+import { bookPageHref } from "@/lib/book-pages";
+import type { BookLeafMeta, GenusOutlookPayload } from "@/lib/catalog/types";
+import type { SpeciesSteckbrief } from "@/lib/species";
+import { useCatalogSession } from "@/components/CatalogSession";
+import { BookCover } from "./BookCover";
+import { BookFrontMatter } from "./BookFrontMatter";
+import { BookReader } from "./BookReader";
+import {
+  readLastPage,
+  type FrontPage,
+} from "./book-storage";
+import styles from "./book.module.css";
+import readerStyles from "./book-reader.module.css";
+
+const FRONT_PAGES: FrontPage[] = ["widmung", "einleitung", "sprung"];
+
+type BookFlowProps = {
+  start?: "cover" | "leaf";
+  initialData?: SpeciesSteckbrief;
+  initialOutlook?: GenusOutlookPayload;
+  initialMeta?: BookLeafMeta;
+};
+
+type LeafState = {
+  data?: SpeciesSteckbrief;
+  outlook?: GenusOutlookPayload;
+  meta: BookLeafMeta;
+};
+
+export function BookFlow({
+  start = "cover",
+  initialData,
+  initialOutlook,
+  initialMeta,
+}: BookFlowProps) {
+  const router = useRouter();
+  const session = useCatalogSession();
+  const [stage, setStage] = useState<"cover" | FrontPage | "leaf">(
+    start === "leaf" ? "leaf" : "cover",
+  );
+  const [frontPage, setFrontPage] = useState<FrontPage>("widmung");
+  const [leaf, setLeaf] = useState<LeafState | null>(
+    initialMeta
+      ? { data: initialData, outlook: initialOutlook, meta: initialMeta }
+      : null,
+  );
+  const [speciesCount, setSpeciesCount] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [jump, setJump] = useState(
+    initialMeta?.pageNumber ? String(Math.max(initialMeta.pageNumber, 1)) : "1",
+  );
+  const [lastPage, setLastPage] = useState<ReturnType<typeof readLastPage>>(null);
+  const handlePageChange = useCallback((pageNumber: number) => {
+    setJump(String(Math.max(pageNumber, 1)));
+  }, []);
+  const startX = useRef<number | null>(null);
+  const startY = useRef<number | null>(null);
+  const axisLock = useRef<"x" | "y" | null>(null);
+  const dragXRef = useRef(0);
+
+  useEffect(() => {
+    setLastPage(readLastPage());
+    fetchScopeCounts()
+      .then((counts) => setSpeciesCount(counts.fruits))
+      .catch(() => undefined);
+  }, []);
+
+  const openLeaf = useCallback(
+    async (speciesId: string) => {
+      setPending(true);
+      setError(null);
+      try {
+        const [steckbrief, meta] = await Promise.all([
+          fetchSteckbrief(speciesId, { locale: session.stream.language }),
+          fetchBookMeta({
+            speciesId,
+            scope: session.stream.scope,
+            search: session.effectiveSearch,
+            sort: session.stream.sort,
+            language: session.stream.language,
+          }),
+        ]);
+        setLeaf({
+          data: steckbrief.data,
+          meta: {
+            pageNumber: meta.pageNumber,
+            pageCount: meta.pageCount,
+            prevId: meta.prevId,
+            nextId: meta.nextId,
+          },
+        });
+        setStage("leaf");
+        setJump(String(Math.max(meta.pageNumber, 1)));
+        session.setActiveSpeciesId(speciesId);
+        router.replace(bookPageHref(speciesId));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Seite konnte nicht geladen werden");
+      } finally {
+        setPending(false);
+      }
+    },
+    [router, session],
+  );
+
+  const openPage = useCallback(
+    async (pageNumber: number) => {
+      setPending(true);
+      setError(null);
+      try {
+        const ref = await fetchBookPage(pageNumber, session.stream.scope !== "all", {
+          scope: session.stream.scope,
+          search: session.effectiveSearch,
+          sort: session.stream.sort,
+          language: session.stream.language,
+        });
+        await openLeaf(ref.speciesId);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Seitensprung fehlgeschlagen");
+        setPending(false);
+      }
+    },
+    [openLeaf, session],
+  );
+
+  function goFront(next: FrontPage) {
+    setFrontPage(next);
+    setStage(next);
+    router.replace("/frucht-buch");
+  }
+
+  function goCover() {
+    setStage("cover");
+    router.replace("/frucht-buch");
+  }
+
+  function goNextFromFront() {
+    const index = FRONT_PAGES.indexOf(frontPage);
+    if (index < FRONT_PAGES.length - 1) {
+      goFront(FRONT_PAGES[index + 1]);
+      return;
+    }
+    void openPage(1);
+  }
+
+  function goPrevFromFront() {
+    const index = FRONT_PAGES.indexOf(frontPage);
+    if (index <= 0) {
+      goCover();
+      return;
+    }
+    goFront(FRONT_PAGES[index - 1]);
+  }
+
+  function onJump(event: FormEvent) {
+    event.preventDefault();
+    const page = Number(jump);
+    if (!Number.isFinite(page) || page < 1) return;
+    void openPage(page);
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (stage === "leaf") return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, button, a, summary, select")) return;
+    startX.current = event.clientX;
+    startY.current = event.clientY;
+    axisLock.current = null;
+    dragXRef.current = 0;
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (stage === "leaf" || startX.current == null || startY.current == null) return;
+    const dx = event.clientX - startX.current;
+    const dy = event.clientY - startY.current;
+    if (!axisLock.current) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+    }
+    if (axisLock.current !== "x") return;
+    dragXRef.current = dx;
+  }
+
+  function onPointerUp() {
+    if (stage === "leaf" || startX.current == null) return;
+    const dx = dragXRef.current;
+    const swiped = axisLock.current === "x";
+    startX.current = null;
+    startY.current = null;
+    axisLock.current = null;
+    dragXRef.current = 0;
+    if (!swiped) return;
+    if (stage === "cover") {
+      if (dx < -56) goFront("widmung");
+      return;
+    }
+    if (dx > 56) goPrevFromFront();
+    else if (dx < -56) goNextFromFront();
+  }
+
+  async function openLeafByName() {
+    setPending(true);
+    try {
+      const { fetchCatalogSearch } = await import("@/lib/catalog/client");
+      const result = await fetchCatalogSearch({
+        scope: "fruits",
+        search: { query: "Pouteria caimito", filters: {} },
+        page: 1,
+        pageSize: 8,
+        language: session.stream.language,
+      });
+      const hit =
+        result.items.find((item) => item.scientificName === "Pouteria caimito") ??
+        result.items[0];
+      if (hit) await openLeaf(hit.id);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div
+      className={readerStyles.reader}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+    >
+      <form className={readerStyles.jumpForm} onSubmit={onJump}>
+        <label className={readerStyles.jumpLabel}>
+          Seite
+          <input
+            className={readerStyles.jumpInput}
+            inputMode="numeric"
+            value={jump}
+            onChange={(event) => setJump(event.target.value)}
+            aria-label="Seitenzahl"
+          />
+        </label>
+        <button type="submit" className={readerStyles.navBtn} disabled={pending}>
+          Springen
+        </button>
+      </form>
+
+      {error && <p className={readerStyles.error}>{error}</p>}
+
+      {stage === "cover" && (
+        <main>
+          <BookCover
+            speciesCount={speciesCount}
+            samplePending={pending}
+            onOpen={() => goFront("widmung")}
+            onSearch={() => router.push("/frucht-buch?inhalt=1")}
+            onOpenSample={() => {
+              void openLeafByName();
+            }}
+          />
+        </main>
+      )}
+
+      {stage !== "cover" && stage !== "leaf" && (
+        <main>
+          <BookFrontMatter
+            page={frontPage}
+            onPageChange={goFront}
+            bookmark={session.bookmark}
+            lastPage={lastPage}
+            speciesCount={speciesCount}
+            samplePending={pending}
+            sort={session.stream.sort}
+            language={session.stream.language}
+            scope={session.stream.scope}
+            search={session.effectiveSearch}
+            onSortChange={(sort) =>
+              session.setStream((prev) => ({ ...prev, sort }))
+            }
+            onOpenCatalog={() => router.push("/frucht-buch?inhalt=1")}
+            onOpenSample={() => {
+              void openLeafByName();
+            }}
+            onCloseCover={goCover}
+            onJumpToPage={(pageNumber) => void openPage(pageNumber)}
+            onJumpToSpecies={(speciesId) => void openLeaf(speciesId)}
+          />
+        </main>
+      )}
+
+      {stage === "leaf" && leaf && (
+        <BookReader
+          initialData={leaf.data}
+          initialOutlook={leaf.outlook}
+          initialMeta={leaf.meta}
+          onLeaveToFront={() => goFront("sprung")}
+          onPageChange={handlePageChange}
+        />
+      )}
+
+      {stage !== "leaf" && (
+        <div className={styles.pageNav}>
+          <button
+            type="button"
+            className={styles.navBtn}
+            onClick={() => {
+              if (stage === "cover") return;
+              goPrevFromFront();
+            }}
+            disabled={stage === "cover" || pending}
+          >
+            Zurück
+          </button>
+          <button
+            type="button"
+            className={styles.navBtn}
+            onClick={() => {
+              if (stage === "cover") goFront("widmung");
+              else goNextFromFront();
+            }}
+            disabled={pending}
+          >
+            Weiter
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

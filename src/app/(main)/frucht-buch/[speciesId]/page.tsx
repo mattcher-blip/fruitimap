@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BookReader } from "@/frucht-buch/BookReader";
+import { BookFlow } from "@/frucht-buch/BookFlow";
 import { querySpeciesSteckbrief } from "@/lib/catalog/locale-query";
 import { getBookLeafMeta } from "@/lib/catalog/queries";
 import { parseBookLanguage } from "@/lib/book-sort";
@@ -19,5 +19,7 @@ export default async function SpeciesSteckbriefPage({
   const result = await querySpeciesSteckbrief(speciesId, locale);
   if (!result.data) notFound();
   const meta = await getBookLeafMeta(speciesId, result.data.profile.used_parts);
-  return <BookReader initialData={result.data} initialMeta={meta} />;
+  return (
+    <BookFlow start="leaf" initialData={result.data} initialMeta={meta} />
+  );
 }

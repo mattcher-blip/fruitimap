@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fetchBookPage } from "@/lib/catalog/client";
 import { formatCount } from "@/lib/catalog/scope";
-import { emptySearchState } from "@/lib/filters";
+import { emptySearchState, type SearchState } from "@/lib/filters";
+import type { FoodScope } from "@/lib/catalog/scope";
 import type { BookBookmark, BookLastPage, FrontPage } from "./book-storage";
 import { BookSortSelect } from "./BookSortSelect";
 import type { BookSortMode } from "@/lib/book-sort";
@@ -32,6 +33,10 @@ type BookFrontMatterProps = {
   sort: BookSortMode;
   language?: string;
   onSortChange: (sort: BookSortMode) => void;
+  scope?: FoodScope;
+  search?: SearchState;
+  onJumpToPage?: (pageNumber: number) => void;
+  onJumpToSpecies?: (speciesId: string) => void;
 };
 
 export function BookFrontMatter({
@@ -47,7 +52,12 @@ export function BookFrontMatter({
   sort,
   language,
   onSortChange,
+  scope = "fruits",
+  search,
+  onJumpToPage,
+  onJumpToSpecies,
 }: BookFrontMatterProps) {
+  const streamSearch = search ?? emptySearchState();
   const router = useRouter();
   const [jumping, setJumping] = useState(false);
   const [pageCount, setPageCount] = useState<number | null>(
@@ -64,9 +74,9 @@ export function BookFrontMatter({
 
   useEffect(() => {
     let cancelled = false;
-    fetchBookPage(1, true, {
-      scope: "fruits",
-      search: emptySearchState(),
+    fetchBookPage(1, scope !== "all", {
+      scope,
+      search: streamSearch,
       sort,
       language,
     })
@@ -74,9 +84,9 @@ export function BookFrontMatter({
         if (cancelled) return;
         setPageCount(first.pageCount);
         if (first.pageCount > 1) {
-          const last = await fetchBookPage(first.pageCount, true, {
-            scope: "fruits",
-            search: emptySearchState(),
+          const last = await fetchBookPage(first.pageCount, scope !== "all", {
+            scope,
+            search: streamSearch,
             sort,
             language,
           });
@@ -91,14 +101,18 @@ export function BookFrontMatter({
     return () => {
       cancelled = true;
     };
-  }, [sort, language]);
+  }, [sort, language, scope, streamSearch]);
 
   async function jumpToPage(pageNumber: number) {
     setJumping(true);
     try {
-      const result = await fetchBookPage(pageNumber, true, {
-        scope: "fruits",
-        search: emptySearchState(),
+      if (onJumpToPage) {
+        onJumpToPage(pageNumber);
+        return;
+      }
+      const result = await fetchBookPage(pageNumber, scope !== "all", {
+        scope,
+        search: streamSearch,
         sort,
         language,
       });
@@ -112,11 +126,19 @@ export function BookFrontMatter({
 
   function jumpToBookmark() {
     if (!bookmark) return;
+    if (onJumpToSpecies) {
+      onJumpToSpecies(bookmark.speciesId);
+      return;
+    }
     router.push(bookPageHref(bookmark.speciesId));
   }
 
   function jumpToLastRead() {
     if (!lastPage) return;
+    if (onJumpToSpecies) {
+      onJumpToSpecies(lastPage.speciesId);
+      return;
+    }
     router.push(bookPageHref(lastPage.speciesId));
   }
 

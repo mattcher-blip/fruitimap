@@ -38,6 +38,7 @@ import {
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
+import { useCatalogSessionOptional } from "@/components/CatalogSession";
 import { ArtSteckbrief } from "./ArtSteckbrief";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
@@ -80,6 +81,8 @@ type BookReaderProps = {
   initialData?: SpeciesSteckbrief;
   initialOutlook?: GenusOutlookPayload;
   initialMeta: BookLeafMeta;
+  onLeaveToFront?: () => void;
+  onPageChange?: (pageNumber: number) => void;
 };
 
 function effectiveSearchOf(
@@ -173,8 +176,11 @@ export function BookReader({
   initialData,
   initialOutlook,
   initialMeta,
+  onLeaveToFront,
+  onPageChange,
 }: BookReaderProps) {
   const router = useRouter();
+  const session = useCatalogSessionOptional();
   const startLeaf = initialLeaf(initialData, initialOutlook, initialMeta);
   const cache = useRef(new Map<string, LeafBundle>());
   const startX = useRef<number | null>(null);
@@ -284,13 +290,15 @@ export function BookReader({
         const bundle = await loadLeaf(leafId);
         setCurrent(bundle);
         setJump(String(Math.max(bundle.meta.pageNumber, 1)));
+        onPageChange?.(Math.max(bundle.meta.pageNumber, 1));
         setEmptyStream(false);
-        window.history.replaceState(null, "", bookPageHref(leafId));
+        router.replace(bookPageHref(leafId));
         writeLastPage({
           speciesId: leafId,
           scientificName: leafLabel(bundle),
           pageNumber: bundle.meta.pageNumber || 1,
         });
+        if (!isGenusOutlookId(leafId)) session?.setActiveSpeciesId(leafId);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Seite konnte nicht geladen werden");
       } finally {
@@ -298,7 +306,7 @@ export function BookReader({
         setDragX(0);
       }
     },
-    [current.id, loadLeaf],
+    [current.id, loadLeaf, onPageChange, session],
   );
 
   useEffect(() => {
@@ -323,7 +331,9 @@ export function BookReader({
       scientificName: leafLabel(bundle),
       pageNumber: initialMeta.pageNumber,
     });
-  }, [initialData, initialOutlook, initialMeta, remember]);
+    if (!isGenusOutlookId(bundle.id)) session?.setActiveSpeciesId(bundle.id);
+    onPageChange?.(Math.max(initialMeta.pageNumber, 1));
+  }, [initialData, initialOutlook, initialMeta, onPageChange, remember, session]);
 
   useEffect(() => {
     const nextId = initialData?.species.id ?? (initialOutlook ? genusOutlookId(initialOutlook.genus) : "");
@@ -337,7 +347,10 @@ export function BookReader({
 
   useEffect(() => {
     setBookmark(readBookmark());
-    setStream({ ...readBookStreamState(), language: readAppLocale() });
+    setStream({
+      ...(session?.hydrated ? session.stream : readBookStreamState()),
+      language: readAppLocale(),
+    });
     listWishlist()
       .then((rows) => setWishlistIds([...new Set(rows.map((row) => row.species_id))]))
       .catch(() => setWishlistIds([]));
@@ -392,6 +405,7 @@ export function BookReader({
   useEffect(() => {
     if (!streamReady) return;
     writeBookStreamState(stream);
+    session?.setStream(stream);
     let cancelled = false;
     const handle = window.setTimeout(() => {
       fetchBookMeta({
@@ -496,7 +510,11 @@ export function BookReader({
   }, [current.id, showLeaf]);
 
   function goPrev() {
-    if (current.meta.prevId) void showLeaf(current.meta.prevId);
+    if (current.meta.prevId) {
+      void showLeaf(current.meta.prevId);
+      return;
+    }
+    onLeaveToFront?.();
   }
 
   function goNext() {
@@ -694,7 +712,7 @@ export function BookReader({
               type="button"
               className={`${styles.edgeNav} ${styles.edgePrev}`}
               onClick={goPrev}
-              disabled={!current.meta.prevId || pending}
+              disabled={(!current.meta.prevId && !onLeaveToFront) || pending}
               aria-label="Vorige Seite"
             >
               ‹

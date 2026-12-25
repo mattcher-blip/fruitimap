@@ -1,5 +1,5 @@
 import { AppNav } from "./AppNav";
-import { BottomNav } from "./BottomNav";
+import { CatalogViewSwitcher } from "./CatalogViewSwitcher";
 import styles from "./AppShell.module.css";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -7,7 +7,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className={styles.shell}>
       <AppNav />
       <div className={styles.body}>{children}</div>
-      <BottomNav />
+      <CatalogViewSwitcher />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BookReader } from "@/frucht-buch/BookReader";
+import { BookFlow } from "@/frucht-buch/BookFlow";
 import { genusOutlookId } from "@/lib/book-pages";
 import { getBookLeafMetaForSearch } from "@/lib/catalog/queries";
 import { emptySearchState } from "@/lib/filters";
@@ -19,7 +19,8 @@ export default async function GenusOutlookPage({ params }: PageProps) {
   });
   if (!result.outlook) notFound();
   return (
-    <BookReader
+    <BookFlow
+      start="leaf"
       initialOutlook={result.outlook}
       initialMeta={{
         pageNumber: result.pageNumber,

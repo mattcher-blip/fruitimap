@@ -1,6 +1,6 @@
 /**
  * Locale-fähige Katalogabfragen.
- * Standard ist Deutsch; später kann hier eine Übersetzungstabelle anbinden.
+ * Standard ist Deutsch; fehlende oder veraltete Übersetzungen fallen auf Deutsch zurück.
  */
 import {
   DEFAULT_BOOK_LANGUAGE,

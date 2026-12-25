@@ -574,7 +574,13 @@ export function ArtSteckbrief({
             </Link>
           )
         ) : (
-          <span className={styles.pageLinkMuted}>Anfang</span>
+          onPrev ? (
+            <button type="button" className={styles.pageBtn} onClick={onPrev}>
+              Zum Vorspann
+            </button>
+          ) : (
+            <span className={styles.pageLinkMuted}>Anfang</span>
+          )
         )}
         <Link href="/frucht-buch?inhalt=1" className={styles.pageLink}>
           Inhalt
