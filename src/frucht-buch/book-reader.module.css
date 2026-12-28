@@ -469,6 +469,30 @@
   box-shadow: inset 0 0 0 1px #ffe4e6;
 }
 
+@media (max-width: 767px) {
+  .reader {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .track {
+    width: 100%;
+    max-width: 100%;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .slot,
+  .emptyLeaf {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
 :global(html[lang="ja"]) .drawerTitle,
 :global(html[lang="ja"]) .emptyKicker {
   text-transform: none;

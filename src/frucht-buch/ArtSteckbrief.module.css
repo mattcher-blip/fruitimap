@@ -466,6 +466,8 @@
 .prose,
 .leafSection,
 .notesBlock {
+  min-width: 0;
+  max-width: 100%;
   padding: 0.75rem 0.8rem;
   border: 1px solid var(--leaf-line);
   background: var(--leaf-soft);
@@ -599,6 +601,9 @@
   flex-wrap: wrap;
   gap: 0.45rem 0.8rem;
   margin-top: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .foldList {
