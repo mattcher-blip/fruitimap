@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fetchBookPage } from "@/lib/catalog/client";
-import { formatCount } from "@/lib/catalog/scope";
+import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
 import { emptySearchState, type SearchState } from "@/lib/filters";
 import type { FoodScope } from "@/lib/catalog/scope";
 import type { BookBookmark, BookLastPage, FrontPage } from "./book-storage";
@@ -13,12 +13,6 @@ import { bookPageHref } from "@/lib/book-pages";
 import styles from "./book.module.css";
 
 const FRONT_PAGES: FrontPage[] = ["widmung", "einleitung", "sprung"];
-
-const PAGE_LABELS: Record<FrontPage, string> = {
-  widmung: "Widmung",
-  einleitung: "Einleitung",
-  sprung: "Sprung",
-};
 
 type BookFrontMatterProps = {
   page: FrontPage;
@@ -50,13 +44,19 @@ export function BookFrontMatter({
   onCloseCover,
   samplePending,
   sort,
-  language,
+  language = "de",
   onSortChange,
   scope = "fruits",
   search,
   onJumpToPage,
   onJumpToSpecies,
 }: BookFrontMatterProps) {
+  const copy = bookCopy(language);
+  const pageLabels: Record<FrontPage, string> = {
+    widmung: copy.dedication,
+    einleitung: copy.introduction,
+    sprung: copy.continueReading,
+  };
   const streamSearch = search ?? emptySearchState();
   const router = useRouter();
   const [jumping, setJumping] = useState(false);
@@ -66,7 +66,11 @@ export function BookFrontMatter({
   const [lastSpecies, setLastSpecies] = useState<string | null>(null);
   const index = FRONT_PAGES.indexOf(page);
   const totalLabel =
-    pageCount && pageCount > 0 ? formatCount(pageCount) : "…";
+    pageCount && pageCount > 0 ? formatBookCount(pageCount, language) : "…";
+  const stockCount =
+    speciesCount && speciesCount > 0
+      ? formatBookCount(speciesCount, language)
+      : formatBookCount(5305, language);
 
   useEffect(() => {
     if (speciesCount && speciesCount > 0) setPageCount(speciesCount);
@@ -147,59 +151,45 @@ export function BookFrontMatter({
       <article className={styles.page} aria-labelledby="book-front-title">
         {page === "widmung" && (
           <>
-            <p className={styles.pageKicker}>Vorspann</p>
+            <p className={styles.pageKicker}>{copy.frontMatter}</p>
             <h2 id="book-front-title" className={styles.pageTitle}>
-              Widmung
+              {copy.dedication}
             </h2>
             <div className={styles.prose}>
-              <p className={styles.dedication}>
-                Für alle, die Früchte verstehen wollen — Farbe, Herkunft und
-                die Arbeit der Pflanze dahinter.
-              </p>
+              <p className={styles.dedication}>{copy.dedicationBody}</p>
             </div>
           </>
         )}
 
         {page === "einleitung" && (
           <>
-            <p className={styles.pageKicker}>Vorspann · {totalLabel} Seiten</p>
+            <p className={styles.pageKicker}>
+              {copy.frontMatter} · {totalLabel} {copy.page}
+            </p>
             <h2 id="book-front-title" className={styles.pageTitle}>
-              Einleitung
+              {copy.introduction}
             </h2>
             <div className={styles.prose}>
-              <p>
-                Fruitimap ist ein Atlas der essbaren Früchte. Jede Art steht auf
-                einer eigenen Seite, mit Namen, Herkunft und Merkmalen.
-              </p>
-              <p>
-                Der derzeit importierte Kernbestand umfasst{" "}
-                {speciesCount && speciesCount > 0
-                  ? formatCount(speciesCount)
-                  : "5.305"}{" "}
-                essbare Fruchtarten. Diese Zahl wächst laufend um weitere essbare
-                Arten, etwa aus Eugenia, Myrcia, Garcinia und anderen Gattungen.
-                Bei Sortierung nach Familie oder wissenschaftlichem Namen folgen
-                nach unvollständigen Gattungen kurze Ausblickseiten.
-              </p>
-              <p>
-                Der Katalog umfasst {totalLabel} Seiten in der aktuellen
-                Sortierung, standardmäßig kuratiert mit Foto-Priorität. Blättern,
-                suchen oder filtern — der Einstieg bleibt gleich.
-              </p>
+              <p>{copy.introLead}</p>
+              <p>{fillBookCopy(copy.introStock, { count: stockCount })}</p>
+              <p>{fillBookCopy(copy.introCatalog, { count: totalLabel })}</p>
             </div>
           </>
         )}
 
         {page === "sprung" && (
           <>
-            <p className={styles.pageKicker}>Vorspann · {totalLabel} Seiten</p>
+            <p className={styles.pageKicker}>
+              {copy.frontMatter} · {totalLabel} {copy.page}
+            </p>
             <h2 id="book-front-title" className={styles.pageTitle}>
-              Weiterlesen
+              {copy.continueReading}
             </h2>
             <div className={styles.jumpList}>
               <BookSortSelect
                 id="book-front-sort"
                 value={sort}
+                language={language}
                 onChange={onSortChange}
               />
               <button
@@ -208,7 +198,7 @@ export function BookFrontMatter({
                 disabled={jumping || samplePending}
                 onClick={onOpenSample}
               >
-                <span className={styles.jumpLabel}>Abiu-Musterseite</span>
+                <span className={styles.jumpLabel}>{copy.abiuSample}</span>
                 <span className={styles.jumpHint}>Pouteria caimito</span>
               </button>
               <button
@@ -217,8 +207,8 @@ export function BookFrontMatter({
                 disabled={jumping}
                 onClick={onOpenCatalog}
               >
-                <span className={styles.jumpLabel}>Suche</span>
-                <span className={styles.jumpHint}>Arten finden und filtern</span>
+                <span className={styles.jumpLabel}>{copy.search}</span>
+                <span className={styles.jumpHint}>{copy.findAndFilter}</span>
               </button>
               <button
                 type="button"
@@ -226,9 +216,9 @@ export function BookFrontMatter({
                 disabled={jumping}
                 onClick={() => void jumpToPage(1)}
               >
-                <span className={styles.jumpLabel}>Seite 1</span>
+                <span className={styles.jumpLabel}>{copy.pageOne}</span>
                 <span className={styles.jumpHint}>
-                  Erste Artenseite · 1 / {totalLabel}
+                  {copy.firstSpeciesPage} · 1 / {totalLabel}
                 </span>
               </button>
               <button
@@ -239,11 +229,11 @@ export function BookFrontMatter({
                   if (pageCount) void jumpToPage(pageCount);
                 }}
               >
-                <span className={styles.jumpLabel}>Letzte Seite</span>
+                <span className={styles.jumpLabel}>{copy.lastPage}</span>
                 <span className={styles.jumpHint}>
                   {pageCount
-                    ? `${lastSpecies ?? "Letzte Art"} · ${totalLabel} / ${totalLabel}`
-                    : "Seitenzahl wird geladen"}
+                    ? `${lastSpecies ?? copy.lastSpecies} · ${totalLabel} / ${totalLabel}`
+                    : copy.pageCountLoading}
                 </span>
               </button>
               {lastPage && (
@@ -253,9 +243,9 @@ export function BookFrontMatter({
                   disabled={jumping}
                   onClick={jumpToLastRead}
                 >
-                  <span className={styles.jumpLabel}>Zuletzt gelesen</span>
+                  <span className={styles.jumpLabel}>{copy.lastRead}</span>
                   <span className={styles.jumpHint}>
-                    {lastPage.scientificName} · Seite {lastPage.pageNumber}
+                    {lastPage.scientificName} · {copy.page} {lastPage.pageNumber}
                   </span>
                 </button>
               )}
@@ -265,11 +255,9 @@ export function BookFrontMatter({
                 disabled={!bookmark || jumping}
                 onClick={jumpToBookmark}
               >
-                <span className={styles.jumpLabel}>Lesezeichen</span>
+                <span className={styles.jumpLabel}>{copy.bookmark}</span>
                 <span className={styles.jumpHint}>
-                  {bookmark
-                    ? bookmark.scientificName
-                    : "Noch kein Lesezeichen gesetzt"}
+                  {bookmark ? bookmark.scientificName : copy.noBookmarkSet}
                 </span>
               </button>
             </div>
@@ -285,10 +273,10 @@ export function BookFrontMatter({
               else onPageChange(FRONT_PAGES[index - 1]);
             }}
           >
-            {index <= 0 ? "Zum Cover" : "Zurück"}
+            {index <= 0 ? copy.toCover : copy.back}
           </button>
           <p className={styles.pageMeta}>
-            {PAGE_LABELS[page]} · {index + 1} / {FRONT_PAGES.length}
+            {pageLabels[page]} · {index + 1} / {FRONT_PAGES.length}
           </p>
           <button
             type="button"
@@ -296,7 +284,7 @@ export function BookFrontMatter({
             disabled={index >= FRONT_PAGES.length - 1}
             onClick={() => onPageChange(FRONT_PAGES[index + 1])}
           >
-            Weiter
+            {copy.next}
           </button>
         </div>
       </article>

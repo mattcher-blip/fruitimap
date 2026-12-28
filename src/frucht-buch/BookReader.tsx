@@ -17,7 +17,8 @@ import {
   fetchScopeCounts,
   fetchSteckbrief,
 } from "@/lib/catalog/client";
-import { formatCount, type FoodScope } from "@/lib/catalog/scope";
+import { type FoodScope } from "@/lib/catalog/scope";
+import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
 import type {
   BookLeafMeta,
   GenusOutlookPayload,
@@ -251,7 +252,7 @@ export function BookReader({
       if (isGenusOutlookId(leafId)) {
         const meta = await fetchBookMeta(metaRequest);
         if (!meta.outlook) {
-          throw new Error("Gattungs-Ausblick konnte nicht geladen werden");
+          throw new Error(bookCopy(language).outlookLoadError);
         }
         const bundle: OutlookLeaf = {
           kind: "outlook",
@@ -322,7 +323,11 @@ export function BookReader({
         });
         if (!isGenusOutlookId(leafId)) session?.setActiveSpeciesId(leafId);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Seite konnte nicht geladen werden");
+        setError(
+          err instanceof Error
+            ? err.message
+            : bookCopy(streamRef.current.language).loadPageError,
+        );
       } finally {
         setPending(false);
         setDragX(0);
@@ -470,7 +475,9 @@ export function BookReader({
         })
         .catch((err: unknown) => {
           if (cancelled) return;
-          setError(err instanceof Error ? err.message : "Buchstrom konnte nicht geladen werden");
+          setError(
+            err instanceof Error ? err.message : bookCopy(stream.language).streamError,
+          );
         });
     }, 220);
     return () => {
@@ -509,11 +516,13 @@ export function BookReader({
         prevId ? loadLeaf(prevId).catch(() => null) : Promise.resolve(null),
         nextId ? loadLeaf(nextId).catch(() => null) : Promise.resolve(null),
       ]);
+      const followId = nextLeaf?.meta.nextId ?? null;
+      if (followId) await loadLeaf(followId).catch(() => null);
       if (cancelled) return;
       setPrev(prevLeaf);
       setNext(nextLeaf);
       const keep = new Set(
-        [current.id, prevId, nextId]
+        [current.id, prevId, nextId, followId]
           .filter(Boolean)
           .map((id) => leafCacheKey(id as string, streamRef.current.language)),
       );
@@ -567,7 +576,9 @@ export function BookReader({
       });
       await showLeaf(ref.speciesId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Seitensprung fehlgeschlagen");
+      setError(
+        err instanceof Error ? err.message : bookCopy(stream.language).jumpError,
+      );
       setPending(false);
     }
   }
@@ -633,6 +644,8 @@ export function BookReader({
     });
   }
 
+  const copy = bookCopy(stream.language);
+
   return (
     <BookReaderContext.Provider value={readerNav}>
       <div className={styles.reader} data-book-theme={theme}>
@@ -645,26 +658,23 @@ export function BookReader({
               className={styles.drawer}
               role="dialog"
               aria-modal="true"
-              aria-label="Suche und Filter"
+              aria-label={copy.searchAndFilter}
               onClick={(event) => event.stopPropagation()}
             >
               <div className={styles.drawerHead}>
-                <p className={styles.drawerTitle}>Suche und Filter</p>
+                <p className={styles.drawerTitle}>{copy.searchAndFilter}</p>
                 <button
                   type="button"
                   className={styles.navBtn}
                   onClick={() => setFiltersOpen(false)}
                 >
-                  Schließen
+                  {copy.close}
                 </button>
               </div>
               <p className={styles.drawerNote}>
-                Der Katalog zeigt den derzeit importierten Kernbestand von{" "}
-                {formatCount(fruitsCount ?? 5305)} essbaren Fruchtarten. Weitere
-                Arten, etwa aus Eugenia, Myrcia, Garcinia und anderen Gattungen,
-                kommen laufend dazu. Bei Sortierung nach Familie oder
-                wissenschaftlichem Namen folgen nach unvollständigen Gattungen
-                kurze Ausblickseiten.
+                {fillBookCopy(copy.drawerNote, {
+                  count: formatBookCount(fruitsCount ?? 5305, stream.language),
+                })}
               </p>
               <FoodScopeToggle
                 value={stream.scope}
@@ -674,9 +684,11 @@ export function BookReader({
                 fruitsCount={fruitsCount}
                 allCount={allCount}
                 disabled={pending}
+                language={stream.language}
               />
               <BookSortSelect
                 value={stream.sort}
+                language={stream.language}
                 onChange={(sort) =>
                   setStream((prevState) => ({ ...prevState, sort }))
                 }
@@ -714,17 +726,17 @@ export function BookReader({
               />
               <form className={styles.jumpForm} onSubmit={(e) => void onJump(e)}>
                 <label className={styles.jumpLabel}>
-                  Seite
+                  {copy.page}
                   <input
                     className={styles.jumpInput}
                     inputMode="numeric"
                     value={jump}
                     onChange={(e) => setJump(e.target.value)}
-                    aria-label="Seitenzahl"
+                    aria-label={copy.pageNumber}
                   />
                 </label>
                 <button type="submit" className={styles.navBtn} disabled={pending}>
-                  Springen
+                  {copy.jump}
                 </button>
               </form>
             </aside>
@@ -740,7 +752,7 @@ export function BookReader({
               className={`${styles.edgeNav} ${styles.edgePrev}`}
               onClick={goPrev}
               disabled={(!current.meta.prevId && !onLeaveToFront) || pending}
-              aria-label="Vorige Seite"
+              aria-label={copy.prevPage}
             >
               ‹
             </button>
@@ -749,7 +761,7 @@ export function BookReader({
               className={`${styles.edgeNav} ${styles.edgeNext}`}
               onClick={goNext}
               disabled={!current.meta.nextId || pending}
-              aria-label="Nächste Seite"
+              aria-label={copy.nextPage}
             >
               ›
             </button>
@@ -758,23 +770,22 @@ export function BookReader({
 
         {emptyStream ? (
           <article className={styles.emptyLeaf}>
-            <p className={styles.emptyKicker}>Filter ohne Treffer</p>
-            <h1 className={styles.emptyTitle}>Keine Seite in diesem Strom</h1>
-            <p className={styles.emptyText}>
-              Die aktuelle Suche liefert keine Art. Unvollständige Tier-2-Merkmale
-              bleiben im resilienten Modus sichtbar; hier fehlen jedoch passende
-              Namen, Taxonomie oder Merklisten.
-            </p>
+            <p className={styles.emptyKicker}>{copy.emptyKicker}</p>
+            <h1 className={styles.emptyTitle}>{copy.emptyStream}</h1>
+            <p className={styles.emptyText}>{copy.emptyText}</p>
             {coverage && hasSparseTraitFilter(stream.search) && (
               <p className={styles.emptyText}>
-                Foto {formatCount(coverage.withPhoto)}/{formatCount(coverage.total)}
+                {copy.photo} {formatBookCount(coverage.withPhoto, stream.language)}/
+                {formatBookCount(coverage.total, stream.language)}
                 {" · "}
-                Farbe {formatCount(coverage.withColor)}/{formatCount(coverage.total)}
-                {" · "}fehlende Tags sind gekennzeichnet, nicht als Sackgasse gewertet.
+                {copy.color} {formatBookCount(coverage.withColor, stream.language)}/
+                {formatBookCount(coverage.total, stream.language)}
+                {" · "}
+                {copy.emptyCoverageHint}
               </p>
             )}
             <button type="button" className={styles.navBtn} onClick={resetFilters}>
-              Filter zurücksetzen
+              {copy.resetFilters}
             </button>
           </article>
         ) : (
@@ -787,6 +798,7 @@ export function BookReader({
           >
             <div
               className={styles.track}
+              data-spread={next ? "true" : "false"}
               style={{ transform: `translateX(${dragX}px)` }}
             >
               {prev && (
@@ -812,7 +824,7 @@ export function BookReader({
                 />
               </div>
               {next && (
-                <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>
+                <div className={`${styles.slot} ${styles.slotFacing}`}>
                   <BookLeafView
                     bundle={next}
                     interactive={false}

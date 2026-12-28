@@ -7,7 +7,7 @@ import {
   type FilterValue,
   type SearchState,
 } from "@/lib/filters";
-import { formatCount } from "@/lib/catalog/scope";
+import { bookCopy, formatBookCount } from "@/lib/book-copy";
 import type { TraitCoverage, VernacularSuggestHit } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import type { BookBookmark } from "./book-storage";
@@ -17,15 +17,15 @@ import { VernacularSuggestField } from "@/components/VernacularSuggestField";
 import styles from "./book-catalog-bar.module.css";
 
 const COLOR_CHIPS = [
-  { value: "rot", label: "Rot" },
-  { value: "orange", label: "Orange" },
-  { value: "gelb", label: "Gelb" },
-  { value: "grün", label: "Grün" },
-  { value: "blau", label: "Blau" },
-  { value: "violett", label: "Violett" },
-  { value: "braun", label: "Braun" },
-  { value: "weiß", label: "Weiß" },
-  { value: "schwarz", label: "Schwarz" },
+  "rot",
+  "orange",
+  "gelb",
+  "grün",
+  "blau",
+  "violett",
+  "braun",
+  "weiß",
+  "schwarz",
 ] as const;
 
 type ChipMenu = "color" | "taste" | "usda" | null;
@@ -47,25 +47,6 @@ type BookCatalogBarProps = {
   language?: string;
 };
 
-function colorLabel(value: FilterValue | undefined): string {
-  if (typeof value !== "string" || !value) return "Farbe";
-  const hit = COLOR_CHIPS.find((c) => c.value === value);
-  return hit ? `Farbe · ${hit.label}` : `Farbe · ${value}`;
-}
-
-function tasteLabel(value: FilterValue | undefined): string {
-  if (!Array.isArray(value) || value.length === 0) return "Geschmack";
-  const labels = value
-    .map((v) => TASTE_OPTIONS.find((o) => o.value === v)?.label ?? v)
-    .join(", ");
-  return `Geschmack · ${labels}`;
-}
-
-function usdaLabel(value: FilterValue | undefined): string {
-  if (!Array.isArray(value) || value.length === 0) return "USDA";
-  return `USDA · ${value.join(", ")}`;
-}
-
 export function BookCatalogBar({
   search,
   onSearchChange,
@@ -82,6 +63,7 @@ export function BookCatalogBar({
   sort = "curated",
   language = "de",
 }: BookCatalogBarProps) {
+  const copy = bookCopy(language);
   const [menu, setMenu] = useState<ChipMenu>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -115,6 +97,25 @@ export function BookCatalogBar({
     ["--chip-border-dark" as string]: paint.borderDark,
   };
 
+  function colorLabel(value: FilterValue | undefined): string {
+    if (typeof value !== "string" || !value) return copy.color;
+    const label = copy.colorChips[value] ?? value;
+    return `${copy.color} · ${label}`;
+  }
+
+  function tasteLabel(value: FilterValue | undefined): string {
+    if (!Array.isArray(value) || value.length === 0) return copy.taste;
+    const labels = value
+      .map((v) => copy.tasteLabels[v] ?? TASTE_OPTIONS.find((o) => o.value === v)?.label ?? v)
+      .join(", ");
+    return `${copy.taste} · ${labels}`;
+  }
+
+  function usdaLabel(value: FilterValue | undefined): string {
+    if (!Array.isArray(value) || value.length === 0) return "USDA";
+    return `USDA · ${value.join(", ")}`;
+  }
+
   function setFilter(key: "color" | "taste" | "usda_zones" | "family" | "genus" | "countries", value: FilterValue | undefined) {
     const filters = { ...search.filters };
     if (
@@ -132,18 +133,18 @@ export function BookCatalogBar({
   return (
     <section
       className={tone === "book" ? `${styles.bar} ${styles.barBook}` : styles.bar}
-      aria-label="Suche und Filter"
+      aria-label={copy.searchAndFilter}
       style={chipPaint}
     >
       <div className={styles.row}>
         <div className={styles.searchWrap}>
-          <span className={styles.srOnly}>Schnellsuche</span>
+          <span className={styles.srOnly}>{copy.quickSearch}</span>
           <VernacularSuggestField
             value={search.query}
             language={language}
             allLanguages
             inputClassName={styles.search}
-            placeholder="Art, Trivialname, Synonym …"
+            placeholder={copy.searchPlaceholder}
             onChange={(query) => patch({ query, speciesIds: undefined })}
             onSelect={(hit) => {
               if (onVernacularSelect) onVernacularSelect(hit);
@@ -158,11 +159,11 @@ export function BookCatalogBar({
           />
         </div>
         <button type="button" className={styles.mapBtn} onClick={onShowOnMap}>
-          Auf Karte zeigen
+          {copy.showOnMap}
         </button>
       </div>
 
-      <div className={styles.chips} role="toolbar" aria-label="Schnellfilter">
+      <div className={styles.chips} role="toolbar" aria-label={copy.quickFilter}>
         <button
           type="button"
           className={color ? `${styles.chip} ${styles.chipActive}` : styles.chip}
@@ -204,7 +205,7 @@ export function BookCatalogBar({
             })
           }
         >
-          Nur mit Foto
+          {copy.photoOnly}
         </button>
         <button
           type="button"
@@ -219,7 +220,7 @@ export function BookCatalogBar({
             })
           }
         >
-          Foto offen
+          {copy.photoOpen}
         </button>
         <button
           type="button"
@@ -236,8 +237,8 @@ export function BookCatalogBar({
           }
         >
           {search.traitMode === "strict"
-            ? "Ungeprüfte Merkmale zeigen"
-            : "Ungeprüfte Merkmale sichtbar"}
+            ? copy.showUnreviewed
+            : copy.unreviewedVisible}
         </button>
         <button
           type="button"
@@ -246,10 +247,10 @@ export function BookCatalogBar({
           }
           aria-pressed={bookmarkOnly}
           disabled={!bookmark}
-          title={bookmark ? bookmark.scientificName : "Noch kein Lesezeichen"}
+          title={bookmark ? bookmark.scientificName : copy.noBookmarkYet}
           onClick={() => onBookmarkOnly(!bookmarkOnly)}
         >
-          Lesezeichen
+          {copy.bookmark}
         </button>
         <button
           type="button"
@@ -260,7 +261,7 @@ export function BookCatalogBar({
           disabled={wishlistIds.length === 0}
           onClick={() => onWishlistOnly(!wishlistOnly)}
         >
-          Wunschliste
+          {copy.wishlist}
         </button>
       </div>
       <button
@@ -269,35 +270,35 @@ export function BookCatalogBar({
         aria-expanded={moreOpen}
         onClick={() => setMoreOpen((v) => !v)}
       >
-        Mehr Filter
+        {copy.moreFilters}
       </button>
 
       {menu === "color" && (
-        <div className={styles.menu} role="listbox" aria-label="Farbe">
-          {COLOR_CHIPS.map((opt) => (
+        <div className={styles.menu} role="listbox" aria-label={copy.color}>
+          {COLOR_CHIPS.map((value) => (
             <button
-              key={opt.value}
+              key={value}
               type="button"
               role="option"
-              aria-selected={color === opt.value}
+              aria-selected={color === value}
               className={
-                color === opt.value
+                color === value
                   ? `${styles.menuBtn} ${styles.menuBtnActive}`
                   : styles.menuBtn
               }
               onClick={() => {
-                setFilter("color", color === opt.value ? undefined : opt.value);
+                setFilter("color", color === value ? undefined : value);
                 setMenu(null);
               }}
             >
-              {opt.label}
+              {copy.colorChips[value] ?? value}
             </button>
           ))}
         </div>
       )}
 
       {menu === "taste" && (
-        <div className={styles.menu} role="listbox" aria-label="Geschmack">
+        <div className={styles.menu} role="listbox" aria-label={copy.taste}>
           {TASTE_OPTIONS.map((opt) => {
             const on = tastes.includes(opt.value);
             return (
@@ -316,7 +317,7 @@ export function BookCatalogBar({
                   setFilter("taste", next);
                 }}
               >
-                {opt.label}
+                {copy.tasteLabels[opt.value] ?? opt.label}
               </button>
             );
           })}
@@ -324,7 +325,7 @@ export function BookCatalogBar({
       )}
 
       {menu === "usda" && (
-        <div className={styles.menu} role="listbox" aria-label="USDA-Zone">
+        <div className={styles.menu} role="listbox" aria-label="USDA">
           {USDA_ZONE_OPTIONS.map((opt) => {
             const on = zones.includes(opt.value);
             return (
@@ -352,49 +353,49 @@ export function BookCatalogBar({
 
       {coverage && (
         <p className={styles.coverage} role="status">
-          Farbe {formatCount(coverage.withColor)}/{formatCount(coverage.total)}
+          {copy.color} {formatBookCount(coverage.withColor, language)}/{formatBookCount(coverage.total, language)}
           {" · "}
-          Foto {formatCount(coverage.withPhoto)}/{formatCount(coverage.total)}
+          {copy.photo} {formatBookCount(coverage.withPhoto, language)}/{formatBookCount(coverage.total, language)}
           {" · "}
-          Geschmack {formatCount(coverage.withTaste)}/{formatCount(coverage.total)}
+          {copy.taste} {formatBookCount(coverage.withTaste, language)}/{formatBookCount(coverage.total, language)}
           {" · "}
-          USDA {formatCount(coverage.withUsda)}/{formatCount(coverage.total)}
+          USDA {formatBookCount(coverage.withUsda, language)}/{formatBookCount(coverage.total, language)}
           {" · "}
-          Haltbarkeit {formatCount(coverage.withShelfLife)}/{formatCount(coverage.total)}
+          {copy.shelfLife} {formatBookCount(coverage.withShelfLife, language)}/{formatBookCount(coverage.total, language)}
           {" · "}
-          Tier 1 {formatCount(coverage.tier1)}
+          Tier 1 {formatBookCount(coverage.tier1, language)}
           {hasSparseTraitFilter(search)
             ? search.traitMode === "strict"
-              ? " · Nur geprüfte Tags zählen als Treffer."
-              : " · Fehlende Farb- und Foto-Einträge bleiben als Review sichtbar."
-            : " · Einträge ohne Farbe oder Foto sind markiert."}
+              ? ` · ${copy.coverageStrict}`
+              : ` · ${copy.coverageResilient}`
+            : ` · ${copy.coverageMarked}`}
         </p>
       )}
 
       {moreOpen && (
-        <div className={styles.more} aria-label="Mehr Filter">
+        <div className={styles.more} aria-label={copy.moreFilters}>
           <label className={styles.field}>
-            <span>Familie</span>
+            <span>{copy.family}</span>
             <input
               value={family}
               onChange={(e) => setFilter("family", e.target.value)}
-              placeholder="z. B. Rosaceae"
+              placeholder={copy.familyPlaceholder}
             />
           </label>
           <label className={styles.field}>
-            <span>Gattung</span>
+            <span>{copy.genus}</span>
             <input
               value={genus}
               onChange={(e) => setFilter("genus", e.target.value)}
-              placeholder="z. B. Malus"
+              placeholder={copy.genusPlaceholder}
             />
           </label>
           <label className={styles.field}>
-            <span>Länder</span>
+            <span>{copy.countries}</span>
             <input
               value={countries}
               onChange={(e) => setFilter("countries", e.target.value)}
-              placeholder="Land / Region"
+              placeholder={copy.countryRegion}
             />
           </label>
         </div>

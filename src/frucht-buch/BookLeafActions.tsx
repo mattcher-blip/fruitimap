@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FruitModal } from "@/components/FruitModal";
 import { listWishlist } from "@/lib/wishlist";
+import { bookCopy } from "@/lib/book-copy";
 import { bookPageHref } from "@/lib/book-pages";
 import { useAppLocale } from "@/lib/use-app-locale";
 import {
@@ -20,15 +21,19 @@ import styles from "./book-reader.module.css";
 type BookLeafActionsProps = {
   speciesId: string;
   scientificName: string;
+  language?: string;
 };
 
 export function BookLeafActions({
   speciesId,
   scientificName,
+  language: languageProp,
 }: BookLeafActionsProps) {
   const router = useRouter();
   const readerNav = useBookReaderNav();
-  const language = useAppLocale();
+  const locale = useAppLocale();
+  const language = languageProp ?? locale;
+  const copy = bookCopy(language);
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
   const [onWishlist, setOnWishlist] = useState(false);
   const [wishOpen, setWishOpen] = useState(false);
@@ -59,14 +64,14 @@ export function BookLeafActions({
 
   return (
     <>
-    <div className={styles.actions} aria-label="Merklisten">
+    <div className={styles.actions} aria-label={copy.merkliste}>
       <button
         type="button"
         className={`${styles.actionBtn} ${styles.actionBookmark}${isBookmarked ? ` ${styles.actionOn}` : ""}`}
         aria-pressed={isBookmarked}
         onClick={toggleBookmark}
       >
-        {isBookmarked ? "Lesezeichen entfernen" : "Lesezeichen setzen"}
+        {isBookmarked ? copy.removeBookmark : copy.setBookmark}
       </button>
       <button
         type="button"
@@ -78,7 +83,7 @@ export function BookLeafActions({
           else router.push(bookPageHref(bookmark.speciesId, language));
         }}
       >
-        Zum Lesezeichen springen
+        {copy.jumpToBookmark}
       </button>
       <button
         type="button"
@@ -86,7 +91,7 @@ export function BookLeafActions({
         aria-pressed={onWishlist}
         onClick={() => setWishOpen(true)}
       >
-        {onWishlist ? "Wunsch bearbeiten" : "Auf Wunschliste"}
+        {onWishlist ? copy.editWish : copy.addToWishlist}
       </button>
       <button
         type="button"
@@ -122,7 +127,7 @@ export function BookLeafActions({
           })();
         }}
       >
-        Auf Karte zeigen
+        {copy.showOnMap}
       </button>
     </div>
     {wishOpen && (

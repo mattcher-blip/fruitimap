@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { fetchBookMeta, fetchBookPage, fetchScopeCounts, fetchSteckbrief } from "@/lib/catalog/client";
+import { bookCopy } from "@/lib/book-copy";
 import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import type { BookLeafMeta, GenusOutlookPayload } from "@/lib/catalog/types";
 import type { SpeciesSteckbrief } from "@/lib/species";
@@ -119,7 +120,11 @@ export function BookFlow({
         window.history.replaceState(window.history.state, "", href);
         router.replace(href, { scroll: false });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Seite konnte nicht geladen werden");
+        setError(
+          err instanceof Error
+            ? err.message
+            : bookCopy(session.stream.language).loadPageError,
+        );
       } finally {
         setPending(false);
       }
@@ -140,7 +145,9 @@ export function BookFlow({
         });
         await openLeaf(ref.speciesId);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Seitensprung fehlgeschlagen");
+        setError(
+          err instanceof Error ? err.message : bookCopy(session.stream.language).jumpError,
+        );
         setPending(false);
       }
     },
@@ -242,6 +249,8 @@ export function BookFlow({
     }
   }
 
+  const copy = bookCopy(session.stream.language);
+
   return (
     <div
       className={readerStyles.reader}
@@ -251,17 +260,17 @@ export function BookFlow({
     >
       <form className={readerStyles.jumpForm} onSubmit={onJump}>
         <label className={readerStyles.jumpLabel}>
-          Seite
+          {copy.page}
           <input
             className={readerStyles.jumpInput}
             inputMode="numeric"
             value={jump}
             onChange={(event) => setJump(event.target.value)}
-            aria-label="Seitenzahl"
+            aria-label={copy.pageNumber}
           />
         </label>
         <button type="submit" className={readerStyles.navBtn} disabled={pending}>
-          Springen
+          {copy.jump}
         </button>
       </form>
 
@@ -272,6 +281,7 @@ export function BookFlow({
           <BookCover
             speciesCount={speciesCount}
             samplePending={pending}
+            language={session.stream.language}
             onOpen={() => goFront("widmung")}
             onSearch={() =>
               router.push(withBookLanguage("/frucht-buch?inhalt=1", session.stream.language))
@@ -334,7 +344,7 @@ export function BookFlow({
             }}
             disabled={stage === "cover" || pending}
           >
-            Zurück
+            {copy.back}
           </button>
           <button
             type="button"
@@ -345,7 +355,7 @@ export function BookFlow({
             }}
             disabled={pending}
           >
-            Weiter
+            {copy.next}
           </button>
         </div>
       )}

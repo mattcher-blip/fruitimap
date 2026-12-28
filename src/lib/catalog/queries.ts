@@ -2064,6 +2064,7 @@ function outlookFromStreamMaps(
   names: Map<string, string>,
   genera: Map<string, string>,
   families: Map<string, string>,
+  language?: string,
 ): GenusOutlookPayload | undefined {
   const presentNames: string[] = [];
   let family: string | null = null;
@@ -2075,7 +2076,7 @@ function outlookFromStreamMaps(
     if (scientificName) presentNames.push(scientificName);
     if (!family) family = families.get(id) ?? null;
   }
-  return buildGenusOutlook({ genus, presentNames, family }) ?? undefined;
+  return buildGenusOutlook({ genus, presentNames, family, language }) ?? undefined;
 }
 
 function demoExpandedStream(
@@ -2113,11 +2114,12 @@ function bookPageFromOutlook(
   leafId: string,
   pageNumber: number,
   pageCount: number,
+  language?: string,
 ): BookPageRef {
   const genus = genusFromOutlookId(leafId);
   return {
     speciesId: leafId,
-    scientificName: genusOutlookTitle(genus),
+    scientificName: genusOutlookTitle(genus, language),
     pageNumber,
     pageCount,
     hasPhoto: false,
@@ -2858,6 +2860,7 @@ export async function getBookLeafMetaForSearch(
           stream.names,
           stream.genera,
           stream.families,
+          language,
         )
       : undefined;
     return {
@@ -2888,6 +2891,7 @@ export async function getBookLeafMetaForSearch(
           cached.names,
           cached.genera,
           cached.families,
+          bookLanguageOf(params),
         )
       : undefined;
   return {
@@ -2948,7 +2952,7 @@ export async function getBookPageByNumber(
     const leafId = stream.ids[page - 1];
     if (!leafId) return null;
     if (isGenusOutlookId(leafId)) {
-      return bookPageFromOutlook(leafId, page, stream.ids.length);
+      return bookPageFromOutlook(leafId, page, stream.ids.length, language);
     }
     const item = stream.byId.get(leafId);
     if (!item) return null;
@@ -2965,7 +2969,12 @@ export async function getBookPageByNumber(
   const speciesId = listed.ids[page - 1];
   if (!speciesId) return null;
   if (isGenusOutlookId(speciesId)) {
-    return bookPageFromOutlook(speciesId, page, Math.max(listed.total, 1));
+    return bookPageFromOutlook(
+      speciesId,
+      page,
+      Math.max(listed.total, 1),
+      bookLanguageOf(params),
+    );
   }
   const cachedName = bookStreamCache.get(bookStreamCacheKey(params))?.names.get(speciesId);
   const plate = await plateForSpecies(sb, speciesId);

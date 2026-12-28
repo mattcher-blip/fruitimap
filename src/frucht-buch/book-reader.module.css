@@ -257,16 +257,46 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
+  gap: 0.85rem;
   transition: transform 0.12s ease-out;
 }
 
 .slot {
   flex: 0 0 min(100%, 44rem);
   width: min(100%, 44rem);
+  min-width: 0;
+}
+
+.slot > * {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .slotSide {
   display: none;
+}
+
+.slotFacing {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .reader {
+    max-width: 92rem;
+    margin-inline: auto;
+  }
+
+  .track[data-spread="true"] .slot {
+    flex: 1 1 0;
+    width: auto;
+    max-width: 40rem;
+  }
+
+  .track[data-spread="true"] .slotFacing {
+    display: block;
+  }
 }
 
 .error {

@@ -98,6 +98,7 @@ export function buildGenusOutlook(params: {
   genus: string;
   presentNames: string[];
   family?: string | null;
+  language?: string | null;
 }): GenusOutlookPayload | null {
   const coverage = getGenusCoverage(params.genus);
   if (!coverage) return null;
@@ -114,6 +115,6 @@ export function buildGenusOutlook(params: {
     acceptedCountKew: coverage.accepted_count_kew,
     missingSpecies,
     note: coverage.note,
-    title: genusOutlookTitle(coverage.genus),
+    title: genusOutlookTitle(coverage.genus, params.language),
   };
 }

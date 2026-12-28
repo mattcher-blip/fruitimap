@@ -1,4 +1,5 @@
 import type { SpeciesRegion } from "@/lib/species";
+import { bookCopy } from "@/lib/book-copy";
 import {
   highlightedCountryIds,
   WORLD_COUNTRIES,
@@ -9,23 +10,25 @@ import styles from "./ArtSteckbrief.module.css";
 type DistributionMiniMapProps = {
   regions: SpeciesRegion[];
   distribution: string | null;
+  language?: string;
 };
 
 export function DistributionMiniMap({
   regions,
   distribution,
+  language = "de",
 }: DistributionMiniMapProps) {
+  const copy = bookCopy(language);
   const highlighted = highlightedCountryIds(regions, distribution);
-  const marked = WORLD_COUNTRIES.filter((country) => highlighted.has(country.id));
 
   return (
     <figure className={styles.mapPlate}>
-      <p className={styles.miniLabel}>Verbreitung</p>
+      <p className={styles.miniLabel}>{copy.distribution}</p>
       <svg
         className={styles.mapSvg}
         viewBox={WORLD_MAP_VIEWBOX}
         role="img"
-        aria-label="Weltkarte der Verbreitung"
+        aria-label={copy.worldMapAria}
       >
         <rect className={styles.mapOcean} width="360" height="180" />
         {WORLD_COUNTRIES.map((country) => (
@@ -42,15 +45,6 @@ export function DistributionMiniMap({
           </path>
         ))}
       </svg>
-      <figcaption className={styles.mapCaption}>
-        {distribution?.trim() ||
-          (marked.length
-            ? marked
-                .slice(0, 8)
-                .map((country) => country.name)
-                .join(" · ")
-            : "Keine Verbreitungsangabe")}
-      </figcaption>
     </figure>
   );
 }

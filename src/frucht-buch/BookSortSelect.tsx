@@ -1,5 +1,6 @@
 "use client";
 
+import { bookCopy } from "@/lib/book-copy";
 import { BOOK_SORT_OPTIONS, type BookSortMode } from "@/lib/book-sort";
 import styles from "./book-reader.module.css";
 
@@ -7,16 +8,19 @@ type BookSortSelectProps = {
   value: BookSortMode;
   onChange: (next: BookSortMode) => void;
   id?: string;
+  language?: string;
 };
 
 export function BookSortSelect({
   value,
   onChange,
   id = "book-sort",
+  language = "de",
 }: BookSortSelectProps) {
+  const copy = bookCopy(language);
   return (
     <label className={styles.sortLabel} htmlFor={id}>
-      Sortierung
+      {copy.sort}
       <select
         id={id}
         className={styles.sortSelect}
@@ -25,7 +29,7 @@ export function BookSortSelect({
       >
         {BOOK_SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {copy.sortLabels[option.value] ?? option.label}
           </option>
         ))}
       </select>

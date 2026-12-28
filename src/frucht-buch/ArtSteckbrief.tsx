@@ -2,19 +2,13 @@
 
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
-import {
-  GROWTH_FORM_LABELS,
-  RARITY_LABELS,
-  TASTE_LABELS,
-  type SpeciesSteckbrief,
-} from "@/lib/species";
+import { type SpeciesSteckbrief } from "@/lib/species";
 import type { BookLeafMeta } from "@/lib/catalog/types";
-import { formatCount } from "@/lib/catalog/scope";
+import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
 import { resolveBookPaint } from "@/lib/book-colors";
 import type { BookSortMode } from "@/lib/book-sort";
 import type { FilterValues } from "@/lib/filters";
 import {
-  MISSING_TRAIT_LABELS,
   missingTraits,
   resolveDataTier,
   resolveReviewStatus,
@@ -42,47 +36,12 @@ type ArtSteckbriefProps = {
   language?: string;
 };
 
-const USE_LABELS: Record<string, string> = {
-  human_food: "Nahrung",
-  frisch: "frisch",
-  saft: "Saft",
-  marmelade: "Marmelade",
-  kochen: "kochen",
-  trocknen: "trocknen",
-  Most: "Most",
-};
-
-const SEED_TYPE_LABELS: Record<string, string> = {
-  recalcitrant: "rekalzitrant",
-  orthodox: "orthodox",
-  intermediate: "intermediär",
-};
-
-const PART_LABELS: Record<string, string> = {
-  fruit: "Frucht",
-  seed: "Samen",
-  seeds: "Samen",
-  leaf: "Blatt",
-  leaves: "Blätter",
-  flower: "Blüte",
-  flowers: "Blüten",
-  root: "Wurzel",
-  bark: "Rinde",
-  sap: "Saft",
-  latex: "Milchsaft",
-};
-
 const WARNING_PATTERN =
   /giftig|toxisch|allergen|unverträglich|nicht roh|nicht verzehren|cyanid|blausäure|warnhinweis|vorsicht|reizend|toxic|poison|cyanide|do not eat|should not be eaten|should not be consumed|not to consume|not edible|caution|warning|tóxic|tòxic|veneno|venen|no comer|precaución|toxique|vénéne|ne pas (?:consommer|manger)|tossic|velen|non mangiare|有毒|猛毒|毒性|青酸|食べない|(?<!無)毒|注意/i;
 
 function filledText(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
-}
-
-function formatUses(uses: string[]): string | null {
-  if (!uses.length) return null;
-  return uses.map((use) => USE_LABELS[use] ?? use.replaceAll("_", " ")).join(", ");
 }
 
 function formatRange(
@@ -93,10 +52,6 @@ function formatRange(
   if (min == null && max == null) return null;
   if (min != null && max != null) return `${min}–${max} ${unit}`;
   return `${min ?? max} ${unit}`;
-}
-
-function formatShelfLife(profile: SpeciesSteckbrief["profile"]): string | null {
-  return formatRange(profile.shelf_life_days_min, profile.shelf_life_days_max, "Tage");
 }
 
 function warningTexts(data: SpeciesSteckbrief, sampleNote?: string | null): string[] {
@@ -148,6 +103,15 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+function regionLabel(
+  region: SpeciesSteckbrief["regions"][number]["region"],
+  language: string,
+): string | null {
+  if (!region) return null;
+  if (language === "de") return region.name_de ?? region.name;
+  return region.name ?? region.name_de;
+}
+
 export function ArtSteckbrief({
   data,
   meta,
@@ -159,6 +123,7 @@ export function ArtSteckbrief({
   language = "de",
 }: ArtSteckbriefProps) {
   const readerNav = useBookReaderNav();
+  const copy = bookCopy(language);
   const { species, family, genus, profile, vernacular_names, synonyms, regions, related, media } =
     data;
 
@@ -190,10 +155,10 @@ export function ArtSteckbrief({
       (r) =>
         r.region?.region_type === "country" || r.region?.region_type === "area",
     )
-    .map((r) => r.region?.name_de ?? r.region?.name)
+    .map((r) => regionLabel(r.region, language))
     .filter(Boolean);
 
-  const tasteLabels = profile.tastes.map((taste) => TASTE_LABELS[taste] ?? taste);
+  const tasteLabels = profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste);
   const tastingNote = filledText(sample?.tastingNote);
   const uniqueFeature = filledText(profile.unique_feature);
   const storageNotes = filledText(profile.storage_notes);
@@ -217,22 +182,28 @@ export function ArtSteckbrief({
       : fruitSize;
   const seedInfo =
     filledText(profile.seed_count_notes) ||
-    formatRange(profile.seed_count_min, profile.seed_count_max, "Samen");
-  const usesLabel = formatUses(profile.uses);
-  const usedParts = profile.used_parts.length
-    ? profile.used_parts.map((part) => PART_LABELS[part] ?? part).join(", ")
+    formatRange(profile.seed_count_min, profile.seed_count_max, copy.seedsUnit);
+  const usesLabel = profile.uses.length
+    ? profile.uses.map((use) => copy.useLabels[use] ?? use.replaceAll("_", " ")).join(", ")
     : null;
-  const shelfLife = formatShelfLife(profile);
+  const usedParts = profile.used_parts.length
+    ? profile.used_parts.map((part) => copy.partLabels[part] ?? part).join(", ")
+    : null;
+  const shelfLife = formatRange(
+    profile.shelf_life_days_min,
+    profile.shelf_life_days_max,
+    copy.daysUnit,
+  );
   const warnings = warningTexts(data, sample?.tastingNote);
   const recipes = recipesForSpecies(species.id);
   const plantHeight = formatRange(profile.plant_height_m_min, profile.plant_height_m_max, "m");
   const growthLabel = profile.growth_forms.length
-    ? profile.growth_forms.map((form) => GROWTH_FORM_LABELS[form]).join(", ")
+    ? profile.growth_forms.map((form) => copy.growthLabels[form] ?? form).join(", ")
     : null;
   const germination = formatRange(
     profile.germination_days_min,
     profile.germination_days_max,
-    "Tage",
+    copy.daysUnit,
   );
 
   const showTaste = Boolean(
@@ -276,7 +247,7 @@ export function ArtSteckbrief({
           background: fruitColor,
           boxShadow: `-8px 0 18px color-mix(in srgb, ${fruitColor} 45%, transparent)`,
         }}
-        title={profile.colors[0] ?? "Farbe offen"}
+        title={profile.colors[0] ?? copy.colorOpen}
         aria-hidden
       />
 
@@ -285,13 +256,16 @@ export function ArtSteckbrief({
           <p className={styles.pageKicker}>
             {meta.pageNumber > 0 ? (
               <>
-                Seite {formatCount(meta.pageNumber)}
-                <span> / {formatCount(meta.pageCount)}</span>
+                {copy.page} {formatBookCount(meta.pageNumber, language)}
+                <span> / {formatBookCount(meta.pageCount, language)}</span>
               </>
             ) : (
               <>
-                Außerhalb des Filters
-                <span> · {formatCount(meta.pageCount)} Treffer</span>
+                {copy.outsideFilter}
+                <span>
+                  {" "}
+                  · {formatBookCount(meta.pageCount, language)} {copy.hits}
+                </span>
               </>
             )}
           </p>
@@ -313,11 +287,11 @@ export function ArtSteckbrief({
             : bookPaint.dimension === "usda"
               ? profile.usda_hardiness_zones.length
                 ? `USDA ${profile.usda_hardiness_zones.join(", ")}`
-                : "USDA offen"
+                : copy.usdaOpen
               : bookPaint.dimension === "flavor"
                 ? profile.tastes.length
-                  ? profile.tastes.join(", ")
-                  : "Geschmack offen"
+                  ? profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste).join(", ")
+                  : copy.tasteOpen
                 : sort === "vernacular"
                   ? preferredName || species.scientific_name
                   : species.scientific_name}
@@ -330,10 +304,10 @@ export function ArtSteckbrief({
       {!sample && (
         <>
           <p className={styles.dataStatus} role="status">
-            {dataTier === 1 ? "Tier 1 · Top-Art" : "Tier 2 · Katalogart"}
-            {reviewStatus === "needs_review" ? " · Review nötig" : " · Merkmale geprüft"}
+            {dataTier === 1 ? copy.tier1 : copy.tier2}
+            {reviewStatus === "needs_review" ? ` · ${copy.reviewNeeded}` : ` · ${copy.traitsChecked}`}
             {gaps.length > 0
-              ? ` · ${gaps.map((gap) => MISSING_TRAIT_LABELS[gap]).join(" · ")}`
+              ? ` · ${gaps.map((gap) => copy.missingTraitLabels[gap] ?? gap).join(" · ")}`
               : ""}
           </p>
         </>
@@ -347,38 +321,38 @@ export function ArtSteckbrief({
       />
 
       {showTaste && (
-        <LeafSection title="Geschmack & Aroma">
+        <LeafSection title={copy.tasteAroma}>
           {tasteLabels.length > 0 && (
-            <Fact label="Süße / Säure / Aroma" value={tasteLabels.join(", ")} />
+            <Fact label={copy.sweetnessAcidAroma} value={tasteLabels.join(", ")} />
           )}
-          <Fact label="Verkostung / Textur" value={tastingNote} />
-          <Fact label="Geschmacksnotiz" value={flavorNotes} />
-          <Fact label="Beste Verwendung" value={bestUse} />
-          <Fact label="Zubereitung" value={prepTip} />
-          <Fact label="Besonderheit" value={uniqueFeature} />
+          <Fact label={copy.tastingTexture} value={tastingNote} />
+          <Fact label={copy.flavorNote} value={flavorNotes} />
+          <Fact label={copy.bestUse} value={bestUse} />
+          <Fact label={copy.preparation} value={prepTip} />
+          <Fact label={copy.uniqueFeature} value={uniqueFeature} />
         </LeafSection>
       )}
 
       {showFruit && (
-        <LeafSection title="Die Frucht selbst">
+        <LeafSection title={copy.theFruit}>
           {profile.colors.length > 0 && (
-            <Fact label="Schale / Farbe" value={profile.colors.join(", ")} />
+            <Fact label={copy.peelColor} value={profile.colors.join(", ")} />
           )}
-          <Fact label="Kerne / Samen" value={seedInfo} />
-          <Fact label="Größe / Maßstab" value={fruitSizeDetail} />
-          <Fact label="Haltbarkeit" value={shelfLife} />
+          <Fact label={copy.kernelsSeeds} value={seedInfo} />
+          <Fact label={copy.sizeScale} value={fruitSizeDetail} />
+          <Fact label={copy.shelfLife} value={shelfLife} />
         </LeafSection>
       )}
 
       {showUse && (
-        <LeafSection title="Verwendung">
-          <Fact label="Küche" value={usesLabel} />
-          <Fact label="Genutzte Teile" value={usedParts} />
-          <Fact label="Haltbarkeit" value={shelfLife} />
-          <Fact label="Lagerung" value={storageNotes} />
+        <LeafSection title={copy.use}>
+          <Fact label={copy.kitchen} value={usesLabel} />
+          <Fact label={copy.usedParts} value={usedParts} />
+          <Fact label={copy.shelfLife} value={shelfLife} />
+          <Fact label={copy.storage} value={storageNotes} />
           {warnings.map((warning) => (
             <p key={warning} className={styles.warningNote}>
-              <strong>Hinweis. </strong>
+              <strong>{copy.hint}. </strong>
               {warning}
             </p>
           ))}
@@ -386,8 +360,8 @@ export function ArtSteckbrief({
       )}
 
       {showKitchen && (
-        <LeafSection title="Kochecke / Culinary Pairings & Aroma-Brücken">
-          <Fact label="Pairings" value={pairingsNotes} />
+        <LeafSection title={copy.kitchenCorner}>
+          <Fact label={copy.pairings} value={pairingsNotes} />
           {related.map((item) => (
             <p key={item.id} className={styles.proseText}>
               <Link
@@ -397,8 +371,7 @@ export function ArtSteckbrief({
                 {item.scientific_name}
               </Link>
               {" — "}
-              verwandte Art; gemeinsame botanische Nähe trägt oft ähnliche Aromen
-              und Küchenwege.
+              {copy.relatedBlurb}
             </p>
           ))}
           {recipes.map((recipe) => (
@@ -408,58 +381,53 @@ export function ArtSteckbrief({
             </p>
           ))}
           <p className={styles.proseText}>
-            Kräuter bleiben ein knapper Küchenhinweis und bekommen keine eigenen
-            Artenseiten.{" "}
+            {copy.herbNote}{" "}
             <Link href={`/frucht-pairing?species=${encodeURIComponent(species.id)}`}>
-              Pairing öffnen
+              {copy.openPairing}
             </Link>
             {" · "}
             <Link href={`/rezepte?species=${encodeURIComponent(species.id)}`}>
-              Rezepte
+              {copy.recipes}
             </Link>
           </p>
         </LeafSection>
       )}
 
       {showHarvest && (
-        <LeafSection title="Der Weg zur eigenen Ernte">
+        <LeafSection title={copy.pathToHarvest}>
           {profile.years_to_fruit != null && (
             <Fact
-              label="Jahre bis zur ersten Frucht"
-              value={`${profile.years_to_fruit} Jahre`}
+              label={copy.yearsToFruit}
+              value={`${profile.years_to_fruit} ${copy.yearsUnit}`}
             />
           )}
           {profile.self_fertile != null && (
             <Fact
-              label="Bestäubung"
-              value={
-                profile.self_fertile
-                  ? "selbstfruchtbar"
-                  : "nicht selbstfruchtbar · Befruchter nötig"
-              }
+              label={copy.pollination}
+              value={profile.self_fertile ? copy.selfFertile : copy.notSelfFertile}
             />
           )}
-          <Fact label="Bestäubungshinweis" value={pollinationNotes} />
-          <Fact label="Fruchtzeit" value={filledText(profile.fruiting_season)} />
+          <Fact label={copy.pollinationNote} value={pollinationNotes} />
+          <Fact label={copy.fruitingSeason} value={filledText(profile.fruiting_season)} />
           {profile.seed_type && (
             <Fact
-              label="Samen / Vermehrung"
-              value={SEED_TYPE_LABELS[profile.seed_type] ?? profile.seed_type}
+              label={copy.seedPropagation}
+              value={copy.seedTypeLabels[profile.seed_type] ?? profile.seed_type}
             />
           )}
-          <Fact label="Keimdauer" value={germination} />
+          <Fact label={copy.germination} value={germination} />
         </LeafSection>
       )}
 
       {showCare && (
-        <LeafSection title="Baum, Pflege & Haltung">
-          <Fact label="Pflege" value={careNotes} />
-          <Fact label="Wuchsform" value={growthLabel} />
-          <Fact label="Höhe" value={plantHeight} />
+        <LeafSection title={copy.treeCare}>
+          <Fact label={copy.care} value={careNotes} />
+          <Fact label={copy.growthForm} value={growthLabel} />
+          <Fact label={copy.height} value={plantHeight} />
           {profile.usda_hardiness_zones.length > 0 && (
             <div className={styles.usdaBlock}>
-              <p className={styles.miniLabel}>USDA-Klimazonen</p>
-              <div className={styles.usdaScale} role="img" aria-label="USDA-Zonen 1 bis 13">
+              <p className={styles.miniLabel}>{copy.usdaZones}</p>
+              <div className={styles.usdaScale} role="img" aria-label={copy.usdaZonesAria}>
                 {Array.from({ length: 13 }, (_, i) => {
                   const zone = i + 1;
                   const on = usda.has(zone);
@@ -467,7 +435,7 @@ export function ArtSteckbrief({
                     <span
                       key={zone}
                       className={on ? `${styles.usdaCell} ${styles.usdaOn}` : styles.usdaCell}
-                      title={`Zone ${zone}`}
+                      title={`${copy.zone} ${zone}`}
                     >
                       {zone}
                     </span>
@@ -475,27 +443,32 @@ export function ArtSteckbrief({
                 })}
               </div>
               <p className={styles.usdaMeta}>
-                Zone {profile.usda_hardiness_zones.join(", ")}
+                {copy.zone} {profile.usda_hardiness_zones.join(", ")}
               </p>
             </div>
           )}
-          <DistributionMiniMap regions={regions} distribution={distribution} />
-          <Fact label="Verbreitung" value={distribution} />
-          <Fact label="Wo zu finden" value={whereToFind} />
+          <DistributionMiniMap
+            regions={regions}
+            distribution={distribution}
+            language={language}
+          />
+          <Fact label={copy.whereToFind} value={whereToFind} />
           {countries.length > 0 && (
             <details key={`${species.id}-countries`} className={styles.fold}>
-              <summary>Länder / Regionen · {countries.length}</summary>
+              <summary>
+                {copy.countriesRegions} · {countries.length}
+              </summary>
               <p className={styles.foldList}>{countries.join(", ")}</p>
             </details>
           )}
           {profile.seed_type && (
             <Fact
-              label="Vermehrung"
+              label={copy.propagation}
               value={[
-                SEED_TYPE_LABELS[profile.seed_type] ?? profile.seed_type,
-                germination ? `Keimdauer ${germination}` : null,
+                copy.seedTypeLabels[profile.seed_type] ?? profile.seed_type,
+                germination ? `${copy.germinationTime} ${germination}` : null,
                 profile.germination_rate_pct != null
-                  ? `Keimquote ca. ${profile.germination_rate_pct} %`
+                  ? `${copy.germinationRate} ${profile.germination_rate_pct} %`
                   : null,
               ]
                 .filter(Boolean)
@@ -509,65 +482,70 @@ export function ArtSteckbrief({
         <SpeciesNotes
           speciesId={species.id}
           scientificName={species.scientific_name}
+          language={language}
         />
       )}
 
       <details key={`${species.id}-more`} className={styles.fold}>
-        <summary>Weitere Wege · Rezept, Kladogramm, Pairing</summary>
+        <summary>{copy.morePaths}</summary>
         <div className={styles.foldBody}>
-          <Link href={`/rezepte?species=${encodeURIComponent(species.id)}`}>Rezepte</Link>
+          <Link href={`/rezepte?species=${encodeURIComponent(species.id)}`}>{copy.recipes}</Link>
           <Link href={`/kladogramm?genus=${encodeURIComponent(genus.scientific_name)}`}>
-            Kladogramm
+            {copy.cladogram}
           </Link>
           <Link href={`/frucht-pairing?species=${encodeURIComponent(species.id)}`}>
-            Pairing
+            {copy.pairing}
           </Link>
-          <Link href="/frucht-buch/notizblock">Notizblock</Link>
-          <Link href="/frucht-buch/wunschliste">Wunschliste</Link>
+          <Link href={withBookLanguage("/frucht-buch/notizblock", language)}>{copy.notebook}</Link>
+          <Link href={withBookLanguage("/frucht-buch/wunschliste", language)}>
+            {copy.wishlistPage}
+          </Link>
         </div>
       </details>
 
       {showBotany && (
         <details key={`${species.id}-botany`} className={styles.fold}>
-          <summary>Botanik & Taxonomie</summary>
+          <summary>{copy.botanyTaxonomy}</summary>
           <div className={styles.foldGrid}>
-            <Fact label="Familie" value={family.scientific_name} />
+            <Fact label={copy.family} value={family.scientific_name} />
             <Fact
-              label="Gattung"
+              label={copy.genus}
               value={
                 genus.name_de
                   ? `${genus.scientific_name} · ${genus.name_de}`
                   : genus.scientific_name
               }
             />
-            <Fact label="Art" value={species.scientific_name} />
-            {species.authorship && <Fact label="Autoren" value={species.authorship} />}
-            {species.rank && <Fact label="Rang" value={species.rank} />}
+            <Fact label={copy.species} value={species.scientific_name} />
+            {species.authorship && <Fact label={copy.authors} value={species.authorship} />}
+            {species.rank && <Fact label={copy.rank} value={species.rank} />}
             {displayNames.length > 0 && (
               <Fact
-                label="Namen"
+                label={copy.names}
                 value={displayNames.map((name) => name.name).join(", ")}
               />
             )}
             {synonyms.length > 0 && (
               <details key={`${species.id}-synonyms`} className={styles.fold}>
-                <summary>Synonyme · {synonyms.length}</summary>
+                <summary>
+                  {copy.synonyms} · {synonyms.length}
+                </summary>
                 <p className={styles.foldList}>
                   {synonyms.map((synonym) => synonym.synonym_name).join(", ")}
                 </p>
               </details>
             )}
             {(description || sampleDescription) && (
-              <Fact label="Beschreibung" value={description ?? sampleDescription} />
+              <Fact label={copy.description} value={description ?? sampleDescription} />
             )}
             {profile.rarity && (
               <Fact
-                label="Seltenheit"
-                value={RARITY_LABELS[profile.rarity] ?? profile.rarity}
+                label={copy.rarity}
+                value={copy.rarityLabels[profile.rarity] ?? profile.rarity}
               />
             )}
             {mediaSources.length > 0 && (
-              <Fact label="Quellen" value={mediaSources.join(" · ")} />
+              <Fact label={copy.sources} value={mediaSources.join(" · ")} />
             )}
           </div>
         </details>
@@ -577,6 +555,7 @@ export function ArtSteckbrief({
         <BookLeafActions
           speciesId={species.id}
           scientificName={species.scientific_name}
+          language={language}
         />
       )}
 
@@ -584,37 +563,35 @@ export function ArtSteckbrief({
         {meta.prevId ? (
           onPrev ? (
             <button type="button" className={styles.pageBtn} onClick={onPrev}>
-              Vorige Seite
+              {copy.prevPage}
             </button>
           ) : (
             <Link href={bookPageHref(meta.prevId, language)} className={styles.pageLink}>
-              Vorige Seite
+              {copy.prevPage}
             </Link>
           )
+        ) : onPrev ? (
+          <button type="button" className={styles.pageBtn} onClick={onPrev}>
+            {copy.toFront}
+          </button>
         ) : (
-          onPrev ? (
-            <button type="button" className={styles.pageBtn} onClick={onPrev}>
-              Zum Vorspann
-            </button>
-          ) : (
-            <span className={styles.pageLinkMuted}>Anfang</span>
-          )
+          <span className={styles.pageLinkMuted}>{copy.start}</span>
         )}
         <Link href={withBookLanguage("/frucht-buch?inhalt=1", language)} className={styles.pageLink}>
-          Inhalt
+          {copy.contents}
         </Link>
         {meta.nextId ? (
           onNext ? (
             <button type="button" className={styles.pageBtn} onClick={onNext}>
-              Nächste Seite
+              {copy.nextPage}
             </button>
           ) : (
             <Link href={bookPageHref(meta.nextId, language)} className={styles.pageLink}>
-              Nächste Seite
+              {copy.nextPage}
             </Link>
           )
         ) : (
-          <span className={styles.pageLinkMuted}>Ende</span>
+          <span className={styles.pageLinkMuted}>{copy.end}</span>
         )}
       </footer>
     </article>

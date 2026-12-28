@@ -1,5 +1,6 @@
 /** Seiten-IDs und URLs im Frucht-Buch, inklusive Gattungs-Ausblick. */
 
+import { genusOutlookTitle as localizedGenusOutlookTitle } from "@/lib/book-copy";
 import { parseBookLanguage } from "@/lib/book-sort";
 
 export const GENUS_OUTLOOK_PREFIX = "gattung:";
@@ -54,6 +55,6 @@ export function leafIdFromPath(pathname: string): string | null {
   return null;
 }
 
-export function genusOutlookTitle(genus: string): string {
-  return `Weitere Arten der Gattung ${genus} – folgen später`;
+export function genusOutlookTitle(genus: string, language?: string | null): string {
+  return localizedGenusOutlookTitle(genus, language);
 }

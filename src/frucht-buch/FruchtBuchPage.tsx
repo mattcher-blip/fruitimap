@@ -7,7 +7,9 @@ import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import { ProHint } from "@/components/ProHint";
 import moduleStyles from "@/components/ModulePage.module.css";
 import { fetchBookPage, fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
-import { formatCount, type FoodScope } from "@/lib/catalog/scope";
+import { type FoodScope } from "@/lib/catalog/scope";
+import { bookCopy, formatBookCount } from "@/lib/book-copy";
+import { withBookLanguage } from "@/lib/book-pages";
 import type { CatalogSearchResult, SpeciesListItem, TraitCoverage } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
@@ -301,6 +303,7 @@ export function FruchtBuchPage() {
         <BookCover
           speciesCount={fruitsCount}
           samplePending={samplePending}
+          language={language}
           onOpen={() => {
             setFrontPage("widmung");
             setView("front");
@@ -337,6 +340,8 @@ export function FruchtBuchPage() {
     );
   }
 
+  const copy = bookCopy(language);
+
   return (
     <main className={moduleStyles.page}>
       <div className={bookStyles.catalogBar}>
@@ -348,26 +353,32 @@ export function FruchtBuchPage() {
             setView("front");
           }}
         >
-          Zum Vorspann
+          {copy.toFrontMatter}
         </button>
       </div>
       <header className={moduleStyles.intro}>
-        <h1 className={moduleStyles.title}>Frucht-Buch</h1>
-        <p className={moduleStyles.lead}>
-          Live-Katalog aus Supabase — standardmäßig essbare Früchte, mit Umschalter für alle
-          Nahrungspflanzen.
-        </p>
+        <h1 className={moduleStyles.title}>{copy.catalogTitle}</h1>
+        <p className={moduleStyles.lead}>{copy.catalogLead}</p>
       </header>
 
-      <nav className={moduleStyles.subnav} aria-label="Frucht-Buch Bereiche">
-        <Link href="/frucht-buch" className={`${moduleStyles.sublink} ${moduleStyles.sublinkActive}`}>
-          Arten
+      <nav className={moduleStyles.subnav} aria-label={copy.bookAreas}>
+        <Link
+          href={withBookLanguage("/frucht-buch?inhalt=1", language)}
+          className={`${moduleStyles.sublink} ${moduleStyles.sublinkActive}`}
+        >
+          {copy.speciesNav}
         </Link>
-        <Link href="/frucht-buch/notizblock" className={moduleStyles.sublink}>
-          Notizblock
+        <Link
+          href={withBookLanguage("/frucht-buch/notizblock", language)}
+          className={moduleStyles.sublink}
+        >
+          {copy.notebook}
         </Link>
-        <Link href="/frucht-buch/wunschliste" className={moduleStyles.sublink}>
-          Wunschliste
+        <Link
+          href={withBookLanguage("/frucht-buch/wunschliste", language)}
+          className={moduleStyles.sublink}
+        >
+          {copy.wishlistPage}
         </Link>
       </nav>
 
@@ -381,15 +392,21 @@ export function FruchtBuchPage() {
           fruitsCount={fruitsCount}
           allCount={allCount}
           disabled={pending}
+          language={language}
         />
         <p className={styles.sourceNote}>
-          Quelle: {source === "supabase" ? "Supabase Live" : "Demo-Fallback"}
-          {pending ? " · lädt …" : ""}
+          {source === "supabase" ? copy.sourceLive : copy.sourceDemo}
+          {pending ? ` · ${copy.loading}` : ""}
         </p>
       </div>
 
       <div className={styles.catalogStack}>
-        <BookSortSelect value={sort} onChange={setSort} id="book-catalog-sort" />
+        <BookSortSelect
+          value={sort}
+          onChange={setSort}
+          id="book-catalog-sort"
+          language={language}
+        />
         <BookCatalogBar
           sort={sort}
           search={search}
@@ -419,26 +436,21 @@ export function FruchtBuchPage() {
         <section className={styles.results}>
           <div className={styles.resultsHead}>
             <h2 className={moduleStyles.sectionTitle}>
-              Treffer ({formatCount(total)})
+              {copy.hits} ({formatBookCount(total, language)})
             </h2>
             <ProHint compact feature="Gespeicherte Filtersätze" />
           </div>
 
           {coverage && (
             <p className={styles.coverageNote}>
-              {formatCount(coverage.needsReview)} von {formatCount(coverage.total)} Arten
-              warten auf Review
+              {formatBookCount(coverage.needsReview, language)} / {formatBookCount(coverage.total, language)} · {copy.reviewNeeded}
               {coverage.tier1 > 0
-                ? ` · ${formatCount(coverage.tier1)} Top-Arten (Tier 1)`
+                ? ` · ${formatBookCount(coverage.tier1, language)} ${copy.tier1}`
                 : ""}
-              {coverage.withColor === 0
-                ? " · Für keine Art ist bisher eine Farbe hinterlegt."
-                : ""}
-              {coverage.withPhoto === 0
-                ? " · Für keine Art ist bisher ein Foto hinterlegt."
-                : ""}
+              {coverage.withColor === 0 ? ` · ${copy.missingTraitLabels.color}` : ""}
+              {coverage.withPhoto === 0 ? ` · ${copy.missingTraitLabels.photo}` : ""}
               {hasSparseTraitFilter(search) && search.traitMode !== "strict"
-                ? " Ungeprüfte Treffer bleiben sichtbar."
+                ? ` ${copy.coverageResilient}`
                 : ""}
             </p>
           )}
@@ -471,8 +483,8 @@ export function FruchtBuchPage() {
             {!pending && items.length === 0 && (
               <p className={moduleStyles.muted}>
                 {search.traitMode === "strict" && hasSparseTraitFilter(search)
-                  ? "Keine geprüften Treffer für diese Merkmal-Filter. Ungeprüfte Arten können über „Ungeprüfte Merkmale zeigen“ eingeblendet werden."
-                  : "Keine Arten für diese Filter."}
+                  ? copy.noStrictHits
+                  : copy.noFilterHits}
               </p>
             )}
           </div>
@@ -485,10 +497,10 @@ export function FruchtBuchPage() {
                 disabled={pending || page <= 1}
                 onClick={() => loadPage(effectiveSearch, scope, page - 1, language)}
               >
-                Zurück
+                {copy.back}
               </button>
               <span className={styles.pagerMeta}>
-                Seite {page} / {pageCount}
+                {copy.page} {page} / {pageCount}
               </span>
               <button
                 type="button"
@@ -496,7 +508,7 @@ export function FruchtBuchPage() {
                 disabled={pending || page >= pageCount}
                 onClick={() => loadPage(effectiveSearch, scope, page + 1, language)}
               >
-                Weiter
+                {copy.next}
               </button>
             </div>
           )}

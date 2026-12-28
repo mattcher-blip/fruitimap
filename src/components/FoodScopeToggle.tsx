@@ -1,8 +1,8 @@
 "use client";
 
+import { bookCopy, formatBookCount } from "@/lib/book-copy";
 import {
-  allFoodPlantsLabel,
-  formatCount,
+  ALL_FOOD_PLANTS_FALLBACK_COUNT,
   type FoodScope,
 } from "@/lib/catalog/scope";
 import styles from "./FoodScopeToggle.module.css";
@@ -13,6 +13,7 @@ type FoodScopeToggleProps = {
   fruitsCount?: number | null;
   allCount?: number | null;
   disabled?: boolean;
+  language?: string;
 };
 
 export function FoodScopeToggle({
@@ -21,14 +22,21 @@ export function FoodScopeToggle({
   fruitsCount,
   allCount,
   disabled = false,
+  language = "de",
 }: FoodScopeToggleProps) {
+  const copy = bookCopy(language);
   const fruitsLabel =
     typeof fruitsCount === "number"
-      ? `Essbare Früchte (${formatCount(fruitsCount)})`
-      : "Essbare Früchte";
+      ? `${copy.fruitsOnly} (${formatBookCount(fruitsCount, language)})`
+      : copy.fruitsOnly;
+  const allCountValue =
+    typeof allCount === "number" && Number.isFinite(allCount) && allCount > 0
+      ? allCount
+      : ALL_FOOD_PLANTS_FALLBACK_COUNT;
+  const allLabel = `${copy.allFoodPlants} (${formatBookCount(allCountValue, language)})`;
 
   return (
-    <div className={styles.wrap} role="group" aria-label="Nahrungspflanzen-Filter">
+    <div className={styles.wrap} role="group" aria-label={copy.foodScopeAria}>
       <button
         type="button"
         className={value === "fruits" ? `${styles.btn} ${styles.active}` : styles.btn}
@@ -45,7 +53,7 @@ export function FoodScopeToggle({
         disabled={disabled}
         onClick={() => onChange("all")}
       >
-        {allFoodPlantsLabel(allCount)}
+        {allLabel}
       </button>
     </div>
   );

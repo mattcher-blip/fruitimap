@@ -1,11 +1,12 @@
 "use client";
 
-import { formatCount } from "@/lib/catalog/scope";
+import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
 import styles from "./book.module.css";
 
 type BookCoverProps = {
   speciesCount: number | null;
   samplePending?: boolean;
+  language?: string;
   onOpen: () => void;
   onSearch: () => void;
   onOpenSample: () => void;
@@ -25,40 +26,43 @@ function AtlasGlobe() {
 export function BookCover({
   speciesCount,
   samplePending,
+  language = "de",
   onOpen,
   onSearch,
   onOpenSample,
 }: BookCoverProps) {
+  const copy = bookCopy(language);
   const countLabel =
-    speciesCount && speciesCount > 0 ? formatCount(speciesCount) : "…";
+    speciesCount && speciesCount > 0 ? formatBookCount(speciesCount, language) : "…";
+  const titleLines = copy.coverTitle.split("\n");
 
   return (
     <div className={`${styles.stage} ${styles.coverStage}`}>
       <div className={styles.coverShell}>
-        <article className={styles.cover} aria-label="Fruitimap Buchcover">
+        <article className={styles.cover} aria-label={copy.coverAria}>
           <div className={styles.coverGrid} aria-hidden />
           <header className={styles.coverTop}>
             <p className={styles.coverBrand}>Fruitimap</p>
-            <p className={styles.coverMeta}>Atlas · 2026</p>
+            <p className={styles.coverMeta}>{copy.atlasMeta}</p>
           </header>
           <div className={styles.coverHero}>
             <AtlasGlobe />
-            <p className={styles.kicker}>Frucht-Lexikon</p>
+            <p className={styles.kicker}>{copy.fruitLexicon}</p>
             <h1 className={styles.title}>
-              Das größte
-              <br />
-              Frucht-Lexikon
-              <br />
-              der Erde
+              {titleLines.map((line, index) => (
+                <span key={`${line}-${index}`}>
+                  {index > 0 ? <br /> : null}
+                  {line}
+                </span>
+              ))}
             </h1>
             <p className={styles.claim}>
-              {countLabel} Arten. Eine Weltkugel. Jede Frucht auf einer eigenen
-              Seite.
+              {fillBookCopy(copy.coverClaim, { count: countLabel })}
             </p>
           </div>
           <div className={styles.coverActions}>
             <button type="button" className={styles.openBtn} onClick={onOpen}>
-              Buch öffnen
+              {copy.openBook}
             </button>
             <div className={styles.coverLinks}>
               <button
@@ -67,10 +71,10 @@ export function BookCover({
                 disabled={samplePending}
                 onClick={onOpenSample}
               >
-                Abiu-Musterseite
+                {copy.abiuSample}
               </button>
               <button type="button" className={styles.coverLink} onClick={onSearch}>
-                Suche
+                {copy.search}
               </button>
             </div>
           </div>
