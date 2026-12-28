@@ -9,6 +9,7 @@ import moduleStyles from "@/components/ModulePage.module.css";
 import { fetchBookPage, fetchCatalogSearch, fetchScopeCounts } from "@/lib/catalog/client";
 import { type FoodScope } from "@/lib/catalog/scope";
 import { bookCopy, formatBookCount } from "@/lib/book-copy";
+import { DEFAULT_BOOK_SORT } from "@/lib/book-sort";
 import { withBookLanguage } from "@/lib/book-pages";
 import type { CatalogSearchResult, SpeciesListItem, TraitCoverage } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
@@ -60,7 +61,7 @@ export function FruchtBuchPage() {
   const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
   const [samplePending, setSamplePending] = useState(false);
   const [streamHydrated, setStreamHydrated] = useState(false);
-  const [sort, setSort] = useState<BookStreamState["sort"]>("curated");
+  const [sort, setSort] = useState<BookStreamState["sort"]>(DEFAULT_BOOK_SORT);
   const [language, setLanguage] = useState("de");
   const prefetchRef = useRef<{
     key: string;

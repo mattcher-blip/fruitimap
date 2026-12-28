@@ -40,8 +40,24 @@ export function pickFruitPlate(media: SpeciesMedia[]): SpeciesMedia | null {
   })[0];
 }
 
+function foldCreditToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
 export function fruitPlateCredit(item: SpeciesMedia): string {
-  return [item.attribution, item.license].filter(Boolean).join(" · ");
+  const attribution = item.attribution?.trim() ?? "";
+  const license = item.license?.trim() ?? "";
+  if (!attribution) return license;
+  if (!license) return attribution;
+  const attributionFold = foldCreditToken(attribution);
+  const licenseFold = foldCreditToken(license);
+  if (
+    attributionFold.includes(licenseFold) ||
+    (/ccby/.test(attributionFold) && /ccby/.test(licenseFold))
+  ) {
+    return attribution;
+  }
+  return `${attribution} · ${license}`;
 }
 
 export type FruitMediaSize = "thumb" | "medium" | "full";

@@ -12,6 +12,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
   min-height: calc(100dvh - 8.5rem - var(--fruit-bottom-chrome, 8rem));
   padding: 0.35rem 2.7rem calc(env(safe-area-inset-bottom, 0px) + 84px);
   overflow-x: clip;
@@ -25,6 +26,7 @@
 .reader > * {
   max-width: 100%;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .reader[data-book-theme="dark"] {
@@ -280,6 +282,7 @@
   overflow: hidden;
   min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
   touch-action: pan-y;
   cursor: grab;
 }
@@ -307,11 +310,15 @@
   flex: 0 0 min(100%, 44rem);
   width: min(100%, 44rem);
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .slot > * {
   width: 100%;
-  max-width: none;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin-left: 0;
   margin-right: 0;
 }

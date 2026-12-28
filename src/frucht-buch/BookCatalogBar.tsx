@@ -12,7 +12,7 @@ import type { TraitCoverage, VernacularSuggestHit } from "@/lib/catalog/types";
 import { hasSparseTraitFilter } from "@/lib/data-tiers";
 import type { BookBookmark } from "./book-storage";
 import { resolveBookPaint } from "@/lib/book-colors";
-import type { BookSortMode } from "@/lib/book-sort";
+import { DEFAULT_BOOK_SORT, type BookSortMode } from "@/lib/book-sort";
 import { VernacularSuggestField } from "@/components/VernacularSuggestField";
 import styles from "./book-catalog-bar.module.css";
 
@@ -60,7 +60,7 @@ export function BookCatalogBar({
   onShowOnMap,
   coverage,
   tone = "light",
-  sort = "curated",
+  sort = DEFAULT_BOOK_SORT,
   language = "de",
 }: BookCatalogBarProps) {
   const copy = bookCopy(language);

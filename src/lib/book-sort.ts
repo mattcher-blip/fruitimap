@@ -14,16 +14,13 @@ export const BOOK_SORT_MODES = [
 
 export type BookSortMode = (typeof BOOK_SORT_MODES)[number];
 
-export const DEFAULT_BOOK_SORT: BookSortMode = "curated";
+export const DEFAULT_BOOK_SORT: BookSortMode = "family";
 export const DEFAULT_BOOK_LANGUAGE = "de";
 
 export const BOOK_SORT_OPTIONS: { value: BookSortMode; label: string }[] = [
-  { value: "curated", label: "Kuratiert / Entdecker" },
-  { value: "family", label: "Familie A–Z" },
-  { value: "scientific", label: "Wissenschaftlicher Name A–Z" },
-  { value: "vernacular", label: "Trivialname A–Z" },
-  { value: "flavor", label: "Geschmack / Kochecke" },
-  { value: "usda", label: "USDA-Klimazone" },
+  { value: "family", label: "Familie (A-Z)" },
+  { value: "scientific", label: "Art (A-Z)" },
+  { value: "curated", label: "Katalog" },
 ];
 
 const FLAVOR_ORDER = ["sweet", "mild", "aromatic", "sour", "bitter"] as const;

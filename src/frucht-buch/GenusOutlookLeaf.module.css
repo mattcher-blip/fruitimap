@@ -13,6 +13,7 @@
   width: min(100%, 44rem);
   min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
   margin: 0.35rem auto 1.25rem;
   padding: 1.2rem 1.35rem calc(env(safe-area-inset-bottom, 0px) + 84px) 1.45rem;
   overflow-x: clip;

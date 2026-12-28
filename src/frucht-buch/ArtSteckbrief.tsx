@@ -6,15 +6,19 @@ import { type SpeciesSteckbrief } from "@/lib/species";
 import type { BookLeafMeta } from "@/lib/catalog/types";
 import { bookCopy } from "@/lib/book-copy";
 import { resolveBookPaint } from "@/lib/book-colors";
-import type { BookSortMode } from "@/lib/book-sort";
+import {
+  DEFAULT_BOOK_SORT,
+  pickVernacularName,
+  vernacularNamesForFallback,
+  type BookSortMode,
+} from "@/lib/book-sort";
 import type { FilterValues } from "@/lib/filters";
 import {
   missingTraits,
   resolveDataTier,
   resolveReviewStatus,
 } from "@/lib/data-tiers";
-import { pickFruitPlate } from "@/lib/fruit-media";
-import { pickVernacularName, vernacularNamesForFallback } from "@/lib/book-sort";
+import { fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
 import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
@@ -119,7 +123,7 @@ export function ArtSteckbrief({
   interactive = true,
   onPrev,
   onNext,
-  sort = "curated",
+  sort = DEFAULT_BOOK_SORT,
   filters,
   language = "de",
 }: ArtSteckbriefProps) {
@@ -159,6 +163,16 @@ export function ArtSteckbrief({
     .map((r) => regionLabel(r.region, language))
     .filter(Boolean);
 
+  const badgeLabel =
+    bookPaint.dimension === "usda"
+      ? profile.usda_hardiness_zones.length
+        ? `USDA ${profile.usda_hardiness_zones.join(", ")}`
+        : copy.usdaOpen
+      : bookPaint.dimension === "flavor"
+        ? profile.tastes.length
+          ? profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste).join(", ")
+          : copy.tasteOpen
+        : preferredName || null;
   const tasteLabels = profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste);
   const tastingNote = filledText(sample?.tastingNote);
   const uniqueFeature = filledText(profile.unique_feature);
@@ -212,7 +226,7 @@ export function ArtSteckbrief({
   );
   const mediaSources = media
     .map((item) =>
-      [item.source_name ?? item.source, item.attribution, item.license]
+      [item.source_name ?? item.source, fruitPlateCredit(item)]
         .filter(Boolean)
         .join(" · "),
     )
@@ -261,31 +275,21 @@ export function ArtSteckbrief({
           {family.scientific_name}
           {family.name_de ? ` · ${family.name_de}` : ""} · {genus.scientific_name}
         </p>
-        <p
-          className={styles.dimensionBadge}
-          style={{
-            background: bookPaint.fill,
-            color: bookPaint.ink,
-            borderColor: bookPaint.border,
-          }}
-        >
-          {bookPaint.dimension === "family"
-            ? family.scientific_name
-            : bookPaint.dimension === "usda"
-              ? profile.usda_hardiness_zones.length
-                ? `USDA ${profile.usda_hardiness_zones.join(", ")}`
-                : copy.usdaOpen
-              : bookPaint.dimension === "flavor"
-                ? profile.tastes.length
-                  ? profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste).join(", ")
-                  : copy.tasteOpen
-                : sort === "vernacular"
-                  ? preferredName || family.scientific_name
-                  : family.scientific_name}
-        </p>
-        {preferredName && sort !== "vernacular" && (
+        {badgeLabel ? (
+          <p
+            className={styles.dimensionBadge}
+            style={{
+              background: bookPaint.fill,
+              color: bookPaint.ink,
+              borderColor: bookPaint.border,
+            }}
+          >
+            {badgeLabel}
+          </p>
+        ) : null}
+        {preferredName && badgeLabel !== preferredName ? (
           <p className={styles.vernacular}>{preferredName}</p>
-        )}
+        ) : null}
         <h1 className={styles.title}>{species.scientific_name}</h1>
         {species.authorship && <p className={styles.author}>{species.authorship}</p>}
       </header>

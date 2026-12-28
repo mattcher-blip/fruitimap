@@ -20,6 +20,7 @@
   width: min(100%, 44rem);
   min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
   margin: 0.35rem auto 1.25rem;
   padding: 1.2rem 1.35rem calc(env(safe-area-inset-bottom, 0px) + 84px) 1.45rem;
   overflow-x: clip;
@@ -198,11 +199,17 @@
   gap: 0.4rem;
   margin: 0;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .plateImg {
   display: block;
   width: min(100%, 22rem);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   aspect-ratio: 1;
   object-fit: cover;
   border: 1px solid var(--leaf-line);
@@ -214,6 +221,8 @@
   margin: 0;
   max-width: 100%;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -289,9 +298,13 @@
 
 .atlasRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(13.5rem, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 0.75rem;
   align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .mapPlate {

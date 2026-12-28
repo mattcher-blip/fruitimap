@@ -18,6 +18,9 @@ export function BookSortSelect({
   language = "de",
 }: BookSortSelectProps) {
   const copy = bookCopy(language);
+  const options = BOOK_SORT_OPTIONS.some((option) => option.value === value)
+    ? BOOK_SORT_OPTIONS
+    : [...BOOK_SORT_OPTIONS, { value, label: copy.sortLabels[value] ?? value }];
   return (
     <label className={styles.sortLabel} htmlFor={id}>
       {copy.sort}
@@ -27,7 +30,7 @@ export function BookSortSelect({
         value={value}
         onChange={(event) => onChange(event.target.value as BookSortMode)}
       >
-        {BOOK_SORT_OPTIONS.map((option) => (
+        {options.map((option) => (
           <option key={option.value} value={option.value}>
             {copy.sortLabels[option.value] ?? option.label}
           </option>
