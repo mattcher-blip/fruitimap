@@ -46,7 +46,7 @@ export async function fetchVernacularSuggest(params: {
 }): Promise<VernacularSuggestResult> {
   const qs = new URLSearchParams({
     q: params.q,
-    limit: String(params.limit ?? 25),
+    limit: String(params.limit ?? 12),
     locale: params.language ?? DEFAULT_BOOK_LANGUAGE,
   });
   if (params.allLanguages) qs.set("allLang", "1");

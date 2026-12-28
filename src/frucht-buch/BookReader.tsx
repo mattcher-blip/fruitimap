@@ -213,6 +213,7 @@ export function BookReader({
   const [prev, setPrev] = useState<LeafBundle | null>(null);
   const [next, setNext] = useState<LeafBundle | null>(null);
   const [jump, setJump] = useState(String(initialMeta.pageNumber));
+  const [jumpOpen, setJumpOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragX, setDragX] = useState(0);
@@ -346,8 +347,12 @@ export function BookReader({
       jumpToSpecies: (speciesId: string) => {
         void showLeaf(speciesId);
       },
+      openPageJump: () => {
+        setJump(String(current.meta.pageNumber || 1));
+        setJumpOpen(true);
+      },
     }),
-    [showLeaf],
+    [showLeaf, current.meta.pageNumber],
   );
 
   useEffect(() => {
@@ -575,6 +580,7 @@ export function BookReader({
         language: stream.language,
       });
       await showLeaf(ref.speciesId);
+      setJumpOpen(false);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : bookCopy(stream.language).jumpError,
@@ -706,8 +712,12 @@ export function BookReader({
                     ...prevState,
                     search: {
                       ...prevState.search,
-                      query: hit.scientific_name,
-                      speciesIds: [hit.species_id],
+                      query: hit.kind === "genus" ? hit.genus : hit.scientific_name,
+                      speciesIds: hit.kind === "genus" ? undefined : [hit.species_id],
+                      filters:
+                        hit.kind === "genus"
+                          ? { ...prevState.search.filters, genus: hit.genus }
+                          : prevState.search.filters,
                     },
                   }))
                 }
@@ -744,6 +754,37 @@ export function BookReader({
         )}
 
         {error && <p className={styles.error}>{error}</p>}
+
+        {jumpOpen && (
+          <div
+            className={styles.jumpScrim}
+            onClick={() => setJumpOpen(false)}
+          >
+            <form
+              className={styles.jumpPopover}
+              role="dialog"
+              aria-modal="true"
+              aria-label={copy.pageNumber}
+              onClick={(event) => event.stopPropagation()}
+              onSubmit={(event) => void onJump(event)}
+            >
+              <label className={styles.jumpLabel}>
+                {copy.page}
+                <input
+                  className={styles.jumpInput}
+                  inputMode="numeric"
+                  value={jump}
+                  onChange={(event) => setJump(event.target.value)}
+                  aria-label={copy.pageNumber}
+                  autoFocus
+                />
+              </label>
+              <button type="submit" className={styles.navBtn} disabled={pending}>
+                {copy.jump}
+              </button>
+            </form>
+          </div>
+        )}
 
         {!emptyStream && (
           <>

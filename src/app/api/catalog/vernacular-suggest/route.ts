@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const query = url.searchParams.get("q") ?? "";
-  const limit = Number(url.searchParams.get("limit") ?? "25");
+  const limit = Number(url.searchParams.get("limit") ?? "12");
   const locale = parseBookLanguage(
     url.searchParams.get("locale") ?? url.searchParams.get("lang"),
   );
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   try {
     const result = await suggestVernacularNames({
       query,
-      limit: Number.isFinite(limit) ? limit : 25,
+      limit: Number.isFinite(limit) ? limit : 12,
       locale,
       languageCodes: allLanguages ? null : undefined,
     });

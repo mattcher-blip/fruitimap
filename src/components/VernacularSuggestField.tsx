@@ -58,7 +58,7 @@ export function VernacularSuggestField({
         try {
           const result = await fetchVernacularSuggest({
             q,
-            limit: 25,
+            limit: 12,
             language,
             allLanguages,
           });
@@ -174,13 +174,18 @@ export function VernacularSuggestField({
                     <span className={styles.vernacular}>
                       {hit.matched_vernacular_name}
                     </span>
-                    <span className={styles.langBadge}>
-                      {languageBadge(hit.language_code)}
-                      {hit.is_preferred ? " · pref" : ""}
-                    </span>
+                    {(hit.kind === "genus" || hit.language_code) && (
+                      <span className={styles.langBadge}>
+                        {hit.kind === "genus"
+                          ? "Gattung"
+                          : `${languageBadge(hit.language_code)}${hit.is_preferred ? " · pref" : ""}`}
+                      </span>
+                    )}
                   </span>
-                  <span className={styles.scientific}>{hit.scientific_name}</span>
-                  <span className={styles.genus}>{hit.genus}</span>
+                  <span className={styles.scientific}>
+                    {hit.kind === "genus" ? `${hit.genus} · Gattung` : hit.scientific_name}
+                  </span>
+                  <span className={styles.genus}>{hit.kind === "genus" ? "" : hit.genus}</span>
                 </span>
               </button>
             </li>

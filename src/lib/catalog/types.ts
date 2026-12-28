@@ -171,6 +171,7 @@ export type VernacularSuggestHit = {
   language_code: string;
   is_preferred: boolean;
   photoUrl: string | null;
+  kind?: "species" | "genus";
 };
 
 export type VernacularSuggestResult = {

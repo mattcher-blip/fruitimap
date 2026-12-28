@@ -19,7 +19,7 @@
   gap: 0.95rem;
   width: min(100%, 44rem);
   margin: 0.35rem auto 1.25rem;
-  padding: 1.2rem 1.35rem 1.15rem 1.45rem;
+  padding: 1.2rem 1.35rem calc(1.15rem + 6rem + env(safe-area-inset-bottom, 0px)) 1.45rem;
   overflow-x: auto;
   overflow-y: visible;
   border: 1px solid var(--leaf-line);
@@ -115,6 +115,15 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--leaf-accent);
+}
+
+.pageKickerBtn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
 }
 
 .pageKicker span {
@@ -635,9 +644,15 @@
   border: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .leaf {
-    padding: 1.05rem 1.05rem 1rem 1rem;
+    width: 100%;
+    margin: 0;
+    padding: 0.95rem 0.85rem calc(6rem + env(safe-area-inset-bottom, 0px));
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .atlasRow {

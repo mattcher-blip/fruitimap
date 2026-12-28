@@ -109,6 +109,31 @@ export type NameSearchIndex = {
  * Ziffern und kombinierende Zeichen behalten (`\p{L}\p{N}\p{M}`),
  * damit CJK/Devanagari suchbar bleiben.
  */
+/** Unscharfe Namenssuche erst hinter exakten und Präfix-Treffern. */
+export const FUZZY_NAME_THRESHOLD = 0.62;
+
+export function trigramishScore(a: string, b: string): number {
+  const left = foldName(a);
+  const right = foldName(b);
+  if (!left || !right) return 0;
+  if (left === right) return 1;
+  const grams = (value: string) => {
+    const padded = `  ${value} `;
+    const out = new Set<string>();
+    for (let i = 0; i < padded.length - 2; i += 1) {
+      out.add(padded.slice(i, i + 3));
+    }
+    return out;
+  };
+  const aGrams = grams(left);
+  const bGrams = grams(right);
+  let overlap = 0;
+  for (const gram of aGrams) {
+    if (bGrams.has(gram)) overlap += 1;
+  }
+  return overlap / Math.max(aGrams.size, bGrams.size, 1);
+}
+
 export function foldName(value: string): string {
   return value
     .normalize("NFKD")
@@ -282,22 +307,74 @@ function labelsOf(species: SearchableSpecies, genusLocked: boolean): string[] {
   return labels.filter(Boolean);
 }
 
+function prefixHit(folded: string, needle: string): boolean {
+  return folded === needle || folded.startsWith(needle);
+}
+
+function vernacularPrefixHit(
+  vernaculars: VernacularNameRecord[],
+  needle: string,
+  language?: string | null,
+): boolean {
+  for (const item of vernaculars) {
+    if (language) {
+      const code = item.language_code
+        ? normalizeLanguageCode(item.language_code, normalizeLanguageCode(language))
+        : null;
+      if (code && code !== normalizeLanguageCode(language)) continue;
+    }
+    for (const part of splitVernacularParts(item.name)) {
+      if (prefixHit(foldName(part), needle)) return true;
+    }
+    if (prefixHit(foldName(item.name), needle)) return true;
+  }
+  return false;
+}
+
+/**
+ * 0 exakt scientific/genus
+ * 1 Prefix scientific/genus/synonym
+ * 2 exakt/Prefix vernacular in der App-Sprache
+ * 3 exakt/Prefix vernacular in anderen Sprachen
+ * 4 Fuzzy über dem erhöhten Threshold
+ */
+export function rankSpeciesQuery(
+  species: SearchableSpecies,
+  query: string,
+  locale = "de",
+): number | null {
+  const needle = foldName(query);
+  if (needle.length < 2) return 0;
+  const scientific = foldName(species.scientificName);
+  const genus = foldName(species.genusName);
+  if (scientific === needle || genus === needle) return 0;
+  if (prefixHit(scientific, needle) || prefixHit(genus, needle)) return 1;
+  for (const synonym of species.synonyms) {
+    if (prefixHit(foldName(synonym), needle)) return 1;
+  }
+  if (vernacularPrefixHit(species.vernaculars, needle, locale)) return 2;
+  if (vernacularPrefixHit(species.vernaculars, needle)) return 3;
+  const labels = [
+    species.scientificName,
+    species.genusName,
+    ...species.synonyms,
+    ...species.vernaculars.map((item) => item.name),
+  ];
+  let best = 0;
+  for (const label of labels) {
+    best = Math.max(best, trigramishScore(label, query));
+  }
+  return best >= FUZZY_NAME_THRESHOLD ? 4 : null;
+}
+
 export function speciesMatchScore(
   species: SearchableSpecies,
   query: string,
   genusLocked = false,
+  locale = "de",
 ): number | null {
-  const needle = foldName(query);
-  if (needle.length < 2) return 0;
-  if (genusLocked && foldName(species.genusName) !== needle) return null;
-  let best: number | null = null;
-  for (const label of labelsOf(species, genusLocked)) {
-    const score = scoreNameMatch(foldName(label), needle, genusLocked);
-    if (score === null) continue;
-    if (best === null || score < best) best = score;
-    if (best === 0) return 0;
-  }
-  return best;
+  if (genusLocked && foldName(species.genusName) !== foldName(query)) return null;
+  return rankSpeciesQuery(species, query, locale);
 }
 
 export function speciesMatchesQuery(
@@ -308,19 +385,25 @@ export function speciesMatchesQuery(
   return speciesMatchScore(species, query, genusLocked) !== null;
 }
 
-export function matchNameIndex(index: NameSearchIndex, query: string): string[] {
+export function matchNameIndex(
+  index: NameSearchIndex,
+  query: string,
+  locale = "de",
+): string[] {
   const needle = foldName(query);
   if (needle.length < 2) return index.species.map((item) => item.id);
   const genusLocked = index.genusNames.has(needle);
-  const scored = index.species
+  return index.species
     .map((species) => ({
       id: species.id,
-      score: speciesMatchScore(species, query, genusLocked),
+      scientificName: species.scientificName,
+      rank: speciesMatchScore(species, query, genusLocked, locale),
     }))
-    .filter((item): item is { id: string; score: number } => item.score !== null);
-  const hasTightHit = scored.some((item) => item.score <= 1);
-  return scored
-    .filter((item) => (hasTightHit ? item.score <= 1 : true))
+    .filter((item): item is { id: string; scientificName: string; rank: number } => item.rank !== null)
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || a.scientificName.localeCompare(b.scientificName, "en"),
+    )
     .map((item) => item.id);
 }
 

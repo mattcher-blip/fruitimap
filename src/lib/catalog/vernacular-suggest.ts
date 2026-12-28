@@ -2,25 +2,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
   foldName,
+  FUZZY_NAME_THRESHOLD,
   languageCodesForLocale,
-  scoreNameMatch,
+  normalizeLanguageCode,
+  trigramishScore,
 } from "@/lib/vernacular-search";
 import { fruitMediaDisplayUrl, PHOTO_MEDIA_TYPES } from "@/lib/fruit-media";
+import { genusOutlookId } from "@/lib/book-pages";
 import type { VernacularSuggestHit, VernacularSuggestResult } from "./types";
 
-const DEFAULT_LIMIT = 25;
+const DEFAULT_LIMIT = 12;
 const ID_IN_CHUNK = 50;
 
-type RpcRow = {
-  species_id: string;
+type RankedHit = VernacularSuggestHit & {
+  rank: number;
+  trgm: number;
+};
+
+type SpeciesMeta = {
   scientific_name: string;
   genus: string;
-  matched_vernacular_name: string;
-  language_code: string;
-  is_preferred: boolean | null;
-  photo_url: string | null;
-  exact_match?: boolean | null;
-  trgm_score?: number | null;
 };
 
 function emptyResult(query: string, limit: number): VernacularSuggestResult {
@@ -33,38 +34,25 @@ function emptyResult(query: string, limit: number): VernacularSuggestResult {
   };
 }
 
-function normalizeHit(row: RpcRow): VernacularSuggestHit {
-  return {
-    species_id: row.species_id,
-    scientific_name: row.scientific_name,
-    genus: row.genus,
-    matched_vernacular_name: row.matched_vernacular_name,
-    language_code: row.language_code,
-    is_preferred: Boolean(row.is_preferred),
-    photoUrl: fruitMediaDisplayUrl(row.photo_url, "thumb"),
-  };
+function escapeLike(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
 
-function trigramishScore(a: string, b: string): number {
-  const left = foldName(a);
-  const right = foldName(b);
-  if (!left || !right) return 0;
-  if (left === right) return 1;
-  const grams = (value: string) => {
-    const padded = `  ${value} `;
-    const out = new Set<string>();
-    for (let i = 0; i < padded.length - 2; i += 1) {
-      out.add(padded.slice(i, i + 3));
-    }
-    return out;
-  };
-  const aGrams = grams(left);
-  const bGrams = grams(right);
-  let overlap = 0;
-  for (const gram of aGrams) {
-    if (bGrams.has(gram)) overlap += 1;
-  }
-  return overlap / Math.max(aGrams.size, bGrams.size, 1);
+function nestedGenus(value: unknown): string {
+  const genus = Array.isArray(value) ? value[0] : value;
+  return (genus as { scientific_name?: string } | null)?.scientific_name ?? "";
+}
+
+function betterHit(next: RankedHit, previous: RankedHit): boolean {
+  if (next.rank !== previous.rank) return next.rank < previous.rank;
+  if (next.is_preferred !== previous.is_preferred) return next.is_preferred;
+  if (next.trgm !== previous.trgm) return next.trgm > previous.trgm;
+  return next.matched_vernacular_name.localeCompare(previous.matched_vernacular_name, "en") < 0;
+}
+
+function keepBest(map: Map<string, RankedHit>, hit: RankedHit) {
+  const previous = map.get(hit.species_id);
+  if (!previous || betterHit(hit, previous)) map.set(hit.species_id, hit);
 }
 
 async function attachPhotos(
@@ -73,7 +61,13 @@ async function attachPhotos(
 ): Promise<VernacularSuggestHit[]> {
   if (hits.length === 0) return hits;
   const bySpecies = new Map<string, string>();
-  const ids = [...new Set(hits.map((hit) => hit.species_id))];
+  const ids = [
+    ...new Set(
+      hits
+        .filter((hit) => hit.kind !== "genus")
+        .map((hit) => hit.species_id),
+    ),
+  ];
   for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
     const chunk = ids.slice(i, i + ID_IN_CHUNK);
     const { data, error } = await sb
@@ -104,95 +98,21 @@ async function attachPhotos(
   }
   return hits.map((hit) => ({
     ...hit,
-    photoUrl: fruitMediaDisplayUrl(bySpecies.get(hit.species_id) ?? hit.photoUrl, "thumb"),
+    photoUrl:
+      hit.kind === "genus"
+        ? hit.photoUrl
+        : fruitMediaDisplayUrl(bySpecies.get(hit.species_id) ?? hit.photoUrl, "thumb"),
   }));
 }
 
-async function suggestViaRpc(
+async function loadSpeciesMeta(
   sb: SupabaseClient,
-  query: string,
-  limit: number,
-  languageCodes: string[] | null,
-): Promise<VernacularSuggestHit[] | null> {
-  const { data, error } = await sb.rpc("search_vernacular_autocomplete", {
-    search_query: query,
-    result_limit: limit,
-    language_codes: languageCodes,
-  });
-  if (error) {
-    if (/Could not find the function|schema cache|does not exist/i.test(error.message)) {
-      return null;
-    }
-    throw new Error(error.message);
-  }
-  return ((data ?? []) as RpcRow[]).map(normalizeHit);
-}
-
-async function suggestViaFallback(
-  sb: SupabaseClient,
-  query: string,
-  limit: number,
-  languageCodes: string[] | null,
-): Promise<VernacularSuggestHit[]> {
-  const needle = foldName(query);
-  if (needle.length < 2) return [];
-
-  let nameQuery = sb
-    .from("vernacular_names")
-    .select("species_id, name, language_code, is_preferred")
-    .ilike("name", `%${query}%`)
-    .limit(Math.min(400, Math.max(limit * 12, 80)));
-  if (languageCodes && languageCodes.length > 0) {
-    nameQuery = nameQuery.in("language_code", languageCodes);
-  }
-  const { data: vernacularRows, error: vernacularError } = await nameQuery;
-  if (vernacularError) throw new Error(vernacularError.message);
-
-  const candidates = (vernacularRows ?? [])
-    .map((row) => {
-      const name = String(row.name ?? "").trim();
-      if (!name) return null;
-      const matchScore = scoreNameMatch(foldName(name), needle, false);
-      const exact = foldName(name) === needle;
-      const preferred = Boolean(row.is_preferred);
-      const trgm = trigramishScore(name, query);
-      if (matchScore === null && trgm < 0.18 && !exact) return null;
-      return {
-        species_id: row.species_id as string,
-        matched_vernacular_name: name,
-        language_code: String(row.language_code ?? ""),
-        is_preferred: preferred,
-        exact,
-        matchTier: exact ? 0 : matchScore === 0 ? 0 : matchScore === 1 ? 2 : matchScore === 2 ? 1 : 3,
-        trgm,
-      };
-    })
-    .filter((row): row is NonNullable<typeof row> => Boolean(row));
-
-  if (candidates.length === 0) return [];
-
-  const bestBySpecies = new Map<string, (typeof candidates)[number]>();
-  for (const row of candidates) {
-    const previous = bestBySpecies.get(row.species_id);
-    if (!previous) {
-      bestBySpecies.set(row.species_id, row);
-      continue;
-    }
-    const better =
-      row.matchTier !== previous.matchTier
-        ? row.matchTier < previous.matchTier
-        : row.is_preferred !== previous.is_preferred
-          ? row.is_preferred
-          : row.trgm !== previous.trgm
-            ? row.trgm > previous.trgm
-            : row.matched_vernacular_name.localeCompare(previous.matched_vernacular_name) < 0;
-    if (better) bestBySpecies.set(row.species_id, row);
-  }
-
-  const speciesIds = [...bestBySpecies.keys()];
-  const meta = new Map<string, { scientific_name: string; genus: string }>();
-  for (let i = 0; i < speciesIds.length; i += ID_IN_CHUNK) {
-    const chunk = speciesIds.slice(i, i + ID_IN_CHUNK);
+  ids: string[],
+): Promise<Map<string, SpeciesMeta>> {
+  const meta = new Map<string, SpeciesMeta>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += ID_IN_CHUNK) {
+    const chunk = unique.slice(i, i + ID_IN_CHUNK);
     const { data, error } = await sb
       .from("species")
       .select("id, scientific_name, genera!inner(scientific_name)")
@@ -200,45 +120,282 @@ async function suggestViaFallback(
       .eq("is_accepted", true);
     if (error) throw new Error(error.message);
     for (const row of data ?? []) {
-      const genus = Array.isArray(row.genera) ? row.genera[0] : row.genera;
       meta.set(row.id as string, {
-        scientific_name: row.scientific_name as string,
-        genus: (genus as { scientific_name?: string } | null)?.scientific_name ?? "",
+        scientific_name: String(row.scientific_name ?? ""),
+        genus: nestedGenus(row.genera),
+      });
+    }
+  }
+  return meta;
+}
+
+async function suggestRanked(
+  sb: SupabaseClient,
+  query: string,
+  limit: number,
+  locale: string,
+  languageCodes: string[] | null,
+): Promise<VernacularSuggestHit[]> {
+  const needle = foldName(query);
+  if (needle.length < 2) return [];
+  const likeQuery = escapeLike(query);
+  const prefix = `${likeQuery}%`;
+  const contains = `%${likeQuery}%`;
+  const currentCodes = new Set(
+    languageCodesForLocale(locale).map((code) => code.toLowerCase()),
+  );
+  const currentLocale = normalizeLanguageCode(locale);
+
+  const vernacularPrefix = sb
+    .from("vernacular_names")
+    .select("species_id, name, language_code, is_preferred")
+    .ilike("name", prefix)
+    .limit(120);
+  const vernacularPrefixQuery =
+    languageCodes && languageCodes.length > 0
+      ? vernacularPrefix.in("language_code", languageCodes)
+      : vernacularPrefix;
+
+  const [generaRes, speciesPrefixRes, speciesExactRes, synonymRes, vernacularPrefixRes] =
+    await Promise.all([
+      sb.from("genera").select("id, scientific_name").ilike("scientific_name", prefix).limit(20),
+      sb
+        .from("species")
+        .select("id, scientific_name, genus_id, genera!inner(scientific_name)")
+        .eq("is_accepted", true)
+        .ilike("scientific_name", prefix)
+        .limit(40),
+      sb
+        .from("species")
+        .select("id, scientific_name, genera!inner(scientific_name)")
+        .eq("is_accepted", true)
+        .ilike("scientific_name", likeQuery)
+        .limit(8),
+      sb
+        .from("taxonomic_synonyms")
+        .select("species_id, synonym_name")
+        .ilike("synonym_name", prefix)
+        .limit(40),
+      vernacularPrefixQuery,
+    ]);
+
+  if (generaRes.error) throw new Error(generaRes.error.message);
+  if (speciesPrefixRes.error) throw new Error(speciesPrefixRes.error.message);
+  if (speciesExactRes.error) throw new Error(speciesExactRes.error.message);
+  if (synonymRes.error) throw new Error(synonymRes.error.message);
+  if (vernacularPrefixRes.error) throw new Error(vernacularPrefixRes.error.message);
+
+  const ranked = new Map<string, RankedHit>();
+  const genusHits: RankedHit[] = [];
+
+  for (const row of generaRes.data ?? []) {
+    const genus = String(row.scientific_name ?? "").trim();
+    if (!genus) continue;
+    const folded = foldName(genus);
+    if (folded !== needle && !folded.startsWith(needle)) continue;
+    genusHits.push({
+      species_id: genusOutlookId(genus),
+      scientific_name: genus,
+      genus,
+      matched_vernacular_name: genus,
+      language_code: "",
+      is_preferred: false,
+      photoUrl: null,
+      kind: "genus",
+      rank: folded === needle ? 0 : 1,
+      trgm: folded === needle ? 1 : trigramishScore(genus, query),
+    });
+  }
+
+  const genusIds = (generaRes.data ?? [])
+    .map((row) => row.id as string)
+    .filter(Boolean);
+  if (genusIds.length > 0) {
+    const { data: genusSpecies, error } = await sb
+      .from("species")
+      .select("id, scientific_name, genera!inner(scientific_name)")
+      .eq("is_accepted", true)
+      .in("genus_id", genusIds)
+      .order("scientific_name")
+      .limit(40);
+    if (error) throw new Error(error.message);
+    for (const row of genusSpecies ?? []) {
+      const scientific = String(row.scientific_name ?? "");
+      const genus = nestedGenus(row.genera);
+      keepBest(ranked, {
+        species_id: row.id as string,
+        scientific_name: scientific,
+        genus,
+        matched_vernacular_name: scientific,
+        language_code: "",
+        is_preferred: false,
+        photoUrl: null,
+        kind: "species",
+        rank: foldName(scientific) === needle ? 0 : 1,
+        trgm: trigramishScore(scientific, query),
       });
     }
   }
 
-  const ranked = [...bestBySpecies.values()]
-    .map((row) => {
-      const species = meta.get(row.species_id);
-      if (!species) return null;
-      return {
-        species_id: row.species_id,
-        scientific_name: species.scientific_name,
-        genus: species.genus,
-        matched_vernacular_name: row.matched_vernacular_name,
-        language_code: row.language_code,
-        is_preferred: row.is_preferred,
-        photoUrl: null as string | null,
-        exact: row.exact,
-        matchTier: row.matchTier,
-        trgm: row.trgm,
-      };
-    })
-    .filter((row): row is NonNullable<typeof row> => Boolean(row))
+  for (const row of [...(speciesExactRes.data ?? []), ...(speciesPrefixRes.data ?? [])]) {
+    const scientific = String(row.scientific_name ?? "");
+    const genus = nestedGenus(row.genera);
+    const sciFold = foldName(scientific);
+    const genusFold = foldName(genus);
+    const exact = sciFold === needle || genusFold === needle;
+    const prefixHit = sciFold.startsWith(needle) || genusFold.startsWith(needle);
+    if (!exact && !prefixHit) continue;
+    keepBest(ranked, {
+      species_id: row.id as string,
+      scientific_name: scientific,
+      genus,
+      matched_vernacular_name: scientific,
+      language_code: "",
+      is_preferred: false,
+      photoUrl: null,
+      kind: "species",
+      rank: exact ? 0 : 1,
+      trgm: exact ? 1 : trigramishScore(scientific, query),
+    });
+  }
+
+  const extraIds = [
+    ...(synonymRes.data ?? []).map((row) => row.species_id as string),
+    ...(vernacularPrefixRes.data ?? []).map((row) => row.species_id as string),
+  ];
+  const extraMeta = await loadSpeciesMeta(sb, extraIds);
+
+  for (const row of synonymRes.data ?? []) {
+    const species = extraMeta.get(row.species_id as string);
+    const synonym = String(row.synonym_name ?? "");
+    if (!species || !synonym) continue;
+    const folded = foldName(synonym);
+    if (folded !== needle && !folded.startsWith(needle)) continue;
+    keepBest(ranked, {
+      species_id: row.species_id as string,
+      scientific_name: species.scientific_name,
+      genus: species.genus,
+      matched_vernacular_name: synonym,
+      language_code: "",
+      is_preferred: false,
+      photoUrl: null,
+      kind: "species",
+      rank: 1,
+      trgm: folded === needle ? 1 : trigramishScore(synonym, query),
+    });
+  }
+
+  for (const row of vernacularPrefixRes.data ?? []) {
+    const species = extraMeta.get(row.species_id as string) ?? ranked.get(row.species_id as string);
+    const name = String(row.name ?? "").trim();
+    if (!species || !name) continue;
+    const folded = foldName(name);
+    if (folded !== needle && !folded.startsWith(needle)) continue;
+    const languageCode = String(row.language_code ?? "");
+    const inCurrent =
+      !languageCode ||
+      currentCodes.has(languageCode.toLowerCase()) ||
+      normalizeLanguageCode(languageCode, currentLocale) === currentLocale;
+    const meta =
+      "scientific_name" in species
+        ? {
+            scientific_name: species.scientific_name,
+            genus: species.genus,
+          }
+        : extraMeta.get(row.species_id as string);
+    if (!meta) continue;
+    keepBest(ranked, {
+      species_id: row.species_id as string,
+      scientific_name: meta.scientific_name,
+      genus: meta.genus,
+      matched_vernacular_name: name,
+      language_code: languageCode,
+      is_preferred: Boolean(row.is_preferred),
+      photoUrl: null,
+      kind: "species",
+      rank: inCurrent ? 2 : 3,
+      trgm: folded === needle ? 1 : trigramishScore(name, query),
+    });
+  }
+
+  if (ranked.size + genusHits.length < limit) {
+    const fuzzyVernacular = sb
+      .from("vernacular_names")
+      .select("species_id, name, language_code, is_preferred")
+      .ilike("name", contains)
+      .limit(80);
+    const fuzzyVernacularQuery =
+      languageCodes && languageCodes.length > 0
+        ? fuzzyVernacular.in("language_code", languageCodes)
+        : fuzzyVernacular;
+    const [fuzzyVernRes, fuzzySpeciesRes] = await Promise.all([
+      fuzzyVernacularQuery,
+      sb
+        .from("species")
+        .select("id, scientific_name, genera!inner(scientific_name)")
+        .eq("is_accepted", true)
+        .ilike("scientific_name", contains)
+        .limit(40),
+    ]);
+    if (fuzzyVernRes.error) throw new Error(fuzzyVernRes.error.message);
+    if (fuzzySpeciesRes.error) throw new Error(fuzzySpeciesRes.error.message);
+
+    const fuzzyMeta = await loadSpeciesMeta(
+      sb,
+      (fuzzyVernRes.data ?? []).map((row) => row.species_id as string),
+    );
+    for (const row of fuzzySpeciesRes.data ?? []) {
+      const scientific = String(row.scientific_name ?? "");
+      const score = Math.max(
+        trigramishScore(scientific, query),
+        trigramishScore(nestedGenus(row.genera), query),
+      );
+      if (score < FUZZY_NAME_THRESHOLD) continue;
+      keepBest(ranked, {
+        species_id: row.id as string,
+        scientific_name: scientific,
+        genus: nestedGenus(row.genera),
+        matched_vernacular_name: scientific,
+        language_code: "",
+        is_preferred: false,
+        photoUrl: null,
+        kind: "species",
+        rank: 4,
+        trgm: score,
+      });
+    }
+    for (const row of fuzzyVernRes.data ?? []) {
+      const name = String(row.name ?? "").trim();
+      const meta = fuzzyMeta.get(row.species_id as string);
+      if (!name || !meta) continue;
+      const score = trigramishScore(name, query);
+      if (score < FUZZY_NAME_THRESHOLD) continue;
+      keepBest(ranked, {
+        species_id: row.species_id as string,
+        scientific_name: meta.scientific_name,
+        genus: meta.genus,
+        matched_vernacular_name: name,
+        language_code: String(row.language_code ?? ""),
+        is_preferred: Boolean(row.is_preferred),
+        photoUrl: null,
+        kind: "species",
+        rank: 4,
+        trgm: score,
+      });
+    }
+  }
+
+  const items = [...genusHits, ...ranked.values()]
     .sort((a, b) => {
-      if (a.exact !== b.exact) return a.exact ? -1 : 1;
-      if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
-      if (a.is_preferred !== b.is_preferred) return a.is_preferred ? -1 : 1;
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (a.kind !== b.kind) return a.kind === "genus" ? -1 : 1;
       if (a.trgm !== b.trgm) return b.trgm - a.trgm;
       return a.scientific_name.localeCompare(b.scientific_name, "en");
     })
-    .slice(0, limit);
+    .slice(0, limit)
+    .map(({ rank: _rank, trgm: _trgm, ...hit }) => hit);
 
-  return attachPhotos(
-    sb,
-    ranked.map(({ exact: _exact, matchTier: _tier, trgm: _trgm, ...hit }) => hit),
-  );
+  return attachPhotos(sb, items);
 }
 
 export async function suggestVernacularNames(
@@ -262,6 +419,7 @@ export async function suggestVernacularNames(
   }
   if (!sb) return emptyResult(query, limit);
 
+  const locale = params.locale ?? "de";
   const languageCodes =
     params.languageCodes === null
       ? null
@@ -269,22 +427,13 @@ export async function suggestVernacularNames(
         (params.locale ? languageCodesForLocale(params.locale) : null);
 
   try {
-    const rpcHits = await suggestViaRpc(sb, query, limit, languageCodes);
-    if (rpcHits) {
-      return {
-        query,
-        items: rpcHits,
-        total: rpcHits.length,
-        limit,
-        source: "supabase",
-      };
-    }
-    const fallbackHits = await suggestViaFallback(sb, query, limit, languageCodes);
+    const fetchLimit = Math.max(limit, 10);
+    const hits = await suggestRanked(sb, query, fetchLimit, locale, languageCodes);
     return {
       query,
-      items: fallbackHits,
-      total: fallbackHits.length,
-      limit,
+      items: hits.slice(0, fetchLimit),
+      total: hits.length,
+      limit: fetchLimit,
       source: "supabase",
     };
   } catch (err) {

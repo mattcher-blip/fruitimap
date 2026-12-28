@@ -258,21 +258,23 @@ export function BookFlow({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
     >
-      <form className={readerStyles.jumpForm} onSubmit={onJump}>
-        <label className={readerStyles.jumpLabel}>
-          {copy.page}
-          <input
-            className={readerStyles.jumpInput}
-            inputMode="numeric"
-            value={jump}
-            onChange={(event) => setJump(event.target.value)}
-            aria-label={copy.pageNumber}
-          />
-        </label>
-        <button type="submit" className={readerStyles.navBtn} disabled={pending}>
-          {copy.jump}
-        </button>
-      </form>
+      {stage !== "leaf" ? (
+        <form className={readerStyles.jumpForm} onSubmit={onJump}>
+          <label className={readerStyles.jumpLabel}>
+            {copy.page}
+            <input
+              className={readerStyles.jumpInput}
+              inputMode="numeric"
+              value={jump}
+              onChange={(event) => setJump(event.target.value)}
+              aria-label={copy.pageNumber}
+            />
+          </label>
+          <button type="submit" className={readerStyles.navBtn} disabled={pending}>
+            {copy.jump}
+          </button>
+        </form>
+      ) : null}
 
       {error && <p className={readerStyles.error}>{error}</p>}
 

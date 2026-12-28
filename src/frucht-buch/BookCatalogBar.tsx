@@ -151,8 +151,12 @@ export function BookCatalogBar({
               else {
                 onSearchChange({
                   ...search,
-                  query: hit.scientific_name,
-                  speciesIds: [hit.species_id],
+                  query: hit.kind === "genus" ? hit.genus : hit.scientific_name,
+                  speciesIds: hit.kind === "genus" ? undefined : [hit.species_id],
+                  filters:
+                    hit.kind === "genus"
+                      ? { ...search.filters, genus: hit.genus }
+                      : search.filters,
                 });
               }
             }}

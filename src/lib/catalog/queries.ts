@@ -287,6 +287,7 @@ function matchesDemoScope(item: SpeciesSteckbrief, scope: FoodScope): boolean {
 function applyDemoFilters(
   items: SpeciesSteckbrief[],
   search: SearchState,
+  locale = "de",
 ): SpeciesSteckbrief[] {
   const q = search.query.trim().toLowerCase();
   const f = search.filters;
@@ -302,13 +303,7 @@ function applyDemoFilters(
         (entry) => foldName(entry.genusName) === foldName(q),
       );
       const current = demoSearchableSpecies(item);
-      const score = speciesMatchScore(current, q, genusLocked);
-      if (score === null) return false;
-      const tight = searchable.some((entry) => {
-        const hit = speciesMatchScore(entry, q, genusLocked);
-        return hit !== null && hit <= 1;
-      });
-      if (tight && score > 1) return false;
+      if (speciesMatchScore(current, q, genusLocked, locale) === null) return false;
     }
     if (typeof f.family === "string" && f.family) {
       if (!item.family.scientific_name.toLowerCase().includes(f.family.toLowerCase())) {
@@ -831,11 +826,12 @@ async function loadNameSearchIndex(sb: SupabaseClient) {
 async function speciesIdsForQuery(
   sb: SupabaseClient,
   query: string,
+  locale = "de",
 ): Promise<string[]> {
   const needle = foldName(query);
   if (needle.length < 2) return [];
   const index = await loadNameSearchIndex(sb);
-  return matchNameIndex(index, query);
+  return matchNameIndex(index, query, locale);
 }
 
 async function fetchAllRows<T>(
@@ -1633,7 +1629,21 @@ export async function searchCatalog(
       "scientific",
       locale,
     );
-    const filtered = sortDemoBook(applyDemoFilters(scoped, params.search), "scientific", locale);
+    const filteredRaw = applyDemoFilters(scoped, params.search, locale);
+    const filtered = params.search.query.trim()
+      ? [...filteredRaw].sort((a, b) => {
+          const rankA =
+            speciesMatchScore(demoSearchableSpecies(a), params.search.query, false, locale) ??
+            99;
+          const rankB =
+            speciesMatchScore(demoSearchableSpecies(b), params.search.query, false, locale) ??
+            99;
+          return (
+            rankA - rankB ||
+            a.species.scientific_name.localeCompare(b.species.scientific_name, "en")
+          );
+        })
+      : sortDemoBook(filteredRaw, "scientific", locale);
     const slice = filtered.slice(offset, offset + pageSize);
     const items = slice.map((item) => {
       const listed = demoToListItem(item, params.search, locale);
@@ -1679,7 +1689,7 @@ export async function searchCatalog(
   }
 
   const nameIds = params.search.query.trim()
-    ? await speciesIdsForQuery(sb, params.search.query)
+    ? await speciesIdsForQuery(sb, params.search.query, locale)
     : [];
   if (tierColumnsAvailable === null) {
     const probe = await sb.from("species_profiles").select("data_tier").limit(1);
@@ -1736,7 +1746,9 @@ export async function searchCatalog(
     return applyBookOrder(query);
   };
 
-  const needsNameMerge = nameIds.length > ID_IN_CHUNK;
+  const queryPresent = Boolean(params.search.query.trim());
+  const needsNameMerge =
+    (queryPresent && nameIds.length > 0) || nameIds.length > ID_IN_CHUNK;
   const needsIdChunks = Boolean(
     constrainedIds && constrainedIds.length > ID_IN_CHUNK,
   );
@@ -1796,9 +1808,15 @@ export async function searchCatalog(
       }
     }
 
-    const sorted = [...byId.values()].sort((a, b) =>
-      compareBookKeys(a.scientific_name, a.species_id, b.scientific_name, b.species_id),
-    );
+    const rankById = new Map(nameIds.map((id, index) => [id, index]));
+    const sorted = [...byId.values()].sort((a, b) => {
+      if (queryPresent && nameIds.length > 0) {
+        const rankA = rankById.get(a.species_id) ?? Number.MAX_SAFE_INTEGER;
+        const rankB = rankById.get(b.species_id) ?? Number.MAX_SAFE_INTEGER;
+        if (rankA !== rankB) return rankA - rankB;
+      }
+      return compareBookKeys(a.scientific_name, a.species_id, b.scientific_name, b.species_id);
+    });
     const sliceIds = sorted.slice(offset, offset + pageSize).map((row) => row.species_id);
     const slice = await hydrateCardRows(sb, sliceIds, strictPhoto);
     const photos =
@@ -2209,7 +2227,9 @@ async function openCatalogQuery(
 
   const queryNeedle = foldName(params.search.query);
   const nameIds =
-    queryNeedle.length >= 2 ? await speciesIdsForQuery(sb, params.search.query) : [];
+    queryNeedle.length >= 2
+      ? await speciesIdsForQuery(sb, params.search.query, bookLanguageOf(params))
+      : [];
   if (queryNeedle.length >= 2) {
     if (nameIds.length === 0) {
       return {

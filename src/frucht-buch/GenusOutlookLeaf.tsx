@@ -4,6 +4,7 @@ import Link from "next/link";
 import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
 import type { BookLeafMeta, GenusOutlookPayload } from "@/lib/catalog/types";
 import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
+import { BookPageKicker } from "./BookPageKicker";
 import styles from "./GenusOutlookLeaf.module.css";
 
 type GenusOutlookLeafProps = {
@@ -29,11 +30,12 @@ export function GenusOutlookLeaf({
 
   return (
     <article className={styles.leaf} aria-labelledby="genus-outlook-title">
-      <p className={styles.pageKicker}>
-        {meta.pageNumber > 0
-          ? `${copy.page} ${formatBookCount(meta.pageNumber, language)} / ${formatBookCount(meta.pageCount, language)}`
-          : copy.genusOutlook}
-      </p>
+      <BookPageKicker
+        meta={meta}
+        language={language}
+        fallback={copy.genusOutlook}
+        className={styles.pageKicker}
+      />
       <p className={styles.kicker}>
         {[outlook.family, outlook.genus].filter(Boolean).join(" · ") || outlook.genus}
       </p>

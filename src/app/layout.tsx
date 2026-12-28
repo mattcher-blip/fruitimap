@@ -37,6 +37,12 @@ export const metadata: Metadata = {
   description: "Frucht-Buch, Weltkarte, Galerie und Memory für die Welt der Früchte.",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover" as const,
+};
+
 export default async function RootLayout({
   children,
 }: Readonly<{

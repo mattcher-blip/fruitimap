@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
   useEffect,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -14,7 +15,10 @@ import { LanguageSwitcherGate } from "./LanguageSwitcherGate";
 import { VernacularSuggestField } from "./VernacularSuggestField";
 import { useCatalogSessionOptional } from "./CatalogSession";
 import { catalogViewHref } from "@/lib/catalog-view";
+import { bookPageHref, genusOutlookId, isGenusOutlookId, withBookLanguage } from "@/lib/book-pages";
+import { getGenusCoverage } from "@/lib/genus-coverage";
 import { useAppLocale } from "@/lib/use-app-locale";
+import type { VernacularSuggestHit } from "@/lib/catalog/types";
 import styles from "./AppNav.module.css";
 
 function FruitSignet({ className }: { className?: string }) {
@@ -39,7 +43,58 @@ function FruitSignet({ className }: { className?: string }) {
   );
 }
 
-function HeaderSearch() {
+function SearchGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M16 16.4 20.2 20.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function MenuGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function hrefForSuggestHit(
+  hit: VernacularSuggestHit,
+  view: "book" | "map" | "gallery" | "memory",
+  language: string,
+): string {
+  const genusHit = hit.kind === "genus" || isGenusOutlookId(hit.species_id);
+  if (genusHit) {
+    const genus = hit.genus || hit.scientific_name;
+    if (view === "book") {
+      if (getGenusCoverage(genus)) {
+        return bookPageHref(genusOutlookId(genus), language);
+      }
+      const params = new URLSearchParams();
+      params.set("inhalt", "1");
+      params.set("q", genus);
+      return withBookLanguage(`/frucht-buch?${params.toString()}`, language);
+    }
+    const params = new URLSearchParams();
+    params.set("q", genus);
+    if (language) params.set("lang", language);
+    const base = catalogViewHref(view, null, language).split("?")[0];
+    return `${base}?${params.toString()}`;
+  }
+  return catalogViewHref(view, hit.species_id, language);
+}
+
+function HeaderSearch({
+  overlay = false,
+  autoFocus = false,
+  onPicked,
+}: {
+  overlay?: boolean;
+  autoFocus?: boolean;
+  onPicked?: () => void;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -48,10 +103,17 @@ function HeaderSearch() {
   const [pending, startTransition] = useTransition();
   const urlQ = searchParams.get("q") ?? "";
   const [value, setValue] = useState(urlQ);
+  const inputWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setValue(urlQ);
   }, [urlQ]);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const input = inputWrapRef.current?.querySelector("input");
+    input?.focus();
+  }, [autoFocus]);
 
   function pushQuery(next: string) {
     const trimmed = next.trim();
@@ -78,8 +140,32 @@ function HeaderSearch() {
     });
   }
 
+  function selectHit(hit: VernacularSuggestHit) {
+    setValue(hit.kind === "genus" ? hit.genus : hit.scientific_name);
+    if (hit.kind !== "genus" && !isGenusOutlookId(hit.species_id)) {
+      session?.setActiveSpeciesId(hit.species_id);
+    } else {
+      session?.setStream((prev) => ({
+        ...prev,
+        search: {
+          ...prev.search,
+          query: hit.genus,
+          speciesIds: undefined,
+          filters: { ...prev.search.filters, genus: hit.genus },
+        },
+      }));
+    }
+    startTransition(() => {
+      router.push(hrefForSuggestHit(hit, session?.view ?? "book", language));
+    });
+    onPicked?.();
+  }
+
   return (
-    <div className={styles.search}>
+    <div
+      ref={inputWrapRef}
+      className={overlay ? `${styles.search} ${styles.searchOverlayField}` : styles.search}
+    >
       <span className={styles.searchIcon} aria-hidden>
         ⌕
       </span>
@@ -95,22 +181,18 @@ function HeaderSearch() {
           setValue(next);
           pushQuery(next);
         }}
-        onSelect={(hit) => {
-          setValue(hit.scientific_name);
-          session?.setActiveSpeciesId(hit.species_id);
-          startTransition(() => {
-            router.push(
-              catalogViewHref(session?.view ?? "book", hit.species_id, language),
-            );
-          });
-        }}
+        onSelect={selectHit}
       />
       {pending ? <span className={styles.srOnly}>Suche läuft</span> : null}
     </div>
   );
 }
 
-function HeaderSearchGate() {
+function HeaderSearchGate(props: {
+  overlay?: boolean;
+  autoFocus?: boolean;
+  onPicked?: () => void;
+}) {
   return (
     <Suspense
       fallback={
@@ -127,12 +209,27 @@ function HeaderSearchGate() {
         </div>
       }
     >
-      <HeaderSearch />
+      <HeaderSearch {...props} />
     </Suspense>
   );
 }
 
 export function AppNav() {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!searchOpen && !menuOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+        setMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [searchOpen, menuOpen]);
+
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
@@ -141,19 +238,92 @@ export function AppNav() {
             <FruitSignet className={styles.brandIcon} />
             <span className={styles.brandText}>Fruitimap</span>
           </Link>
-          <Suspense fallback={null}>
-            <HeaderSearchGate />
-          </Suspense>
-          <Link href="/scanner" className={styles.scanLink}>
-            Scan
-          </Link>
-          <LanguageSwitcherGate />
-          <BookThemeToggle />
-          <Suspense fallback={null}>
-            <BookFilterButton />
-          </Suspense>
+          <div className={styles.desktopSearch}>
+            <Suspense fallback={null}>
+              <HeaderSearchGate />
+            </Suspense>
+          </div>
+          <div className={styles.desktopTools}>
+            <Link href="/scanner" className={styles.scanLink}>
+              Scan
+            </Link>
+            <LanguageSwitcherGate />
+            <BookThemeToggle />
+          </div>
+          <div className={styles.mobileTools}>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label="Suche öffnen"
+              aria-expanded={searchOpen}
+              onClick={() => {
+                setMenuOpen(false);
+                setSearchOpen(true);
+              }}
+            >
+              <SearchGlyph />
+            </button>
+            <Suspense fallback={null}>
+              <BookFilterButton />
+            </Suspense>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label="Menü öffnen"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setSearchOpen(false);
+                setMenuOpen((open) => !open);
+              }}
+            >
+              <MenuGlyph />
+            </button>
+          </div>
+          <div className={styles.desktopFilter}>
+            <Suspense fallback={null}>
+              <BookFilterButton />
+            </Suspense>
+          </div>
         </div>
       </div>
+
+      {searchOpen ? (
+        <div className={styles.searchOverlay} role="dialog" aria-modal="true" aria-label="Suche">
+          <div className={styles.searchOverlayBar}>
+            <Suspense fallback={null}>
+              <HeaderSearchGate overlay autoFocus onPicked={() => setSearchOpen(false)} />
+            </Suspense>
+            <button
+              type="button"
+              className={styles.overlayClose}
+              onClick={() => setSearchOpen(false)}
+            >
+              Schließen
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {menuOpen ? (
+        <div className={styles.menuScrim} onClick={() => setMenuOpen(false)}>
+          <div
+            className={styles.menuPanel}
+            role="dialog"
+            aria-label="Menü"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <LanguageSwitcherGate />
+            <BookThemeToggle />
+            <Link
+              href="/scanner"
+              className={styles.scanLink}
+              onClick={() => setMenuOpen(false)}
+            >
+              Scan
+            </Link>
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }

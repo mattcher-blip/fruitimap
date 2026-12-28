@@ -12,7 +12,7 @@
   gap: 0.75rem;
   width: min(100%, 44rem);
   margin: 0.35rem auto 1.25rem;
-  padding: 1.2rem 1.35rem 1.15rem 1.45rem;
+  padding: 1.2rem 1.35rem calc(1.15rem + 6rem + env(safe-area-inset-bottom, 0px)) 1.45rem;
   overflow-x: auto;
   overflow-y: visible;
   border: 1px solid var(--leaf-line);
@@ -137,6 +137,18 @@
 
 .pageLinkMuted {
   color: var(--leaf-muted);
+}
+
+@media (max-width: 767px) {
+  .leaf {
+    width: 100%;
+    margin: 0;
+    padding: 0.95rem 0.85rem calc(6rem + env(safe-area-inset-bottom, 0px));
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 :global(html[lang="ja"]) .leaf,

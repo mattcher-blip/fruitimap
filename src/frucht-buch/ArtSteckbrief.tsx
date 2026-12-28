@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
 import { type SpeciesSteckbrief } from "@/lib/species";
 import type { BookLeafMeta } from "@/lib/catalog/types";
-import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
+import { bookCopy } from "@/lib/book-copy";
 import { resolveBookPaint } from "@/lib/book-colors";
 import type { BookSortMode } from "@/lib/book-sort";
 import type { FilterValues } from "@/lib/filters";
@@ -19,6 +19,7 @@ import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
 import { BookLeafActions } from "./BookLeafActions";
+import { BookPageKicker } from "./BookPageKicker";
 import { useBookReaderNav } from "./BookReaderContext";
 import { DistributionMiniMap } from "./DistributionMiniMap";
 import { FruitPlate } from "./FruitPlate";
@@ -236,7 +237,8 @@ export function ArtSteckbrief({
       description ||
       sampleDescription ||
       family.scientific_name ||
-      genus.scientific_name,
+      genus.scientific_name ||
+      !sample,
   );
 
   return (
@@ -253,22 +255,7 @@ export function ArtSteckbrief({
 
       <header className={styles.leafHead}>
         <div className={styles.headTop}>
-          <p className={styles.pageKicker}>
-            {meta.pageNumber > 0 ? (
-              <>
-                {copy.page} {formatBookCount(meta.pageNumber, language)}
-                <span> / {formatBookCount(meta.pageCount, language)}</span>
-              </>
-            ) : (
-              <>
-                {copy.outsideFilter}
-                <span>
-                  {" "}
-                  · {formatBookCount(meta.pageCount, language)} {copy.hits}
-                </span>
-              </>
-            )}
-          </p>
+          <BookPageKicker meta={meta} language={language} />
         </div>
         <p className={styles.kicker}>
           {family.scientific_name}
@@ -293,25 +280,15 @@ export function ArtSteckbrief({
                   ? profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste).join(", ")
                   : copy.tasteOpen
                 : sort === "vernacular"
-                  ? preferredName || species.scientific_name
-                  : species.scientific_name}
+                  ? preferredName || family.scientific_name
+                  : family.scientific_name}
         </p>
-        {preferredName && <p className={styles.vernacular}>{preferredName}</p>}
+        {preferredName && sort !== "vernacular" && (
+          <p className={styles.vernacular}>{preferredName}</p>
+        )}
         <h1 className={styles.title}>{species.scientific_name}</h1>
         {species.authorship && <p className={styles.author}>{species.authorship}</p>}
       </header>
-
-      {!sample && (
-        <>
-          <p className={styles.dataStatus} role="status">
-            {dataTier === 1 ? copy.tier1 : copy.tier2}
-            {reviewStatus === "needs_review" ? ` · ${copy.reviewNeeded}` : ` · ${copy.traitsChecked}`}
-            {gaps.length > 0
-              ? ` · ${gaps.map((gap) => copy.missingTraitLabels[gap] ?? gap).join(" · ")}`
-              : ""}
-          </p>
-        </>
-      )}
 
       <FruitPlate
         media={media}
@@ -507,6 +484,15 @@ export function ArtSteckbrief({
         <details key={`${species.id}-botany`} className={styles.fold}>
           <summary>{copy.botanyTaxonomy}</summary>
           <div className={styles.foldGrid}>
+            {!sample && (
+              <p className={styles.dataStatus} role="status">
+                {dataTier === 1 ? copy.tier1 : copy.tier2}
+                {reviewStatus === "needs_review" ? ` · ${copy.reviewNeeded}` : ` · ${copy.traitsChecked}`}
+                {gaps.length > 0
+                  ? ` · ${gaps.map((gap) => copy.missingTraitLabels[gap] ?? gap).join(" · ")}`
+                  : ""}
+              </p>
+            )}
             <Fact label={copy.family} value={family.scientific_name} />
             <Fact
               label={copy.genus}
