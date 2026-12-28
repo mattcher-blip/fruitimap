@@ -118,6 +118,8 @@ export type BookCopy = {
   emptyText: string;
   emptyCoverageHint: string;
   resetFilters: string;
+  filterActive: string;
+  showFullBook: string;
   drawerNote: string;
   fruitsOnly: string;
   allFoodPlants: string;
@@ -310,6 +312,8 @@ const de: BookCopy = {
     "Die aktuelle Suche liefert keine Art. Unvollständige Tier-2-Merkmale bleiben im resilienten Modus sichtbar; hier fehlen jedoch passende Namen, Taxonomie oder Merklisten.",
   emptyCoverageHint: "fehlende Tags sind gekennzeichnet, nicht als Sackgasse gewertet.",
   resetFilters: "Filter zurücksetzen",
+  filterActive: "Filter aktiv",
+  showFullBook: "Gesamtbuch zeigen",
   drawerNote:
     "Der Katalog zeigt den derzeit importierten Kernbestand von {count} essbaren Fruchtarten. Weitere Arten, etwa aus Eugenia, Myrcia, Garcinia und anderen Gattungen, kommen laufend dazu. Bei Sortierung nach Familie oder wissenschaftlichem Namen folgen nach unvollständigen Gattungen kurze Ausblickseiten.",
   fruitsOnly: "Essbare Früchte",
@@ -576,6 +580,8 @@ const en: BookCopy = {
     "The current search returns no species. Incomplete tier-2 traits stay visible in resilient mode; matching names, taxonomy or lists are missing here.",
   emptyCoverageHint: "missing tags are marked, not treated as a dead end.",
   resetFilters: "Reset filters",
+  filterActive: "Filter active",
+  showFullBook: "Show full book",
   drawerNote:
     "The catalog shows the currently imported core of {count} edible fruit species. More species, for example from Eugenia, Myrcia, Garcinia and other genera, are added continuously. When sorting by family or scientific name, short outlook pages follow incomplete genera.",
   fruitsOnly: "Edible fruits",
@@ -839,6 +845,8 @@ const es: BookCopy = {
     "La búsqueda actual no devuelve ninguna especie. Los rasgos incompletos de nivel 2 siguen visibles en modo resiliente; aquí faltan nombres, taxonomía o listas coincidentes.",
   emptyCoverageHint: "las etiquetas faltantes están marcadas, no se tratan como callejón sin salida.",
   resetFilters: "Restablecer filtros",
+  filterActive: "Filtro activo",
+  showFullBook: "Mostrar el libro completo",
   drawerNote:
     "El catálogo muestra el núcleo importado actual de {count} especies de frutos comestibles. Siguen llegando más especies, por ejemplo de Eugenia, Myrcia, Garcinia y otros géneros. Al ordenar por familia o nombre científico, páginas breves de perspectiva siguen a los géneros incompletos.",
   fruitsOnly: "Frutos comestibles",
@@ -1101,6 +1109,8 @@ const pt: BookCopy = {
     "A pesquisa atual não devolve nenhuma espécie. Traços incompletos de nível 2 permanecem visíveis no modo resiliente; aqui faltam nomes, taxonomia ou listas correspondentes.",
   emptyCoverageHint: "etiquetas em falta estão marcadas, não tratadas como beco sem saída.",
   resetFilters: "Repor filtros",
+  filterActive: "Filtro ativo",
+  showFullBook: "Mostrar o livro completo",
   drawerNote:
     "O catálogo mostra o núcleo importado atual de {count} espécies de frutos comestíveis. Continuam a chegar mais espécies, por exemplo de Eugenia, Myrcia, Garcinia e outros géneros. Ao ordenar por família ou nome científico, páginas breves de perspetiva seguem os géneros incompletos.",
   fruitsOnly: "Frutos comestíveis",
@@ -1363,6 +1373,8 @@ const fr: BookCopy = {
     "La recherche actuelle ne renvoie aucune espèce. Les traits incomplets de niveau 2 restent visibles en mode résilient ; ici manquent des noms, une taxonomie ou des listes correspondants.",
   emptyCoverageHint: "les tags manquants sont signalés, sans être traités comme une impasse.",
   resetFilters: "Réinitialiser les filtres",
+  filterActive: "Filtre actif",
+  showFullBook: "Afficher le livre entier",
   drawerNote:
     "Le catalogue montre le noyau actuellement importé de {count} espèces de fruits comestibles. D’autres espèces, par exemple d’Eugenia, Myrcia, Garcinia et d’autres genres, s’ajoutent en continu. En tri par famille ou nom scientifique, de courtes pages d’aperçu suivent les genres incomplets.",
   fruitsOnly: "Fruits comestibles",
@@ -1625,6 +1637,8 @@ const it: BookCopy = {
     "La ricerca attuale non restituisce alcuna specie. I tratti incompleti di livello 2 restano visibili in modalità resiliente; qui mancano nomi, tassonomia o elenchi corrispondenti.",
   emptyCoverageHint: "i tag mancanti sono segnalati, non trattati come vicolo cieco.",
   resetFilters: "Reimposta filtri",
+  filterActive: "Filtro attivo",
+  showFullBook: "Mostra il libro intero",
   drawerNote:
     "Il catalogo mostra il nucleo attualmente importato di {count} specie di frutti commestibili. Altre specie, ad esempio di Eugenia, Myrcia, Garcinia e altri generi, arrivano di continuo. Ordinando per famiglia o nome scientifico, brevi pagine di prospettiva seguono i generi incompleti.",
   fruitsOnly: "Frutti commestibili",
@@ -1889,6 +1903,8 @@ const ja: BookCopy = {
     "いまの検索では種が見つかりません。第2層の欠けた形質は寛容モードで表示されますが、ここでは名前・分類・リストが合いません。",
   emptyCoverageHint: "欠けたタグは印が付き、行き止まりとしては扱いません。",
   resetFilters: "絞り込みを戻す",
+  filterActive: "絞り込み中",
+  showFullBook: "全体の本を表示",
   drawerNote:
     "目録は、いま取り込まれた食用果実 {count} 種の中核を示します。Eugenia、Myrcia、Garcinia など、ほかの属の種も順次加わります。科または学名で並べると、未完了の属のあとに短い見通しページが続きます。",
   fruitsOnly: "食用果実",

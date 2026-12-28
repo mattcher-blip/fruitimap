@@ -4,6 +4,9 @@
   position: sticky;
   top: 0;
   z-index: 80;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .inner {

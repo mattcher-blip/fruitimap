@@ -34,6 +34,10 @@ export async function GET(request: Request) {
     traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
   };
 
+  const started = Date.now();
+  const locale = parseBookLanguage(
+    url.searchParams.get("locale") ?? url.searchParams.get("lang"),
+  );
   try {
     const result = await queryCatalogPage(
       {
@@ -42,11 +46,17 @@ export async function GET(request: Request) {
         page: Number.isFinite(page) ? page : 1,
         pageSize: Number.isFinite(pageSize) ? pageSize : 24,
       },
-      parseBookLanguage(url.searchParams.get("locale") ?? url.searchParams.get("lang")),
+      locale,
+    );
+    console.info(
+      `[catalog-search] q=${JSON.stringify(query)} scope=${scope} locale=${locale} hits=${result.items.length}/${result.total} ${Date.now() - started}ms`,
     );
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unbekannter Fehler";
+    console.info(
+      `[catalog-search] q=${JSON.stringify(query)} error ${Date.now() - started}ms`,
+    );
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -67,6 +77,8 @@ export async function POST(request: Request) {
       language?: string;
       locale?: string;
     };
+    const started = Date.now();
+    const locale = parseBookLanguage(body.locale ?? body.language);
     const result = await queryCatalogPage(
       {
         scope: parseFoodScope(body.scope ?? null),
@@ -81,7 +93,10 @@ export async function POST(request: Request) {
         page: body.page ?? 1,
         pageSize: body.pageSize ?? 24,
       },
-      parseBookLanguage(body.locale ?? body.language),
+      locale,
+    );
+    console.info(
+      `[catalog-search] q=${JSON.stringify(body.query ?? "")} scope=${body.scope ?? "fruits"} locale=${locale} hits=${result.items.length}/${result.total} ${Date.now() - started}ms`,
     );
     return NextResponse.json(result);
   } catch (err) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCatalogSession } from "@/components/CatalogSession";
 import { fetchCatalogSearch } from "@/lib/catalog/client";
@@ -30,9 +30,11 @@ export function GalerieView() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photoOnly, setPhotoOnly] = useState(true);
+  const loadSeqRef = useRef(0);
 
   const load = useCallback(
     async (nextPage: number, append: boolean) => {
+      const seq = ++loadSeqRef.current;
       setPending(true);
       setError(null);
       try {
@@ -48,6 +50,7 @@ export function GalerieView() {
           pageSize: PAGE_SIZE,
           language: session.stream.language,
         });
+        if (seq !== loadSeqRef.current) return;
         const nextItems = photoOnly
           ? result.items.filter((item) => hasRequiredCredit(item))
           : result.items;
@@ -55,10 +58,11 @@ export function GalerieView() {
         setTotal(result.total);
         setPage(result.page);
       } catch (err) {
+        if (seq !== loadSeqRef.current) return;
         setError(err instanceof Error ? err.message : "Galerie konnte nicht geladen werden");
         if (!append) setItems([]);
       } finally {
-        setPending(false);
+        if (seq === loadSeqRef.current) setPending(false);
       }
     },
     [photoOnly, session.effectiveSearch, session.stream.language, session.stream.scope],

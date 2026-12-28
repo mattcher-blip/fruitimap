@@ -43,6 +43,7 @@ export async function fetchVernacularSuggest(params: {
   limit?: number;
   language?: string;
   allLanguages?: boolean;
+  signal?: AbortSignal;
 }): Promise<VernacularSuggestResult> {
   const qs = new URLSearchParams({
     q: params.q,
@@ -52,6 +53,7 @@ export async function fetchVernacularSuggest(params: {
   if (params.allLanguages) qs.set("allLang", "1");
   return getJson<VernacularSuggestResult>(
     `/api/catalog/vernacular-suggest?${qs.toString()}`,
+    { signal: params.signal },
   );
 }
 

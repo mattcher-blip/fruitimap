@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchVernacularSuggest } from "@/lib/catalog/client";
 import type { VernacularSuggestHit } from "@/lib/catalog/types";
 import { DEFAULT_BOOK_LANGUAGE } from "@/lib/book-sort";
@@ -42,38 +42,51 @@ export function VernacularSuggestField({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [items, setItems] = useState<VernacularSuggestHit[]>([]);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   const requestRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const q = value.trim();
+    abortRef.current?.abort();
     if (q.length < 2) {
       setItems([]);
       setOpen(false);
+      setPending(false);
       return;
     }
     const requestId = ++requestRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
     const timer = window.setTimeout(() => {
-      startTransition(async () => {
-        try {
-          const result = await fetchVernacularSuggest({
-            q,
-            limit: 12,
-            language,
-            allLanguages,
-          });
+      setPending(true);
+      void fetchVernacularSuggest({
+        q,
+        limit: 12,
+        language,
+        allLanguages,
+        signal: controller.signal,
+      })
+        .then((result) => {
           if (requestId !== requestRef.current) return;
           setItems(result.items);
           setActiveIndex(0);
           setOpen(result.items.length > 0);
-        } catch {
-          if (requestId !== requestRef.current) return;
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted || requestId !== requestRef.current) return;
+          if (err instanceof DOMException && err.name === "AbortError") return;
           setItems([]);
           setOpen(false);
-        }
-      });
-    }, 180);
-    return () => window.clearTimeout(timer);
+        })
+        .finally(() => {
+          if (requestId === requestRef.current) setPending(false);
+        });
+    }, 280);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [value, language, allLanguages]);
 
   useEffect(() => {

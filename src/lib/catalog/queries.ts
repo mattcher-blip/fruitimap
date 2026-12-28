@@ -830,8 +830,13 @@ async function speciesIdsForQuery(
 ): Promise<string[]> {
   const needle = foldName(query);
   if (needle.length < 2) return [];
-  const index = await loadNameSearchIndex(sb);
-  return matchNameIndex(index, query, locale);
+  try {
+    const { rankedCatalogSpeciesIds } = await import("@/lib/catalog/vernacular-suggest");
+    return await rankedCatalogSpeciesIds(sb, query, locale);
+  } catch {
+    const index = await loadNameSearchIndex(sb);
+    return matchNameIndex(index, query, locale);
+  }
 }
 
 async function fetchAllRows<T>(

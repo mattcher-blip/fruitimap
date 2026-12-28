@@ -13,6 +13,7 @@ export async function GET(request: Request) {
   );
   const allLanguages = url.searchParams.get("allLang") === "1";
 
+  const started = Date.now();
   try {
     const result = await suggestVernacularNames({
       query,
@@ -20,9 +21,15 @@ export async function GET(request: Request) {
       locale,
       languageCodes: allLanguages ? null : undefined,
     });
+    console.info(
+      `[vernacular-suggest] q=${JSON.stringify(query)} locale=${locale} hits=${result.items.length} ${Date.now() - started}ms`,
+    );
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unbekannter Fehler";
+    console.info(
+      `[vernacular-suggest] q=${JSON.stringify(query)} error ${Date.now() - started}ms`,
+    );
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

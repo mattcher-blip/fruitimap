@@ -14,6 +14,7 @@ import { FoodScopeToggle } from "@/components/FoodScopeToggle";
 import {
   fetchBookMeta,
   fetchBookPage,
+  fetchCatalogSearch,
   fetchScopeCounts,
   fetchSteckbrief,
 } from "@/lib/catalog/client";
@@ -32,6 +33,7 @@ import {
 } from "@/lib/filters";
 import {
   bookPageHref,
+  genusFromOutlookId,
   genusOutlookId,
   isGenusOutlookId,
   leafIdFromPath,
@@ -203,6 +205,7 @@ export function BookReader({
   const startY = useRef<number | null>(null);
   const axisLock = useRef<"x" | "y" | null>(null);
   const dragXRef = useRef(0);
+  const dragYRef = useRef(0);
   const ssrLeafId = useRef(startLeaf.id);
   const currentIdRef = useRef(startLeaf.id);
   const streamRef = useRef<BookStreamState>(streamWithLanguage(initialLanguage));
@@ -459,17 +462,6 @@ export function BookReader({
             return;
           }
           setEmptyStream(false);
-          if (meta.pageNumber <= 0 && !isGenusOutlookId(currentIdRef.current)) {
-            const first = await fetchBookPage(1, stream.scope !== "all", {
-              scope: stream.scope,
-              search: effectiveSearch,
-              sort: stream.sort,
-              language: stream.language,
-            });
-            if (cancelled) return;
-            await showLeafRef.current(first.speciesId);
-            return;
-          }
           setCurrent((prevLeaf) => {
             if (prevLeaf.kind === "outlook" && meta.outlook) {
               return { ...prevLeaf, outlook: meta.outlook, meta };
@@ -477,6 +469,36 @@ export function BookReader({
             return { ...prevLeaf, meta };
           });
           setJump(String(Math.max(meta.pageNumber, 1)));
+          if (
+            meta.pageNumber <= 0 &&
+            isGenusOutlookId(currentIdRef.current) &&
+            !stream.search.query.trim() &&
+            Object.keys(stream.search.filters ?? {}).length === 0 &&
+            !stream.search.photoOnly &&
+            !stream.search.photoOpen &&
+            !stream.search.speciesIds?.length &&
+            !stream.bookmarkOnly &&
+            !stream.wishlistOnly
+          ) {
+            const genus = genusFromOutlookId(currentIdRef.current);
+            void fetchCatalogSearch({
+              scope: stream.scope,
+              search: { query: genus, filters: {}, traitMode: "resilient" },
+              page: 1,
+              pageSize: 12,
+              language: stream.language,
+            })
+              .then((result) => {
+                if (cancelled) return;
+                const needle = genus.trim().toLowerCase();
+                const match =
+                  result.items.find(
+                    (item) => item.genus.trim().toLowerCase() === needle,
+                  ) ?? result.items[0];
+                if (match) void showLeafRef.current(match.id);
+              })
+              .catch(() => undefined);
+          }
         })
         .catch((err: unknown) => {
           if (cancelled) return;
@@ -568,8 +590,11 @@ export function BookReader({
 
   async function onJump(event: FormEvent) {
     event.preventDefault();
-    const page = Number(jump);
-    if (!Number.isFinite(page)) return;
+    const rawPage = Number(jump);
+    if (!Number.isFinite(rawPage)) return;
+    const maxPage = Math.max(current.meta.pageCount, 1);
+    const page = Math.min(Math.max(1, Math.round(rawPage)), maxPage);
+    setJump(String(page));
     setPending(true);
     setError(null);
     try {
@@ -594,6 +619,7 @@ export function BookReader({
     startY.current = null;
     axisLock.current = null;
     dragXRef.current = 0;
+    dragYRef.current = 0;
     setDragX(0);
   }
 
@@ -604,15 +630,17 @@ export function BookReader({
     startY.current = event.clientY;
     axisLock.current = null;
     dragXRef.current = 0;
+    dragYRef.current = 0;
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (startX.current == null || startY.current == null) return;
     const dx = event.clientX - startX.current;
     const dy = event.clientY - startY.current;
+    dragYRef.current = dy;
     if (!axisLock.current) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+      if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.35 ? "x" : "y";
       if (axisLock.current === "x") {
         event.currentTarget.setPointerCapture(event.pointerId);
       }
@@ -626,13 +654,16 @@ export function BookReader({
   function onPointerUp() {
     if (startX.current == null) return;
     const dx = dragXRef.current;
-    const swiped = axisLock.current === "x";
+    const dy = dragYRef.current;
+    const swiped =
+      Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.35;
     startX.current = null;
     startY.current = null;
     axisLock.current = null;
     dragXRef.current = 0;
-    if (swiped && dx > 56) goPrev();
-    else if (swiped && dx < -56) goNext();
+    dragYRef.current = 0;
+    if (swiped && dx > 0) goPrev();
+    else if (swiped && dx < 0) goNext();
     else setDragX(0);
   }
 
@@ -642,13 +673,27 @@ export function BookReader({
   }
 
   function resetFilters() {
-    setStream({
+    const next = {
       ...emptyBookStreamState(),
       scope: stream.scope,
       sort: stream.sort,
       language: stream.language,
-    });
+    };
+    setStream(next);
+    session?.setStream(next);
+    setEmptyStream(false);
+    setError(null);
   }
+
+  const streamFiltered = Boolean(
+    stream.search.query.trim() ||
+      Object.keys(stream.search.filters ?? {}).length > 0 ||
+      stream.search.photoOnly ||
+      stream.search.photoOpen ||
+      stream.search.speciesIds?.length ||
+      stream.bookmarkOnly ||
+      stream.wishlistOnly,
+  );
 
   const copy = bookCopy(stream.language);
 
@@ -754,6 +799,23 @@ export function BookReader({
         )}
 
         {error && <p className={styles.error}>{error}</p>}
+
+        {(streamFiltered || current.meta.pageNumber <= 0) && !emptyStream ? (
+          <div className={styles.filterBanner} role="status">
+            <span>
+              {streamFiltered ? copy.filterActive : copy.outsideFilter}
+              {current.meta.pageCount > 0
+                ? ` · ${formatBookCount(current.meta.pageCount, stream.language)}`
+                : ""}
+              {streamFiltered && current.meta.pageNumber <= 0
+                ? ` · ${copy.outsideFilter}`
+                : ""}
+            </span>
+            <button type="button" className={styles.navBtn} onClick={resetFilters}>
+              {copy.showFullBook}
+            </button>
+          </div>
+        ) : null}
 
         {jumpOpen && (
           <div

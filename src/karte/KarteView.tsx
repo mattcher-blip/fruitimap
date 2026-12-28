@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { readMapFromBook } from "@/frucht-buch/book-storage";
 import { useAppLocale } from "@/lib/use-app-locale";
@@ -84,6 +84,7 @@ export function KarteView() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const loadSeqRef = useRef(0);
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
@@ -124,6 +125,7 @@ export function KarteView() {
 
   const load = useCallback(
     (nextSearch: SearchState, nextScope: FoodScope) => {
+      const seq = ++loadSeqRef.current;
       startTransition(async () => {
         setError(null);
         try {
@@ -134,6 +136,7 @@ export function KarteView() {
             pageSize: 120,
             language,
           });
+          if (seq !== loadSeqRef.current) return;
           const speciesId =
             focusSpecies ||
             (catalog.items.length === 1 ? catalog.items[0].id : null);
@@ -144,6 +147,7 @@ export function KarteView() {
             speciesId,
             pageSize: 160,
           });
+          if (seq !== loadSeqRef.current) return;
 
           const allowed = new Set(catalog.items.map((i) => i.id));
           let mapped = result.spots.map(toFruitSpot);
@@ -155,6 +159,7 @@ export function KarteView() {
           setTotal(catalog.total);
           setSource(result.source);
         } catch (err) {
+          if (seq !== loadSeqRef.current) return;
           setError(err instanceof Error ? err.message : "Spots laden fehlgeschlagen");
           setSpots([]);
           setTotal(0);

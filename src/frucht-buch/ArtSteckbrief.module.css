@@ -18,9 +18,11 @@
   flex-direction: column;
   gap: 0.95rem;
   width: min(100%, 44rem);
+  min-width: 0;
+  max-width: 100%;
   margin: 0.35rem auto 1.25rem;
-  padding: 1.2rem 1.35rem calc(1.15rem + 6rem + env(safe-area-inset-bottom, 0px)) 1.45rem;
-  overflow-x: auto;
+  padding: 1.2rem 1.35rem calc(env(safe-area-inset-bottom, 0px) + 84px) 1.45rem;
+  overflow-x: clip;
   overflow-y: visible;
   border: 1px solid var(--leaf-line);
   border-radius: 0.85rem;
@@ -151,6 +153,9 @@
 
 .title {
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
   font-size: clamp(1.55rem, 3.8vw, 2.05rem);
   font-weight: 800;
@@ -462,6 +467,9 @@
 
 .proseTitle {
   margin: 0 0 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
   font-size: 0.78rem;
   font-weight: 800;
@@ -647,12 +655,14 @@
 @media (max-width: 767px) {
   .leaf {
     width: 100%;
+    min-width: 0;
     margin: 0;
-    padding: 0.95rem 0.85rem calc(6rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.95rem 0.85rem calc(env(safe-area-inset-bottom, 0px) + 84px);
     border-left: 0;
     border-right: 0;
     border-radius: 0;
     box-shadow: none;
+    touch-action: pan-y;
   }
 
   .atlasRow {

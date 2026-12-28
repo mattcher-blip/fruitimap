@@ -67,6 +67,7 @@ export function FruchtBuchPage() {
     page: number;
     result: CatalogSearchResult;
   } | null>(null);
+  const loadSeqRef = useRef(0);
 
   const loadCounts = useCallback(() => {
     fetchScopeCounts()
@@ -129,11 +130,13 @@ export function FruchtBuchPage() {
       nextPage: number,
       nextLanguage = language,
     ) => {
+      const seq = ++loadSeqRef.current;
       startTransition(async () => {
         setError(null);
         const key = catalogKey(nextSearch, nextScope, nextLanguage);
         const cached = prefetchRef.current;
         if (cached && cached.key === key && cached.page === nextPage) {
+          if (seq !== loadSeqRef.current) return;
           applyCatalogPage(cached.result);
           prefetchCatalogPage(
             nextSearch,
@@ -152,6 +155,7 @@ export function FruchtBuchPage() {
             pageSize: PAGE_SIZE,
             language: nextLanguage,
           });
+          if (seq !== loadSeqRef.current) return;
           applyCatalogPage(result);
           prefetchCatalogPage(
             nextSearch,
@@ -161,6 +165,7 @@ export function FruchtBuchPage() {
             result.total,
           );
         } catch (err) {
+          if (seq !== loadSeqRef.current) return;
           setError(err instanceof Error ? err.message : "Laden fehlgeschlagen");
           setItems([]);
           setTotal(0);

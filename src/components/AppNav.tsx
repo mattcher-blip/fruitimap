@@ -15,8 +15,9 @@ import { LanguageSwitcherGate } from "./LanguageSwitcherGate";
 import { VernacularSuggestField } from "./VernacularSuggestField";
 import { useCatalogSessionOptional } from "./CatalogSession";
 import { catalogViewHref } from "@/lib/catalog-view";
+import { fetchCatalogSearch } from "@/lib/catalog/client";
 import { bookPageHref, genusOutlookId, isGenusOutlookId, withBookLanguage } from "@/lib/book-pages";
-import { getGenusCoverage } from "@/lib/genus-coverage";
+import { bookSortShowsGenusOutlook, getGenusCoverage } from "@/lib/genus-coverage";
 import { useAppLocale } from "@/lib/use-app-locale";
 import type { VernacularSuggestHit } from "@/lib/catalog/types";
 import styles from "./AppNav.module.css";
@@ -118,11 +119,11 @@ function HeaderSearch({
   function pushQuery(next: string) {
     const trimmed = next.trim();
     startTransition(() => {
-      session?.setStream((prev) => ({
-        ...prev,
-        search: { ...prev.search, query: trimmed, speciesIds: undefined },
-      }));
       if (pathname === "/karte" || pathname.startsWith("/karte/")) {
+        session?.setStream((prev) => ({
+          ...prev,
+          search: { ...prev.search, query: trimmed, speciesIds: undefined },
+        }));
         const params = new URLSearchParams(searchParams.toString());
         if (trimmed) params.set("q", trimmed);
         else params.delete("q");
@@ -131,6 +132,10 @@ function HeaderSearch({
         return;
       }
       if (pathname === "/galerie" || pathname.startsWith("/galerie/")) {
+        session?.setStream((prev) => ({
+          ...prev,
+          search: { ...prev.search, query: trimmed, speciesIds: undefined },
+        }));
         const params = new URLSearchParams(searchParams.toString());
         if (trimmed) params.set("q", trimmed);
         else params.delete("q");
@@ -140,23 +145,67 @@ function HeaderSearch({
     });
   }
 
+  async function jumpBookGenus(hit: VernacularSuggestHit) {
+    const genus = hit.genus || hit.scientific_name;
+    const sort = session?.stream.sort;
+    if (sort && bookSortShowsGenusOutlook(sort) && getGenusCoverage(genus)) {
+      startTransition(() => {
+        router.push(bookPageHref(genusOutlookId(genus), language));
+      });
+      return;
+    }
+    try {
+      const result = await fetchCatalogSearch({
+        scope: session?.stream.scope ?? "fruits",
+        search: { query: genus, filters: {}, traitMode: "resilient" },
+        page: 1,
+        pageSize: 12,
+        language,
+      });
+      const needle = genus.trim().toLowerCase();
+      const match =
+        result.items.find((item) => item.genus.trim().toLowerCase() === needle) ??
+        result.items[0];
+      if (match) {
+        session?.setActiveSpeciesId(match.id);
+        startTransition(() => {
+          router.push(bookPageHref(match.id, language));
+        });
+        return;
+      }
+    } catch {
+      // Fallback below keeps the book reachable if the lookup fails.
+    }
+    startTransition(() => {
+      router.push(hrefForSuggestHit(hit, "book", language));
+    });
+  }
+
   function selectHit(hit: VernacularSuggestHit) {
     setValue(hit.kind === "genus" ? hit.genus : hit.scientific_name);
     if (hit.kind !== "genus" && !isGenusOutlookId(hit.species_id)) {
       session?.setActiveSpeciesId(hit.species_id);
-    } else {
+    }
+    const view = session?.view ?? "book";
+    if (view === "book") {
       session?.setStream((prev) => ({
         ...prev,
         search: {
-          ...prev.search,
-          query: hit.genus,
-          speciesIds: undefined,
-          filters: { ...prev.search.filters, genus: hit.genus },
+          query: "",
+          filters: {},
+          traitMode: prev.search.traitMode ?? "resilient",
         },
+        bookmarkOnly: false,
+        wishlistOnly: false,
       }));
+      if (hit.kind === "genus" || isGenusOutlookId(hit.species_id)) {
+        void jumpBookGenus(hit);
+        onPicked?.();
+        return;
+      }
     }
     startTransition(() => {
-      router.push(hrefForSuggestHit(hit, session?.view ?? "book", language));
+      router.push(hrefForSuggestHit(hit, view, language));
     });
     onPicked?.();
   }

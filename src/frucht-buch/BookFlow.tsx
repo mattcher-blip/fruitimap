@@ -70,6 +70,7 @@ export function BookFlow({
   const startY = useRef<number | null>(null);
   const axisLock = useRef<"x" | "y" | null>(null);
   const dragXRef = useRef(0);
+  const dragYRef = useRef(0);
 
   useEffect(() => {
     setLastPage(readLastPage());
@@ -198,15 +199,17 @@ export function BookFlow({
     startY.current = event.clientY;
     axisLock.current = null;
     dragXRef.current = 0;
+    dragYRef.current = 0;
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (stage === "leaf" || startX.current == null || startY.current == null) return;
     const dx = event.clientX - startX.current;
     const dy = event.clientY - startY.current;
+    dragYRef.current = dy;
     if (!axisLock.current) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+      if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.35 ? "x" : "y";
     }
     if (axisLock.current !== "x") return;
     dragXRef.current = dx;
@@ -215,18 +218,20 @@ export function BookFlow({
   function onPointerUp() {
     if (stage === "leaf" || startX.current == null) return;
     const dx = dragXRef.current;
-    const swiped = axisLock.current === "x";
+    const dy = dragYRef.current;
+    const swiped = Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.35;
     startX.current = null;
     startY.current = null;
     axisLock.current = null;
     dragXRef.current = 0;
+    dragYRef.current = 0;
     if (!swiped) return;
     if (stage === "cover") {
-      if (dx < -56) goFront("widmung");
+      if (dx < 0) goFront("widmung");
       return;
     }
-    if (dx > 56) goPrevFromFront();
-    else if (dx < -56) goNextFromFront();
+    if (dx > 0) goPrevFromFront();
+    else if (dx < 0) goNextFromFront();
   }
 
   async function openLeafByName() {
