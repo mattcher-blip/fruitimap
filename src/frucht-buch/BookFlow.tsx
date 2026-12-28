@@ -12,6 +12,12 @@ import { BookCover } from "./BookCover";
 import { BookFrontMatter } from "./BookFrontMatter";
 import { BookReader } from "./BookReader";
 import {
+  dampedDragX,
+  isHorizontalLock,
+  isHorizontalSwipe,
+  isVerticalGesture,
+} from "./page-swipe";
+import {
   readLastPage,
   type FrontPage,
 } from "./book-storage";
@@ -71,6 +77,11 @@ export function BookFlow({
   const axisLock = useRef<"x" | "y" | null>(null);
   const dragXRef = useRef(0);
   const dragYRef = useRef(0);
+  const lastMoveX = useRef(0);
+  const lastMoveT = useRef(0);
+  const velocityX = useRef(0);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     setLastPage(readLastPage());
@@ -191,6 +202,17 @@ export function BookFlow({
     void openPage(page);
   }
 
+  function resetCoverSwipe() {
+    startX.current = null;
+    startY.current = null;
+    axisLock.current = null;
+    dragXRef.current = 0;
+    dragYRef.current = 0;
+    velocityX.current = 0;
+    setDragging(false);
+    setDragX(0);
+  }
+
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (stage === "leaf") return;
     const target = event.target as HTMLElement;
@@ -200,6 +222,11 @@ export function BookFlow({
     axisLock.current = null;
     dragXRef.current = 0;
     dragYRef.current = 0;
+    lastMoveX.current = event.clientX;
+    lastMoveT.current = event.timeStamp;
+    velocityX.current = 0;
+    setDragging(false);
+    setDragX(0);
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -208,23 +235,45 @@ export function BookFlow({
     const dy = event.clientY - startY.current;
     dragYRef.current = dy;
     if (!axisLock.current) {
-      if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
-      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.35 ? "x" : "y";
+      if (isVerticalGesture(dx, dy)) {
+        axisLock.current = "y";
+        setDragging(false);
+        setDragX(0);
+        return;
+      }
+      if (!isHorizontalLock(dx, dy)) return;
+      axisLock.current = "x";
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture can fail for synthetic or already-released pointers.
+      }
+      setDragging(true);
     }
     if (axisLock.current !== "x") return;
+    event.preventDefault();
+    const dt = Math.max(1, event.timeStamp - lastMoveT.current);
+    velocityX.current = (event.clientX - lastMoveX.current) / dt;
+    lastMoveX.current = event.clientX;
+    lastMoveT.current = event.timeStamp;
     dragXRef.current = dx;
+    setDragX(dampedDragX(dx));
   }
 
   function onPointerUp() {
     if (stage === "leaf" || startX.current == null) return;
     const dx = dragXRef.current;
     const dy = dragYRef.current;
-    const swiped = Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.35;
+    const swiped =
+      axisLock.current === "x" && isHorizontalSwipe(dx, dy, velocityX.current);
     startX.current = null;
     startY.current = null;
     axisLock.current = null;
     dragXRef.current = 0;
     dragYRef.current = 0;
+    velocityX.current = 0;
+    setDragging(false);
+    setDragX(0);
     if (!swiped) return;
     if (stage === "cover") {
       if (dx < 0) goFront("widmung");
@@ -258,10 +307,21 @@ export function BookFlow({
 
   return (
     <div
-      className={readerStyles.reader}
+      className={
+        dragging ? `${readerStyles.reader} ${readerStyles.trackDragging}` : readerStyles.reader
+      }
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={resetCoverSwipe}
+      style={
+        stage === "leaf"
+          ? undefined
+          : {
+              transform: `translateX(${dragX}px)`,
+              transition: dragging ? "none" : "transform 0.22s ease",
+            }
+      }
     >
       {stage !== "leaf" ? (
         <form className={readerStyles.jumpForm} onSubmit={onJump}>

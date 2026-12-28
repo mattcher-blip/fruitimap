@@ -212,10 +212,14 @@
 .plateCaption,
 .fallbackLabel {
   margin: 0;
+  max-width: 100%;
+  width: 100%;
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--leaf-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .plateCaption {
@@ -224,6 +228,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem 0.55rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .plateReview {

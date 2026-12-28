@@ -20,6 +20,12 @@ import {
 } from "@/lib/catalog/client";
 import { type FoodScope } from "@/lib/catalog/scope";
 import { bookCopy, fillBookCopy, formatBookCount } from "@/lib/book-copy";
+import {
+  dampedDragX,
+  isHorizontalLock,
+  isHorizontalSwipe,
+  isVerticalGesture,
+} from "./page-swipe";
 import type {
   BookLeafMeta,
   GenusOutlookPayload,
@@ -206,6 +212,9 @@ export function BookReader({
   const axisLock = useRef<"x" | "y" | null>(null);
   const dragXRef = useRef(0);
   const dragYRef = useRef(0);
+  const lastMoveX = useRef(0);
+  const lastMoveT = useRef(0);
+  const velocityX = useRef(0);
   const ssrLeafId = useRef(startLeaf.id);
   const currentIdRef = useRef(startLeaf.id);
   const streamRef = useRef<BookStreamState>(streamWithLanguage(initialLanguage));
@@ -220,6 +229,7 @@ export function BookReader({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const [stream, setStream] = useState<BookStreamState>(() =>
     streamWithLanguage(initialLanguage),
   );
@@ -620,6 +630,8 @@ export function BookReader({
     axisLock.current = null;
     dragXRef.current = 0;
     dragYRef.current = 0;
+    velocityX.current = 0;
+    setDragging(false);
     setDragX(0);
   }
 
@@ -631,6 +643,11 @@ export function BookReader({
     axisLock.current = null;
     dragXRef.current = 0;
     dragYRef.current = 0;
+    lastMoveX.current = event.clientX;
+    lastMoveT.current = event.timeStamp;
+    velocityX.current = 0;
+    setDragging(false);
+    setDragX(0);
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -639,16 +656,29 @@ export function BookReader({
     const dy = event.clientY - startY.current;
     dragYRef.current = dy;
     if (!axisLock.current) {
-      if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
-      axisLock.current = Math.abs(dx) > Math.abs(dy) * 1.35 ? "x" : "y";
-      if (axisLock.current === "x") {
-        event.currentTarget.setPointerCapture(event.pointerId);
+      if (isVerticalGesture(dx, dy)) {
+        axisLock.current = "y";
+        setDragging(false);
+        setDragX(0);
+        return;
       }
+      if (!isHorizontalLock(dx, dy)) return;
+      axisLock.current = "x";
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture can fail for synthetic or already-released pointers.
+      }
+      setDragging(true);
     }
     if (axisLock.current !== "x") return;
     event.preventDefault();
+    const dt = Math.max(1, event.timeStamp - lastMoveT.current);
+    velocityX.current = (event.clientX - lastMoveX.current) / dt;
+    lastMoveX.current = event.clientX;
+    lastMoveT.current = event.timeStamp;
     dragXRef.current = dx;
-    setDragX(dx);
+    setDragX(dampedDragX(dx));
   }
 
   function onPointerUp() {
@@ -656,15 +686,17 @@ export function BookReader({
     const dx = dragXRef.current;
     const dy = dragYRef.current;
     const swiped =
-      Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.35;
+      axisLock.current === "x" && isHorizontalSwipe(dx, dy, velocityX.current);
     startX.current = null;
     startY.current = null;
     axisLock.current = null;
     dragXRef.current = 0;
     dragYRef.current = 0;
+    velocityX.current = 0;
+    setDragging(false);
     if (swiped && dx > 0) goPrev();
     else if (swiped && dx < 0) goNext();
-    else setDragX(0);
+    setDragX(0);
   }
 
   function showOnMap() {
@@ -900,7 +932,7 @@ export function BookReader({
             onPointerCancel={resetSwipe}
           >
             <div
-              className={styles.track}
+              className={dragging ? `${styles.track} ${styles.trackDragging}` : styles.track}
               data-spread={next ? "true" : "false"}
               style={{ transform: `translateX(${dragX}px)` }}
             >

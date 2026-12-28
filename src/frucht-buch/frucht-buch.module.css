@@ -58,9 +58,12 @@
 
 .cardCredit {
   margin: 0;
+  max-width: 100%;
   font-size: 0.64rem;
   line-height: 1.3;
   color: var(--ink-muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 520px) {

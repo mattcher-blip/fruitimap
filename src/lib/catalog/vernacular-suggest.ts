@@ -22,6 +22,7 @@ type RankedHit = VernacularSuggestHit & {
 type SpeciesMeta = {
   scientific_name: string;
   genus: string;
+  family: string;
 };
 
 function emptyResult(query: string, limit: number): VernacularSuggestResult {
@@ -42,6 +43,16 @@ function nestedGenus(value: unknown): string {
   const genus = Array.isArray(value) ? value[0] : value;
   return (genus as { scientific_name?: string } | null)?.scientific_name ?? "";
 }
+
+function nestedFamily(value: unknown): string {
+  const genus = Array.isArray(value) ? value[0] : value;
+  const families = (genus as { families?: unknown } | null)?.families;
+  const family = Array.isArray(families) ? families[0] : families;
+  return (family as { scientific_name?: string } | null)?.scientific_name ?? "";
+}
+
+const SPECIES_META_SELECT =
+  "id, scientific_name, genera!inner(scientific_name, families!inner(scientific_name))";
 
 function betterHit(next: RankedHit, previous: RankedHit): boolean {
   if (next.rank !== previous.rank) return next.rank < previous.rank;
@@ -96,12 +107,30 @@ async function attachPhotos(
       if (best?.url) bySpecies.set(speciesId, String(best.url));
     }
   }
+  const familyBySpecies = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
+    const chunk = ids.slice(i, i + ID_IN_CHUNK);
+    const { data, error } = await sb
+      .from("species")
+      .select("id, genera!inner(families!inner(scientific_name))")
+      .in("id", chunk)
+      .eq("is_accepted", true);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
+      const family = nestedFamily(row.genera);
+      if (family) familyBySpecies.set(row.id as string, family);
+    }
+  }
   return hits.map((hit) => ({
     ...hit,
     photoUrl:
       hit.kind === "genus"
         ? hit.photoUrl
         : fruitMediaDisplayUrl(bySpecies.get(hit.species_id) ?? hit.photoUrl, "thumb"),
+    family:
+      hit.kind === "genus"
+        ? hit.family ?? null
+        : familyBySpecies.get(hit.species_id) ?? hit.family ?? null,
   }));
 }
 
@@ -115,7 +144,7 @@ async function loadSpeciesMeta(
     const chunk = unique.slice(i, i + ID_IN_CHUNK);
     const { data, error } = await sb
       .from("species")
-      .select("id, scientific_name, genera!inner(scientific_name)")
+      .select(SPECIES_META_SELECT)
       .in("id", chunk)
       .eq("is_accepted", true);
     if (error) throw new Error(error.message);
@@ -123,6 +152,7 @@ async function loadSpeciesMeta(
       meta.set(row.id as string, {
         scientific_name: String(row.scientific_name ?? ""),
         genus: nestedGenus(row.genera),
+        family: nestedFamily(row.genera),
       });
     }
   }
@@ -385,17 +415,36 @@ async function suggestRanked(
     }
   }
 
-  const items = [...genusHits, ...ranked.values()]
+  const rankedHits = [...genusHits, ...ranked.values()].sort((a, b) => {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    if (a.kind !== b.kind) return a.kind === "genus" ? -1 : 1;
+    if (a.trgm !== b.trgm) return b.trgm - a.trgm;
+    return a.scientific_name.localeCompare(b.scientific_name, "en");
+  });
+
+  const pool = rankedHits.slice(0, Math.max(limit * 3, 24));
+  const withPhotos = await attachPhotos(
+    sb,
+    pool.map(({ rank: _rank, trgm: _trgm, ...hit }) => hit),
+  );
+
+  return withPhotos
+    .map((hit, index) => ({
+      ...hit,
+      rank: pool[index]?.rank ?? 9,
+      trgm: pool[index]?.trgm ?? 0,
+    }))
     .sort((a, b) => {
       if (a.rank !== b.rank) return a.rank - b.rank;
       if (a.kind !== b.kind) return a.kind === "genus" ? -1 : 1;
+      const aPhoto = Boolean(a.photoUrl);
+      const bPhoto = Boolean(b.photoUrl);
+      if (aPhoto !== bPhoto) return aPhoto ? -1 : 1;
       if (a.trgm !== b.trgm) return b.trgm - a.trgm;
       return a.scientific_name.localeCompare(b.scientific_name, "en");
     })
     .slice(0, limit)
     .map(({ rank: _rank, trgm: _trgm, ...hit }) => hit);
-
-  return attachPhotos(sb, items);
 }
 
 export async function suggestVernacularNames(

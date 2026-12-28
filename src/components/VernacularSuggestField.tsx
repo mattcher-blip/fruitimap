@@ -25,6 +25,48 @@ function languageBadge(code: string): string {
   return (canonical || "?").toUpperCase();
 }
 
+function hashHue(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 33 + seed.charCodeAt(i)) >>> 0;
+  }
+  return hash % 360;
+}
+
+function SuggestThumbFallback({
+  family,
+  genus,
+}: {
+  family?: string | null;
+  genus: string;
+}) {
+  const hue = hashHue(family || genus || "fruit");
+  return (
+    <span
+      className={styles.thumbFallback}
+      style={{
+        ["--thumb-plate" as string]: `hsl(${hue} 38% 90%)`,
+        ["--thumb-fruit" as string]: `hsl(${hue} 48% 78%)`,
+        ["--thumb-stroke" as string]: `hsl(${hue} 42% 36%)`,
+        ["--thumb-leaf" as string]: `hsl(${(hue + 78) % 360} 28% 42%)`,
+      }}
+      aria-hidden
+    >
+      <svg viewBox="0 0 160 160" className={styles.thumbArt}>
+        <path
+          className={styles.thumbFruit}
+          d="M80 28c18 22 34 34 34 58 0 22-15 38-34 38S46 108 46 86c0-24 16-36 34-58Z"
+        />
+        <path className={styles.thumbVein} d="M80 42c0 28 0 52 0 78" />
+        <path
+          className={styles.thumbLeaf}
+          d="M80 28c8-10 18-14 28-12-8 8-12 16-12 24"
+        />
+      </svg>
+    </span>
+  );
+}
+
 export function VernacularSuggestField({
   value,
   onChange,
@@ -180,7 +222,7 @@ export function VernacularSuggestField({
                     decoding="async"
                   />
                 ) : (
-                  <span className={styles.thumbEmpty} aria-hidden />
+                  <SuggestThumbFallback family={hit.family} genus={hit.genus} />
                 )}
                 <span className={styles.meta}>
                   <span className={styles.vernacularRow}>
