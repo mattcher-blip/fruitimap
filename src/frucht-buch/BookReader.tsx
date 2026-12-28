@@ -35,6 +35,7 @@ import {
   isGenusOutlookId,
   leafIdFromPath,
 } from "@/lib/book-pages";
+import { parseBookLanguage } from "@/lib/book-sort";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
@@ -81,9 +82,17 @@ type BookReaderProps = {
   initialData?: SpeciesSteckbrief;
   initialOutlook?: GenusOutlookPayload;
   initialMeta: BookLeafMeta;
+  initialLanguage?: string;
   onLeaveToFront?: () => void;
   onPageChange?: (pageNumber: number) => void;
 };
+
+function streamWithLanguage(language?: string): BookStreamState {
+  return {
+    ...emptyBookStreamState(),
+    language: parseBookLanguage(language),
+  };
+}
 
 function effectiveSearchOf(
   state: BookStreamState,
@@ -130,6 +139,10 @@ function leafLabel(bundle: LeafBundle): string {
     : bundle.outlook.title;
 }
 
+function leafCacheKey(leafId: string, language: string): string {
+  return `${parseBookLanguage(language)}:${leafId}`;
+}
+
 function BookLeafView({
   bundle,
   interactive,
@@ -155,6 +168,7 @@ function BookLeafView({
         interactive={interactive}
         onPrev={onPrev}
         onNext={onNext}
+        language={language}
       />
     );
   }
@@ -176,6 +190,7 @@ export function BookReader({
   initialData,
   initialOutlook,
   initialMeta,
+  initialLanguage,
   onLeaveToFront,
   onPageChange,
 }: BookReaderProps) {
@@ -189,7 +204,7 @@ export function BookReader({
   const dragXRef = useRef(0);
   const ssrLeafId = useRef(startLeaf.id);
   const currentIdRef = useRef(startLeaf.id);
-  const streamRef = useRef<BookStreamState>(emptyBookStreamState());
+  const streamRef = useRef<BookStreamState>(streamWithLanguage(initialLanguage));
   const streamReadyRef = useRef(false);
   const effectiveSearchRef = useRef<SearchState>(emptySearchState());
   const showLeafRef = useRef<(leafId: string) => Promise<void>>(async () => undefined);
@@ -200,7 +215,9 @@ export function BookReader({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragX, setDragX] = useState(0);
-  const [stream, setStream] = useState<BookStreamState>(emptyBookStreamState());
+  const [stream, setStream] = useState<BookStreamState>(() =>
+    streamWithLanguage(initialLanguage),
+  );
   const [streamReady, setStreamReady] = useState(false);
   const [coverage, setCoverage] = useState<TraitCoverage | null>(null);
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
@@ -211,21 +228,24 @@ export function BookReader({
   const [theme, setTheme] = useState<BookTheme>("light");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const remember = useCallback((bundle: LeafBundle) => {
-    cache.current.set(bundle.id, bundle);
+  const remember = useCallback((bundle: LeafBundle, language: string) => {
+    cache.current.set(leafCacheKey(bundle.id, language), bundle);
   }, []);
 
   const loadLeaf = useCallback(
     async (leafId: string): Promise<LeafBundle> => {
-      const hit = cache.current.get(leafId);
       const streamState = streamRef.current;
+      const language = streamReadyRef.current
+        ? streamState.language
+        : readAppLocale();
+      const hit = cache.current.get(leafCacheKey(leafId, language));
       const search = effectiveSearchRef.current;
       const metaRequest = {
         speciesId: leafId,
         scope: streamState.scope,
         search,
         sort: streamState.sort,
-        language: streamState.language,
+        language,
       };
 
       if (isGenusOutlookId(leafId)) {
@@ -239,21 +259,21 @@ export function BookReader({
           outlook: meta.outlook,
           meta,
         };
-        remember(bundle);
+        remember(bundle, language);
         return bundle;
       }
 
       if (hit && hit.kind === "species" && streamReadyRef.current) {
         const meta = await fetchBookMeta(metaRequest);
         const bundle: SpeciesLeaf = { kind: "species", id: leafId, data: hit.data, meta };
-        remember(bundle);
+        remember(bundle, language);
         return bundle;
       }
       const [result, meta] = await Promise.all([
         hit && hit.kind === "species"
           ? Promise.resolve({ data: hit.data, meta: hit.meta })
           : fetchSteckbrief(leafId, {
-              locale: streamState.language,
+              locale: language,
               includeMeta: !streamReadyRef.current,
             }),
         streamReadyRef.current
@@ -272,7 +292,7 @@ export function BookReader({
             nextId: null,
           },
       };
-      remember(bundle);
+      remember(bundle, language);
       return bundle;
     },
     [remember],
@@ -292,7 +312,9 @@ export function BookReader({
         setJump(String(Math.max(bundle.meta.pageNumber, 1)));
         onPageChange?.(Math.max(bundle.meta.pageNumber, 1));
         setEmptyStream(false);
-        router.replace(bookPageHref(leafId));
+        const href = bookPageHref(leafId, streamRef.current.language);
+        window.history.replaceState(window.history.state, "", href);
+        router.replace(href, { scroll: false });
         writeLastPage({
           speciesId: leafId,
           scientificName: leafLabel(bundle),
@@ -306,7 +328,7 @@ export function BookReader({
         setDragX(0);
       }
     },
-    [current.id, loadLeaf, onPageChange, session],
+    [current.id, loadLeaf, onPageChange, session?.setActiveSpeciesId],
   );
 
   useEffect(() => {
@@ -325,7 +347,7 @@ export function BookReader({
 
   useEffect(() => {
     const bundle = initialLeaf(initialData, initialOutlook, initialMeta);
-    remember(bundle);
+    remember(bundle, parseBookLanguage(initialLanguage ?? readAppLocale()));
     writeLastPage({
       speciesId: bundle.id,
       scientificName: leafLabel(bundle),
@@ -333,17 +355,17 @@ export function BookReader({
     });
     if (!isGenusOutlookId(bundle.id)) session?.setActiveSpeciesId(bundle.id);
     onPageChange?.(Math.max(initialMeta.pageNumber, 1));
-  }, [initialData, initialOutlook, initialMeta, onPageChange, remember, session]);
+  }, [initialData, initialOutlook, initialLanguage, initialMeta, onPageChange, remember, session?.setActiveSpeciesId]);
 
   useEffect(() => {
     const nextId = initialData?.species.id ?? (initialOutlook ? genusOutlookId(initialOutlook.genus) : "");
-    if (!nextId || ssrLeafId.current === nextId) return;
+    if (!nextId) return;
     ssrLeafId.current = nextId;
     const bundle = initialLeaf(initialData, initialOutlook, initialMeta);
-    remember(bundle);
+    remember(bundle, parseBookLanguage(initialLanguage ?? readAppLocale()));
     setCurrent(bundle);
     setJump(String(initialMeta.pageNumber));
-  }, [initialData, initialOutlook, initialMeta, remember]);
+  }, [initialData, initialLanguage, initialOutlook, initialMeta, remember]);
 
   useEffect(() => {
     setBookmark(readBookmark());
@@ -371,6 +393,8 @@ export function BookReader({
     const stopFilters = subscribeBookFilters(() => setFiltersOpen((open) => !open));
     const stopLocale = subscribeAppLocale((locale) => {
       cache.current.clear();
+      setPrev(null);
+      setNext(null);
       setStream((prev) =>
         prev.language === locale ? prev : { ...prev, language: locale },
       );
@@ -463,17 +487,18 @@ export function BookReader({
     fetchSteckbrief(leafId, { locale: stream.language, includeMeta: false })
       .then((result) => {
         if (cancelled) return;
-        setCurrent((prevLeaf) =>
-          prevLeaf.kind === "species" && prevLeaf.id === leafId
-            ? { ...prevLeaf, data: result.data }
-            : prevLeaf,
-        );
+        setCurrent((prevLeaf) => {
+          if (prevLeaf.kind !== "species" || prevLeaf.id !== leafId) return prevLeaf;
+          const nextLeaf = { ...prevLeaf, data: result.data };
+          remember(nextLeaf, stream.language);
+          return nextLeaf;
+        });
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [stream.language, streamReady]);
+  }, [remember, stream.language, streamReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -488,17 +513,19 @@ export function BookReader({
       setPrev(prevLeaf);
       setNext(nextLeaf);
       const keep = new Set(
-        [current.id, prevId, nextId].filter(Boolean) as string[],
+        [current.id, prevId, nextId]
+          .filter(Boolean)
+          .map((id) => leafCacheKey(id as string, streamRef.current.language)),
       );
       for (const key of cache.current.keys()) {
         if (!keep.has(key)) cache.current.delete(key);
       }
     }
-    if (!emptyStream) void prefetch();
+    if (streamReady && !emptyStream) void prefetch();
     return () => {
       cancelled = true;
     };
-  }, [current, loadLeaf, emptyStream]);
+  }, [current, loadLeaf, emptyStream, streamReady, stream.language]);
 
   useEffect(() => {
     const onPop = () => {

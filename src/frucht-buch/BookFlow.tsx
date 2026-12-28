@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { fetchBookMeta, fetchBookPage, fetchScopeCounts, fetchSteckbrief } from "@/lib/catalog/client";
-import { bookPageHref } from "@/lib/book-pages";
+import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import type { BookLeafMeta, GenusOutlookPayload } from "@/lib/catalog/types";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { useCatalogSession } from "@/components/CatalogSession";
@@ -17,6 +17,10 @@ import {
 import styles from "./book.module.css";
 import readerStyles from "./book-reader.module.css";
 
+function bookPageHrefFront(language: string) {
+  return withBookLanguage("/frucht-buch", language);
+}
+
 const FRONT_PAGES: FrontPage[] = ["widmung", "einleitung", "sprung"];
 
 type BookFlowProps = {
@@ -24,6 +28,7 @@ type BookFlowProps = {
   initialData?: SpeciesSteckbrief;
   initialOutlook?: GenusOutlookPayload;
   initialMeta?: BookLeafMeta;
+  initialLanguage?: string;
 };
 
 type LeafState = {
@@ -37,6 +42,7 @@ export function BookFlow({
   initialData,
   initialOutlook,
   initialMeta,
+  initialLanguage,
 }: BookFlowProps) {
   const router = useRouter();
   const session = useCatalogSession();
@@ -71,6 +77,17 @@ export function BookFlow({
       .catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    if (!initialMeta) return;
+    setLeaf({
+      data: initialData,
+      outlook: initialOutlook,
+      meta: initialMeta,
+    });
+    setStage("leaf");
+    setJump(String(Math.max(initialMeta.pageNumber, 1)));
+  }, [initialData, initialMeta, initialOutlook]);
+
   const openLeaf = useCallback(
     async (speciesId: string) => {
       setPending(true);
@@ -98,7 +115,9 @@ export function BookFlow({
         setStage("leaf");
         setJump(String(Math.max(meta.pageNumber, 1)));
         session.setActiveSpeciesId(speciesId);
-        router.replace(bookPageHref(speciesId));
+        const href = bookPageHref(speciesId, session.stream.language);
+        window.history.replaceState(window.history.state, "", href);
+        router.replace(href, { scroll: false });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Seite konnte nicht geladen werden");
       } finally {
@@ -131,12 +150,12 @@ export function BookFlow({
   function goFront(next: FrontPage) {
     setFrontPage(next);
     setStage(next);
-    router.replace("/frucht-buch");
+    router.replace(bookPageHrefFront(session.stream.language));
   }
 
   function goCover() {
     setStage("cover");
-    router.replace("/frucht-buch");
+    router.replace(bookPageHrefFront(session.stream.language));
   }
 
   function goNextFromFront() {
@@ -254,7 +273,9 @@ export function BookFlow({
             speciesCount={speciesCount}
             samplePending={pending}
             onOpen={() => goFront("widmung")}
-            onSearch={() => router.push("/frucht-buch?inhalt=1")}
+            onSearch={() =>
+              router.push(withBookLanguage("/frucht-buch?inhalt=1", session.stream.language))
+            }
             onOpenSample={() => {
               void openLeafByName();
             }}
@@ -278,7 +299,9 @@ export function BookFlow({
             onSortChange={(sort) =>
               session.setStream((prev) => ({ ...prev, sort }))
             }
-            onOpenCatalog={() => router.push("/frucht-buch?inhalt=1")}
+            onOpenCatalog={() =>
+              router.push(withBookLanguage("/frucht-buch?inhalt=1", session.stream.language))
+            }
             onOpenSample={() => {
               void openLeafByName();
             }}
@@ -294,6 +317,7 @@ export function BookFlow({
           initialData={leaf.data}
           initialOutlook={leaf.outlook}
           initialMeta={leaf.meta}
+          initialLanguage={initialLanguage ?? session.stream.language}
           onLeaveToFront={() => goFront("sprung")}
           onPageChange={handlePageChange}
         />

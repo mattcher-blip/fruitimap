@@ -89,6 +89,20 @@
   color: #fff;
 }
 
+:global(html[lang="ja"]) .coverBrand,
+:global(html[lang="ja"]) .coverMeta,
+:global(html[lang="ja"]) .kicker,
+:global(html[lang="ja"]) .pageKicker {
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+:global(html[lang="ja"]) .title,
+:global(html[lang="ja"]) .pageTitle {
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
 .coverMeta {
   margin: 0;
   font-size: 0.72rem;

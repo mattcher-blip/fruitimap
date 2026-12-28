@@ -13,7 +13,8 @@
   width: min(100%, 44rem);
   margin: 0.35rem auto 1.25rem;
   padding: 1.2rem 1.35rem 1.15rem 1.45rem;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: visible;
   border: 1px solid var(--leaf-line);
   border-radius: 0.85rem;
   background:
@@ -136,4 +137,26 @@
 
 .pageLinkMuted {
   color: var(--leaf-muted);
+}
+
+:global(html[lang="ja"]) .leaf,
+:global(html[lang="ja"]) .pageKicker,
+:global(html[lang="ja"]) .kicker,
+:global(html[lang="ja"]) .title,
+:global(html[lang="ja"]) .lead,
+:global(html[lang="ja"]) .note,
+:global(html[lang="ja"]) .missingTitle {
+  font-family: var(--font-jp), var(--font-body), "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+
+:global(html[lang="ja"]) .pageKicker,
+:global(html[lang="ja"]) .kicker,
+:global(html[lang="ja"]) .missingTitle {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+:global(html[lang="ja"]) .title {
+  letter-spacing: 0;
+  line-height: 1.3;
 }

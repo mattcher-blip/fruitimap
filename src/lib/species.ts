@@ -108,6 +108,9 @@ export type SpeciesProfile = {
   best_use?: string | null;
   prep_tip?: string | null;
   flavor_notes?: string | null;
+  pairings_notes?: string | null;
+  pollination_notes?: string | null;
+  care_notes?: string | null;
 };
 
 export type SpeciesMedia = {

@@ -57,6 +57,23 @@ export function pickVernacularName(
   return pickLocalizedName(names, parseBookLanguage(language));
 }
 
+/** Namen der aktiven Sprache, sonst Englisch, sonst Deutsch. */
+export function vernacularNamesForFallback<
+  T extends { name: string; language_code?: string | null },
+>(names: T[], language = DEFAULT_BOOK_LANGUAGE): T[] {
+  const lang = parseBookLanguage(language);
+  const order = [lang, lang === "en" ? "" : "en", lang === "de" ? "" : "de"].filter(Boolean);
+  for (const locale of order) {
+    const matched = names.filter((item) => {
+      const code = (item.language_code ?? "").trim().toLowerCase();
+      if (!code) return locale === lang;
+      return code === locale || code.startsWith(`${locale}-`) || code.startsWith(`${locale}_`);
+    });
+    if (matched.length) return matched;
+  }
+  return names.filter((item) => item.name.trim());
+}
+
 function compareText(a: string, b: string): number {
   return a.localeCompare(b, "de", { sensitivity: "base" });
 }

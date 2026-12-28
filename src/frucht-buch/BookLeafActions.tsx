@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FruitModal } from "@/components/FruitModal";
 import { listWishlist } from "@/lib/wishlist";
+import { bookPageHref } from "@/lib/book-pages";
+import { useAppLocale } from "@/lib/use-app-locale";
 import {
   clearBookmark,
   readBookmark,
@@ -26,6 +28,7 @@ export function BookLeafActions({
 }: BookLeafActionsProps) {
   const router = useRouter();
   const readerNav = useBookReaderNav();
+  const language = useAppLocale();
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
   const [onWishlist, setOnWishlist] = useState(false);
   const [wishOpen, setWishOpen] = useState(false);
@@ -72,7 +75,7 @@ export function BookLeafActions({
         onClick={() => {
           if (!bookmark) return;
           if (readerNav) readerNav.jumpToSpecies(bookmark.speciesId);
-          else router.push(`/frucht-buch/${bookmark.speciesId}`);
+          else router.push(bookPageHref(bookmark.speciesId, language));
         }}
       >
         Zum Lesezeichen springen

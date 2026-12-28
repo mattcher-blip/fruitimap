@@ -174,17 +174,21 @@
   border-color: rgba(240, 180, 41, 0.45);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .inner {
     padding: 0.5rem 0.7rem;
   }
 
   .brandRow {
+    flex-wrap: wrap;
     gap: 0.4rem 0.45rem;
   }
 
   .search {
+    order: 8;
+    flex: 1 1 100%;
     max-width: none;
+    min-width: 0;
   }
 
   .brandText {
@@ -198,8 +202,18 @@
 
   .localeSelect {
     height: 2rem;
-    max-width: 7.2rem;
-    padding: 0 0.35rem;
+    max-width: 9.4rem;
+    padding: 0 0.4rem;
     font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .brandText {
+    display: none;
+  }
+
+  .scanLink {
+    padding: 0 0.55rem;
   }
 }

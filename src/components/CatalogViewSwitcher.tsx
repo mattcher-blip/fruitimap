@@ -9,6 +9,7 @@ import {
   catalogViewHref,
 } from "@/lib/catalog-view";
 import { useCatalogSession } from "./CatalogSession";
+import { useAppLocale } from "@/lib/use-app-locale";
 import styles from "./CatalogViewSwitcher.module.css";
 
 function ViewIcon({ id }: { id: (typeof CATALOG_VIEWS)[number] }) {
@@ -65,6 +66,7 @@ function ViewIcon({ id }: { id: (typeof CATALOG_VIEWS)[number] }) {
 export function CatalogViewSwitcher() {
   const pathname = usePathname();
   const { activeSpeciesId } = useCatalogSession();
+  const language = useAppLocale();
   const current = catalogViewFromPath(pathname);
 
   return (
@@ -76,7 +78,7 @@ export function CatalogViewSwitcher() {
             return (
               <Link
                 key={view}
-                href={catalogViewHref(view, activeSpeciesId)}
+                href={catalogViewHref(view, activeSpeciesId, language)}
                 className={`${styles.tab} ${active ? styles.tabActive : ""}`}
                 aria-current={active ? "page" : undefined}
               >

@@ -43,13 +43,22 @@ export function catalogViewFromPath(pathname: string): CatalogView | null {
 export function catalogViewHref(
   view: CatalogView,
   speciesId?: string | null,
+  language?: string | null,
 ): string {
   const base = CATALOG_VIEW_HREF[view];
+  const params = new URLSearchParams();
   if (view === "book") {
-    return speciesId ? `/frucht-buch/${encodeURIComponent(speciesId)}` : "/frucht-buch";
+    const path = speciesId
+      ? `/frucht-buch/${encodeURIComponent(speciesId)}`
+      : "/frucht-buch";
+    if (language) params.set("lang", language);
+    const qs = params.toString();
+    return qs ? `${path}?${qs}` : path;
   }
-  if (!speciesId) return base;
-  return `${base}?species=${encodeURIComponent(speciesId)}`;
+  if (speciesId) params.set("species", speciesId);
+  if (language) params.set("lang", language);
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
 }
 
 export function isCatalogChromePath(pathname: string): boolean {

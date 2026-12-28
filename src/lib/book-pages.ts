@@ -1,5 +1,7 @@
 /** Seiten-IDs und URLs im Frucht-Buch, inklusive Gattungs-Ausblick. */
 
+import { parseBookLanguage } from "@/lib/book-sort";
+
 export const GENUS_OUTLOOK_PREFIX = "gattung:";
 
 export function genusOutlookId(genus: string): string {
@@ -16,11 +18,30 @@ export function genusFromOutlookId(id: string): string {
     : id;
 }
 
-export function bookPageHref(id: string): string {
-  if (isGenusOutlookId(id)) {
-    return `/frucht-buch/gattung/${encodeURIComponent(genusFromOutlookId(id))}`;
-  }
-  return `/frucht-buch/${encodeURIComponent(id)}`;
+export function withBookLanguage(
+  href: string,
+  language?: string | null,
+): string {
+  if (!language) return href;
+  const locale = parseBookLanguage(language);
+  const hashIndex = href.indexOf("#");
+  const hash = hashIndex >= 0 ? href.slice(hashIndex) : "";
+  const withoutHash = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+  const queryIndex = withoutHash.indexOf("?");
+  const path = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
+  const params = new URLSearchParams(
+    queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : "",
+  );
+  params.set("lang", locale);
+  const qs = params.toString();
+  return `${path}${qs ? `?${qs}` : ""}${hash}`;
+}
+
+export function bookPageHref(id: string, language?: string | null): string {
+  const path = isGenusOutlookId(id)
+    ? `/frucht-buch/gattung/${encodeURIComponent(genusFromOutlookId(id))}`
+    : `/frucht-buch/${encodeURIComponent(id)}`;
+  return withBookLanguage(path, language);
 }
 
 export function leafIdFromPath(pathname: string): string | null {

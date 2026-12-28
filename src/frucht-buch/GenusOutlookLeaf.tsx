@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { formatCount } from "@/lib/catalog/scope";
 import type { BookLeafMeta, GenusOutlookPayload } from "@/lib/catalog/types";
-import { bookPageHref } from "@/lib/book-pages";
+import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import styles from "./GenusOutlookLeaf.module.css";
 
 type GenusOutlookLeafProps = {
@@ -12,6 +12,7 @@ type GenusOutlookLeafProps = {
   interactive?: boolean;
   onPrev?: () => void;
   onNext?: () => void;
+  language?: string;
 };
 
 export function GenusOutlookLeaf({
@@ -20,6 +21,7 @@ export function GenusOutlookLeaf({
   interactive = true,
   onPrev,
   onNext,
+  language,
 }: GenusOutlookLeafProps) {
   const missingShown = outlook.missingSpecies.length;
   const remaining = Math.max(outlook.acceptedCountKew - outlook.presentCount, 0);
@@ -72,14 +74,14 @@ export function GenusOutlookLeaf({
               Vorige Seite
             </button>
           ) : (
-            <Link href={bookPageHref(meta.prevId)} className={styles.pageLink}>
+            <Link href={bookPageHref(meta.prevId, language)} className={styles.pageLink}>
               Vorige Seite
             </Link>
           )
         ) : (
           <span className={styles.pageLinkMuted}>Anfang</span>
         )}
-        <Link href="/frucht-buch?inhalt=1" className={styles.pageLink}>
+        <Link href={withBookLanguage("/frucht-buch?inhalt=1", language)} className={styles.pageLink}>
           Inhalt
         </Link>
         {meta.nextId ? (
@@ -88,7 +90,7 @@ export function GenusOutlookLeaf({
               Nächste Seite
             </button>
           ) : (
-            <Link href={bookPageHref(meta.nextId)} className={styles.pageLink}>
+            <Link href={bookPageHref(meta.nextId, language)} className={styles.pageLink}>
               Nächste Seite
             </Link>
           )

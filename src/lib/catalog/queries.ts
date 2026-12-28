@@ -130,6 +130,11 @@ type ProfileJoinRow = {
   plant_height_m_min?: number | null;
   plant_height_m_max?: number | null;
   related_species_ids?: string[] | null;
+  pairings_notes?: string | null;
+  pollination_notes?: string | null;
+  care_notes?: string | null;
+  years_to_fruit?: number | null;
+  self_fertile?: boolean | null;
   data_tier?: number | null;
   review_status?: string | null;
   fresh_rating?: number | null;
@@ -195,6 +200,11 @@ const PROFILE_SELECT = `
   plant_height_m_min,
   plant_height_m_max,
   related_species_ids,
+  pairings_notes,
+  pollination_notes,
+  care_notes,
+  years_to_fruit,
+  self_fertile,
   data_tier,
   review_status,
   species!inner (
@@ -250,6 +260,14 @@ const PROFILE_SELECT_CORE_BASE = PROFILE_SELECT_CORE.replace(
 let tierColumnsAvailable: boolean | null = null;
 let mediaEmbedAvailable: boolean | null = null;
 let enrichmentColumnsAvailable: boolean | null = null;
+let cultureColumnsAvailable: boolean | null = null;
+
+const CULTURE_SELECT_LINES = `  pairings_notes,
+  pollination_notes,
+  care_notes,
+  years_to_fruit,
+  self_fertile,
+`;
 
 const ID_IN_CHUNK = 50;
 
@@ -488,7 +506,11 @@ function toListItem(
   };
 }
 
-function demoToListItem(item: SpeciesSteckbrief, search: SearchState): SpeciesListItem {
+function demoToListItem(
+  item: SpeciesSteckbrief,
+  search: SearchState,
+  language = DEFAULT_BOOK_LANGUAGE,
+): SpeciesListItem {
   const plate = plateFields(item.media);
   return {
     id: item.species.id,
@@ -510,7 +532,7 @@ function demoToListItem(item: SpeciesSteckbrief, search: SearchState): SpeciesLi
     photoLicense: plate.photoLicense,
     photoAttribution: plate.photoAttribution,
     photoNeedsReview: plate.photoNeedsReview,
-    vernacularName: pickVernacularName(item.vernacular_names) || null,
+    vernacularName: pickVernacularName(item.vernacular_names, language) || null,
     tastes: item.profile.tastes,
     missingTraits: missingTraits(item.profile, plate.hasPhoto),
     matchKind: matchKindFor(search, item.profile, plate.hasPhoto),
@@ -969,15 +991,23 @@ const CARD_SELECT_CORE_BASE = CARD_SELECT_CORE.replace(
   "",
 );
 
+function withoutCultureColumns(select: string): string {
+  return cultureColumnsAvailable === false
+    ? select.replace(CULTURE_SELECT_LINES, "")
+    : select;
+}
+
 function profileSelect(photoJoin: boolean): string {
   const withMedia = mediaEmbedAvailable !== false;
-  const base = withMedia
-    ? tierColumnsAvailable === false
-      ? PROFILE_SELECT_BASE
-      : PROFILE_SELECT
-    : tierColumnsAvailable === false
-      ? PROFILE_SELECT_CORE_BASE
-      : PROFILE_SELECT_CORE;
+  const base = withoutCultureColumns(
+    withMedia
+      ? tierColumnsAvailable === false
+        ? PROFILE_SELECT_BASE
+        : PROFILE_SELECT
+      : tierColumnsAvailable === false
+        ? PROFILE_SELECT_CORE_BASE
+        : PROFILE_SELECT_CORE,
+  );
   if (!photoJoin) return base;
   if (withMedia) {
     return base.replace("    species_media (", "    species_media!inner (");
@@ -1023,6 +1053,41 @@ function isMissingMediaEmbed(message: string | undefined): boolean {
 function isMissingTierColumn(message: string | undefined): boolean {
   if (!message) return false;
   return /data_tier|review_status/i.test(message);
+}
+
+function isMissingCultureColumn(message: string | undefined): boolean {
+  if (!message) return false;
+  return /pairings_notes|pollination_notes|care_notes|years_to_fruit|self_fertile/i.test(
+    message,
+  );
+}
+
+function vernacularFallbackLocales(language: string): string[] {
+  const locales = [parseBookLanguage(language)];
+  if (!locales.includes("en")) locales.push("en");
+  if (!locales.includes("de")) locales.push("de");
+  return locales;
+}
+
+function vernacularFallbackCodes(language: string): Set<string> {
+  return new Set(
+    vernacularFallbackLocales(language).flatMap((locale) => languageCodesForLocale(locale)),
+  );
+}
+
+function keepVernacularForFallback(
+  languageCode: string | null | undefined,
+  language: string,
+): boolean {
+  const code = (languageCode ?? "").trim().toLowerCase();
+  if (!code) return true;
+  const allowed = vernacularFallbackCodes(language);
+  const mapped = resolveSearchLocale(code);
+  return (
+    allowed.has(code) ||
+    allowed.has(code.slice(0, 2)) ||
+    (mapped != null && vernacularFallbackLocales(language).includes(mapped))
+  );
 }
 
 async function speciesIdsWithPhoto(
@@ -1080,7 +1145,7 @@ async function vernacularIndexForLocale(
   if (cached && Date.now() - cached.at < VERNACULAR_INDEX_CACHE_MS) {
     return cached.names;
   }
-  const codes = languageCodesForLocale(language);
+  const codes = [...vernacularFallbackCodes(language)];
   const rows = await fetchAllRows<{
     species_id: string;
     name: string;
@@ -1125,7 +1190,6 @@ async function vernacularNamesForSpecies(
   const names = new Map<string, string>();
   if (ids.length === 0) return names;
   const language = parseBookLanguage(locale);
-  const codes = languageCodesForLocale(language);
   const grouped = new Map<
     string,
     { name: string; language_code?: string | null; is_preferred?: boolean | null }[]
@@ -1137,11 +1201,8 @@ async function vernacularNamesForSpecies(
       .select("species_id, name, language_code, is_preferred")
       .in("species_id", chunk);
     if (error) throw new Error(`Trivialnamen-Laden fehlgeschlagen: ${error.message}`);
-    const allowed = new Set(codes);
     for (const row of data ?? []) {
-      const code = ((row.language_code as string | null) ?? "").trim().toLowerCase();
-      const mapped = resolveSearchLocale(code);
-      if (code && mapped !== language && !allowed.has(code) && !allowed.has(code.slice(0, 2))) {
+      if (!keepVernacularForFallback(row.language_code as string | null, language)) {
         continue;
       }
       const speciesId = row.species_id as string;
@@ -1575,7 +1636,7 @@ export async function searchCatalog(
     const filtered = sortDemoBook(applyDemoFilters(scoped, params.search), "scientific", locale);
     const slice = filtered.slice(offset, offset + pageSize);
     const items = slice.map((item) => {
-      const listed = demoToListItem(item, params.search);
+      const listed = demoToListItem(item, params.search, locale);
       return {
         ...listed,
         vernacularName: pickVernacularName(item.vernacular_names, locale) || null,
@@ -2452,6 +2513,10 @@ export async function getSteckbriefLive(
     const probe = await sb.from("species_profiles").select("fresh_rating").limit(1);
     enrichmentColumnsAvailable = !probe.error;
   }
+  if (cultureColumnsAvailable === null) {
+    const probe = await sb.from("species_profiles").select("pairings_notes").limit(1);
+    cultureColumnsAvailable = !probe.error;
+  }
   const { data: profileRow, error } = await sb
     .from("species_profiles")
     .select(profileSelect(false))
@@ -2461,6 +2526,10 @@ export async function getSteckbriefLive(
   if (error) {
     if (tierColumnsAvailable !== false && isMissingTierColumn(error.message)) {
       tierColumnsAvailable = false;
+      return getSteckbriefLive(speciesId, sb, language);
+    }
+    if (cultureColumnsAvailable !== false && isMissingCultureColumn(error.message)) {
+      cultureColumnsAvailable = false;
       return getSteckbriefLive(speciesId, sb, language);
     }
     if (mediaEmbedAvailable !== false && isMissingMediaEmbed(error.message)) {
@@ -2536,21 +2605,41 @@ export async function getSteckbriefLive(
       .eq("species_id", speciesId),
   ]);
 
-  let enrichment: {
+  type EnrichmentRow = {
     fresh_rating?: number | null;
     processed_rating?: number | null;
     best_use?: string | null;
     prep_tip?: string | null;
     flavor_notes?: string | null;
-  } | null = null;
-  if (enrichmentColumnsAvailable) {
+    pairings_notes?: string | null;
+    pollination_notes?: string | null;
+    care_notes?: string | null;
+    years_to_fruit?: number | null;
+    self_fertile?: boolean | null;
+  };
+  let enrichment: EnrichmentRow | null = null;
+  if (enrichmentColumnsAvailable || cultureColumnsAvailable) {
+    const extraFields = [
+      enrichmentColumnsAvailable
+        ? "fresh_rating, processed_rating, best_use, prep_tip, flavor_notes"
+        : "",
+      cultureColumnsAvailable
+        ? "pairings_notes, pollination_notes, care_notes, years_to_fruit, self_fertile"
+        : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
     const extra = await sb
       .from("species_profiles")
-      .select("fresh_rating, processed_rating, best_use, prep_tip, flavor_notes")
+      .select(extraFields)
       .eq("species_id", speciesId)
       .maybeSingle();
-    if (extra.error) enrichmentColumnsAvailable = false;
-    else enrichment = extra.data;
+    if (extra.error) {
+      if (enrichmentColumnsAvailable) enrichmentColumnsAvailable = false;
+      if (cultureColumnsAvailable && isMissingCultureColumn(extra.error.message)) {
+        cultureColumnsAvailable = false;
+      }
+    } else enrichment = extra.data as EnrichmentRow;
   }
 
   const regions = (regRes.data ?? []).map((r) => {
@@ -2599,16 +2688,7 @@ export async function getSteckbriefLive(
       name_de: genus.name_de ?? null,
     },
     vernacular_names: (vernRes.data ?? [])
-      .filter((n) => {
-        const code = ((n.language_code as string | null) ?? "").trim().toLowerCase();
-        if (!code) return true;
-        const allowed = new Set(languageCodesForLocale(language));
-        return (
-          allowed.has(code) ||
-          allowed.has(code.slice(0, 2)) ||
-          resolveSearchLocale(code) === language
-        );
-      })
+      .filter((n) => keepVernacularForFallback(n.language_code as string | null, language))
       .map((n) => ({
         id: n.id as string,
         species_id: n.species_id as string,
@@ -2646,11 +2726,16 @@ export async function getSteckbriefLive(
       rarity: row.rarity ?? null,
       unique_feature: row.unique_feature ?? null,
       related_species_ids: row.related_species_ids ?? [],
+      years_to_fruit: row.years_to_fruit ?? enrichment?.years_to_fruit ?? null,
+      self_fertile: row.self_fertile ?? enrichment?.self_fertile ?? null,
       fresh_rating: enrichment?.fresh_rating ?? null,
       processed_rating: enrichment?.processed_rating ?? null,
       best_use: enrichment?.best_use ?? null,
       prep_tip: enrichment?.prep_tip ?? null,
       flavor_notes: enrichment?.flavor_notes ?? null,
+      pairings_notes: row.pairings_notes ?? enrichment?.pairings_notes ?? null,
+      pollination_notes: row.pollination_notes ?? enrichment?.pollination_notes ?? null,
+      care_notes: row.care_notes ?? enrichment?.care_notes ?? null,
       data_tier: resolveDataTier(sp.scientific_name, row.data_tier),
       review_status: resolveReviewStatus(
         {
@@ -2705,25 +2790,21 @@ export async function getSteckbriefLive(
   };
 
   if (language !== "de") {
-    const german = await sb
-      .from("species_profiles")
-      .select(
-        "best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes",
-      )
-      .eq("species_id", speciesId)
-      .maybeSingle();
-    if (!german.error) {
-      const translated = await loadCurrentProfileTranslation(
-        sb,
-        speciesId,
-        language,
-        german.data,
-      );
-      if (translated) {
-        data.profile.best_use = translated.best_use;
-        data.profile.prep_tip = translated.prep_tip;
-        data.profile.flavor_notes = translated.flavor_notes;
-      }
+    const translated = await loadCurrentProfileTranslation(sb, speciesId, language, {
+      best_use: data.profile.best_use ?? undefined,
+      prep_tip: data.profile.prep_tip ?? undefined,
+      flavor_notes: data.profile.flavor_notes ?? undefined,
+      pairings_notes: data.profile.pairings_notes ?? undefined,
+      pollination_notes: data.profile.pollination_notes ?? undefined,
+      care_notes: data.profile.care_notes ?? undefined,
+    });
+    if (translated) {
+      data.profile.best_use = translated.best_use;
+      data.profile.prep_tip = translated.prep_tip;
+      data.profile.flavor_notes = translated.flavor_notes;
+      data.profile.pairings_notes = translated.pairings_notes;
+      data.profile.pollination_notes = translated.pollination_notes;
+      data.profile.care_notes = translated.care_notes;
     }
   }
 
@@ -2734,10 +2815,18 @@ function streamParamsFromLeaf(
   fruitLeaf: boolean,
   stream?: CatalogSearchParams,
 ): CatalogSearchParams {
-  if (stream) return stream;
-  return {
+  const fallback: CatalogSearchParams = {
     scope: fruitLeaf ? "fruits" : "all",
     search: emptySearchState(),
+  };
+  if (!stream) return fallback;
+  return {
+    ...fallback,
+    ...stream,
+    scope: stream.scope ?? fallback.scope,
+    search: stream.search ?? fallback.search,
+    language: stream.language ?? stream.locale ?? fallback.language,
+    locale: stream.locale ?? stream.language ?? fallback.locale,
   };
 }
 
@@ -2815,9 +2904,13 @@ export async function getBookLeafMeta(
   client?: SupabaseClient | null,
   stream?: CatalogSearchParams,
 ): Promise<BookLeafMeta> {
+  const fruitLeaf = hasFruitParts(usedParts);
   const result = await getBookLeafMetaForSearch(
     speciesId,
-    streamParamsFromLeaf(hasFruitParts(usedParts), stream),
+    {
+      ...streamParamsFromLeaf(fruitLeaf, stream),
+      scope: fruitLeaf ? "fruits" : "all",
+    },
     client,
   );
   return {

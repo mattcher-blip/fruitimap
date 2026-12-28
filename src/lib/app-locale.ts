@@ -18,6 +18,7 @@ import {
 export const APP_LOCALE_KEY = "fruitimap.locale";
 export const APP_LOCALE_EVENT = "fruitimap:locale";
 export const APP_LOCALE_PARAM = "lang";
+const APP_LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 function canUseStorage() {
   return typeof window !== "undefined";
@@ -40,6 +41,23 @@ export function localeBadge(value: string | null | undefined): string {
   return canonicalLanguageCode(parseAppLocale(value)).toUpperCase();
 }
 
+function readLocaleCookie(): SearchLocale | null {
+  if (!canUseStorage()) return null;
+  const parts = document.cookie.split(";");
+  for (const part of parts) {
+    const [rawKey, ...rest] = part.trim().split("=");
+    if (rawKey !== APP_LOCALE_KEY) continue;
+    const value = decodeURIComponent(rest.join("="));
+    if (value) return parseAppLocale(value);
+  }
+  return null;
+}
+
+function writeLocaleCookie(locale: SearchLocale) {
+  if (!canUseStorage()) return;
+  document.cookie = `${APP_LOCALE_KEY}=${encodeURIComponent(locale)}; path=/; max-age=${APP_LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
+}
+
 export function readStoredAppLocale(): SearchLocale {
   if (!canUseStorage()) return DEFAULT_BOOK_LANGUAGE;
   try {
@@ -48,6 +66,8 @@ export function readStoredAppLocale(): SearchLocale {
   } catch {
     /* Storage kann blockiert sein */
   }
+  const cookieLocale = readLocaleCookie();
+  if (cookieLocale) return cookieLocale;
   return parseAppLocale(readBookStreamState().language);
 }
 
@@ -77,6 +97,7 @@ export function writeAppLocale(value: string) {
   } catch {
     /* Storage kann blockiert sein */
   }
+  writeLocaleCookie(locale);
   syncBookStreamLanguage(locale);
   applyAppLocale(locale);
   window.dispatchEvent(new CustomEvent<SearchLocale>(APP_LOCALE_EVENT, { detail: locale }));

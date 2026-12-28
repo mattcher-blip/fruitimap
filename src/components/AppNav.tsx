@@ -99,7 +99,9 @@ function HeaderSearch() {
           setValue(hit.scientific_name);
           session?.setActiveSpeciesId(hit.species_id);
           startTransition(() => {
-            router.push(catalogViewHref(session?.view ?? "book", hit.species_id));
+            router.push(
+              catalogViewHref(session?.view ?? "book", hit.species_id, language),
+            );
           });
         }}
       />

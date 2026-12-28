@@ -18,7 +18,12 @@ import {
 import { leafIdFromPath, isGenusOutlookId } from "@/lib/book-pages";
 import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
 import { listWishlist } from "@/lib/wishlist";
-import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
+import {
+  APP_LOCALE_PARAM,
+  parseAppLocale,
+  readAppLocale,
+  subscribeAppLocale,
+} from "@/lib/app-locale";
 import {
   emptyBookStreamState,
   readBookmark,
@@ -87,7 +92,7 @@ export function CatalogSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setActiveSpeciesId = useCallback((speciesId: string | null) => {
-    setActiveSpeciesIdState(speciesId);
+    setActiveSpeciesIdState((prev) => (prev === speciesId ? prev : speciesId));
     writeStoredSpeciesId(speciesId);
   }, []);
 
@@ -127,6 +132,19 @@ export function CatalogSessionProvider({ children }: { children: ReactNode }) {
       (fromPath && !isGenusOutlookId(fromPath) ? fromPath : null);
     if (nextId) setActiveSpeciesId(nextId);
   }, [pathname, searchParams, setActiveSpeciesId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const urlLang = searchParams.get(APP_LOCALE_PARAM);
+    if (!urlLang) return;
+    const locale = parseAppLocale(urlLang);
+    setStreamState((prev) => {
+      if (prev.language === locale) return prev;
+      const next = { ...prev, language: locale };
+      writeBookStreamState(next);
+      return next;
+    });
+  }, [hydrated, searchParams]);
 
   const effectiveSearch = useMemo((): SearchState => {
     let speciesIds: string[] | undefined;

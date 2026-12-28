@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { BookFlow } from "@/frucht-buch/BookFlow";
 import { querySpeciesSteckbrief } from "@/lib/catalog/locale-query";
 import { getBookLeafMeta } from "@/lib/catalog/queries";
-import { parseBookLanguage } from "@/lib/book-sort";
+import { emptySearchState } from "@/lib/filters";
+import { readRequestLocale } from "@/lib/app-locale-server";
 
 type PageProps = {
   params: Promise<{ speciesId: string }>;
@@ -15,11 +16,21 @@ export default async function SpeciesSteckbriefPage({
 }: PageProps) {
   const { speciesId } = await params;
   const query = await searchParams;
-  const locale = parseBookLanguage(query.lang ?? query.locale);
+  const locale = await readRequestLocale(query.lang, query.locale);
   const result = await querySpeciesSteckbrief(speciesId, locale);
   if (!result.data) notFound();
-  const meta = await getBookLeafMeta(speciesId, result.data.profile.used_parts);
+  const meta = await getBookLeafMeta(speciesId, result.data.profile.used_parts, undefined, {
+    scope: "fruits",
+    search: emptySearchState(),
+    language: locale,
+    locale,
+  });
   return (
-    <BookFlow start="leaf" initialData={result.data} initialMeta={meta} />
+    <BookFlow
+      start="leaf"
+      initialData={result.data}
+      initialMeta={meta}
+      initialLanguage={locale}
+    />
   );
 }

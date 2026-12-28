@@ -116,7 +116,7 @@ export function BookFrontMatter({
         sort,
         language,
       });
-      router.push(bookPageHref(result.speciesId));
+      router.push(bookPageHref(result.speciesId, language));
     } catch {
       onOpenCatalog();
     } finally {
@@ -130,7 +130,7 @@ export function BookFrontMatter({
       onJumpToSpecies(bookmark.speciesId);
       return;
     }
-    router.push(bookPageHref(bookmark.speciesId));
+    router.push(bookPageHref(bookmark.speciesId, language));
   }
 
   function jumpToLastRead() {
@@ -139,7 +139,7 @@ export function BookFrontMatter({
       onJumpToSpecies(lastPage.speciesId);
       return;
     }
-    router.push(bookPageHref(lastPage.speciesId));
+    router.push(bookPageHref(lastPage.speciesId, language));
   }
 
   return (

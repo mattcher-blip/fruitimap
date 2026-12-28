@@ -20,8 +20,8 @@ import {
   resolveReviewStatus,
 } from "@/lib/data-tiers";
 import { pickFruitPlate } from "@/lib/fruit-media";
-import { pickVernacularName } from "@/lib/book-sort";
-import { bookPageHref } from "@/lib/book-pages";
+import { pickVernacularName, vernacularNamesForFallback } from "@/lib/book-sort";
+import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
 import { BookLeafActions } from "./BookLeafActions";
@@ -73,7 +73,7 @@ const PART_LABELS: Record<string, string> = {
 };
 
 const WARNING_PATTERN =
-  /giftig|allergen|unverträglich|nicht roh|cyanid|warnhinweis|vorsicht/i;
+  /giftig|toxisch|allergen|unverträglich|nicht roh|nicht verzehren|cyanid|blausäure|warnhinweis|vorsicht|reizend|toxic|poison|cyanide|do not eat|should not be eaten|should not be consumed|not to consume|not edible|caution|warning|tóxic|tòxic|veneno|venen|no comer|precaución|toxique|vénéne|ne pas (?:consommer|manger)|tossic|velen|non mangiare|有毒|猛毒|毒性|青酸|食べない|(?<!無)毒|注意/i;
 
 function filledText(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
@@ -101,15 +101,26 @@ function formatShelfLife(profile: SpeciesSteckbrief["profile"]): string | null {
 
 function warningTexts(data: SpeciesSteckbrief, sampleNote?: string | null): string[] {
   const candidates = [
+    data.profile.flavor_notes,
+    data.profile.best_use,
+    data.profile.prep_tip,
+    data.profile.pairings_notes,
+    data.profile.pollination_notes,
+    data.profile.care_notes,
     data.profile.storage_notes,
     data.profile.unique_feature,
     data.species.description,
     sampleNote,
     ...data.profile.uses,
   ];
+  const seen = new Set<string>();
   return candidates
     .map((value) => filledText(value ?? null))
-    .filter((value): value is string => Boolean(value && WARNING_PATTERN.test(value)));
+    .filter((value): value is string => {
+      if (!value || !WARNING_PATTERN.test(value) || seen.has(value)) return false;
+      seen.add(value);
+      return true;
+    });
 }
 
 function LeafSection({
@@ -159,6 +170,7 @@ export function ArtSteckbrief({
 
   const sample = getSamplePage(species.scientific_name);
   const preferredName = pickVernacularName(vernacular_names, language) || undefined;
+  const displayNames = vernacularNamesForFallback(vernacular_names, language);
 
   const bookPaint = resolveBookPaint({
     sort,
@@ -188,6 +200,9 @@ export function ArtSteckbrief({
   const bestUse = filledText(profile.best_use);
   const prepTip = filledText(profile.prep_tip);
   const flavorNotes = filledText(profile.flavor_notes);
+  const pairingsNotes = filledText(profile.pairings_notes);
+  const pollinationNotes = filledText(profile.pollination_notes);
+  const careNotes = filledText(profile.care_notes);
   const description = filledText(species.description);
   const sampleDescription = filledText(sample?.description);
   const whereToFind = filledText(profile.where_to_find);
@@ -231,13 +246,14 @@ export function ArtSteckbrief({
     )
     .filter(Boolean);
   const showFruit = Boolean(
-    profile.colors.length || fruitSizeDetail || seedInfo || uniqueFeature || shelfLife,
+    profile.colors.length || fruitSizeDetail || seedInfo || shelfLife,
   );
   const showUse = Boolean(usesLabel || usedParts || shelfLife || storageNotes || warnings.length);
-  const showKitchen = Boolean(related.length || recipes.length);
+  const showKitchen = Boolean(pairingsNotes || related.length || recipes.length);
   const showHarvest = Boolean(
     profile.years_to_fruit != null ||
       profile.self_fertile != null ||
+      pollinationNotes ||
       filledText(profile.fruiting_season) ||
       profile.seed_type ||
       germination,
@@ -245,7 +261,7 @@ export function ArtSteckbrief({
   const showCare = true;
   const showBotany = Boolean(
     synonyms.length ||
-      vernacular_names.length ||
+      displayNames.length ||
       description ||
       sampleDescription ||
       family.scientific_name ||
@@ -348,7 +364,6 @@ export function ArtSteckbrief({
           {profile.colors.length > 0 && (
             <Fact label="Schale / Farbe" value={profile.colors.join(", ")} />
           )}
-          <Fact label="Fruchtfleisch" value={uniqueFeature} />
           <Fact label="Kerne / Samen" value={seedInfo} />
           <Fact label="Größe / Maßstab" value={fruitSizeDetail} />
           <Fact label="Haltbarkeit" value={shelfLife} />
@@ -372,10 +387,11 @@ export function ArtSteckbrief({
 
       {showKitchen && (
         <LeafSection title="Kochecke / Culinary Pairings & Aroma-Brücken">
+          <Fact label="Pairings" value={pairingsNotes} />
           {related.map((item) => (
             <p key={item.id} className={styles.proseText}>
               <Link
-                href={`/frucht-buch/${item.id}`}
+                href={bookPageHref(item.id, language)}
                 onClick={(event) => jumpRelated(event, item.id)}
               >
                 {item.scientific_name}
@@ -423,6 +439,7 @@ export function ArtSteckbrief({
               }
             />
           )}
+          <Fact label="Bestäubungshinweis" value={pollinationNotes} />
           <Fact label="Fruchtzeit" value={filledText(profile.fruiting_season)} />
           {profile.seed_type && (
             <Fact
@@ -436,6 +453,7 @@ export function ArtSteckbrief({
 
       {showCare && (
         <LeafSection title="Baum, Pflege & Haltung">
+          <Fact label="Pflege" value={careNotes} />
           <Fact label="Wuchsform" value={growthLabel} />
           <Fact label="Höhe" value={plantHeight} />
           {profile.usda_hardiness_zones.length > 0 && (
@@ -525,10 +543,10 @@ export function ArtSteckbrief({
             <Fact label="Art" value={species.scientific_name} />
             {species.authorship && <Fact label="Autoren" value={species.authorship} />}
             {species.rank && <Fact label="Rang" value={species.rank} />}
-            {vernacular_names.length > 0 && (
+            {displayNames.length > 0 && (
               <Fact
                 label="Namen"
-                value={vernacular_names.map((name) => name.name).join(", ")}
+                value={displayNames.map((name) => name.name).join(", ")}
               />
             )}
             {synonyms.length > 0 && (
@@ -569,7 +587,7 @@ export function ArtSteckbrief({
               Vorige Seite
             </button>
           ) : (
-            <Link href={bookPageHref(meta.prevId)} className={styles.pageLink}>
+            <Link href={bookPageHref(meta.prevId, language)} className={styles.pageLink}>
               Vorige Seite
             </Link>
           )
@@ -582,7 +600,7 @@ export function ArtSteckbrief({
             <span className={styles.pageLinkMuted}>Anfang</span>
           )
         )}
-        <Link href="/frucht-buch?inhalt=1" className={styles.pageLink}>
+        <Link href={withBookLanguage("/frucht-buch?inhalt=1", language)} className={styles.pageLink}>
           Inhalt
         </Link>
         {meta.nextId ? (
@@ -591,7 +609,7 @@ export function ArtSteckbrief({
               Nächste Seite
             </button>
           ) : (
-            <Link href={bookPageHref(meta.nextId)} className={styles.pageLink}>
+            <Link href={bookPageHref(meta.nextId, language)} className={styles.pageLink}>
               Nächste Seite
             </Link>
           )

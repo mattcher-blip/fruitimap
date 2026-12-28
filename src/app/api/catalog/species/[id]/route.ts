@@ -24,7 +24,12 @@ export async function GET(request: Request, context: RouteContext) {
     if (!includeMeta) {
       return NextResponse.json(result);
     }
-    const meta = await getBookLeafMeta(id, result.data.profile.used_parts);
+    const meta = await getBookLeafMeta(id, result.data.profile.used_parts, undefined, {
+      scope: "fruits",
+      search: { query: "", filters: {} },
+      language: locale,
+      locale,
+    });
     return NextResponse.json({ ...result, meta });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unbekannter Fehler";

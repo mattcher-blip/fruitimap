@@ -1,12 +1,13 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   APP_LOCALE_PARAM,
   headerLocaleOrDefault,
   localeBadge,
   readAppLocale,
+  readStoredAppLocale,
   subscribeAppLocale,
   writeAppLocale,
 } from "@/lib/app-locale";
@@ -29,12 +30,9 @@ export function LanguageSwitcher() {
   const searchParams = useSearchParams();
   const [locale, setLocale] = useState<HeaderLocale>("de");
   const [ready, setReady] = useState(false);
+  const pendingLocale = useRef<HeaderLocale | null>(null);
 
   useEffect(() => {
-    const current = headerLocaleOrDefault(readAppLocale());
-    setLocale(current);
-    writeAppLocale(current);
-    setReady(true);
     return subscribeAppLocale((next) => {
       setLocale(headerLocaleOrDefault(next));
     });
@@ -42,22 +40,45 @@ export function LanguageSwitcher() {
 
   useEffect(() => {
     const urlLang = searchParams.get(APP_LOCALE_PARAM);
-    if (!urlLang) return;
-    const next = headerLocaleOrDefault(urlLang);
-    if (next !== locale) {
-      writeAppLocale(next);
-      setLocale(next);
+    if (pendingLocale.current) {
+      if (urlLang && headerLocaleOrDefault(urlLang) === pendingLocale.current) {
+        pendingLocale.current = null;
+      } else {
+        return;
+      }
     }
-  }, [searchParams, locale]);
+
+    if (urlLang) {
+      const next = headerLocaleOrDefault(urlLang);
+      setLocale(next);
+      writeAppLocale(next);
+      setReady(true);
+      return;
+    }
+
+    const next = headerLocaleOrDefault(readStoredAppLocale() || readAppLocale());
+    setLocale(next);
+    writeAppLocale(next);
+    setReady(true);
+    const livePath = window.location.pathname;
+    const params = new URLSearchParams(window.location.search);
+    params.set(APP_LOCALE_PARAM, next);
+    const qs = params.toString();
+    window.history.replaceState(window.history.state, "", qs ? `${livePath}?${qs}` : livePath);
+  }, [pathname, router, searchParams]);
 
   function onChange(nextRaw: string) {
     const next = headerLocaleOrDefault(nextRaw);
+    pendingLocale.current = next;
     setLocale(next);
     writeAppLocale(next);
-    const params = new URLSearchParams(searchParams.toString());
+    const livePath = window.location.pathname;
+    const params = new URLSearchParams(window.location.search);
     params.set(APP_LOCALE_PARAM, next);
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    const href = qs ? `${livePath}?${qs}` : livePath;
+    window.history.replaceState(window.history.state, "", href);
+    router.replace(href, { scroll: false });
   }
 
   return (
