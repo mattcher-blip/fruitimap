@@ -5,39 +5,50 @@
   flex-direction: column;
   flex-shrink: 0;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 0.35rem;
   padding-inline: 0.75rem;
   padding-top: 0.45rem;
   padding-bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
   background: transparent;
   pointer-events: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .chrome {
   width: 100%;
-  max-width: 28rem;
+  max-width: min(28rem, 100%);
+  min-width: 0;
   margin-inline: auto;
-  overflow: visible;
+  overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgba(15, 23, 42, 0.1);
   background: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(12px);
   pointer-events: auto;
+  box-sizing: border-box;
 }
 
 .bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 0.15rem;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 3.7rem;
   padding: 0.3rem;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tab {
   display: flex;
-  flex: 1 1 0;
   min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   flex-direction: column;
   align-items: center;
@@ -47,6 +58,8 @@
   border-radius: 0.75rem;
   color: var(--ink-muted);
   text-decoration: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .tabActive {
@@ -58,11 +71,14 @@
 
 .label {
   max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   text-align: center;
   line-height: 1.1;
   font-size: 0.68rem;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (min-width: 900px) {

@@ -552,17 +552,20 @@ export function ArtSteckbrief({
       <footer className={styles.leafFoot}>
         {meta.prevId ? (
           onPrev ? (
-            <button type="button" className={styles.pageBtn} onClick={onPrev}>
-              {copy.prevPage}
+            <button type="button" className={styles.pageBtn} onClick={onPrev} aria-label={copy.prevPage}>
+              <span className={styles.footFull}>{copy.prevPage}</span>
+              <span className={styles.footShort}>{copy.back}</span>
             </button>
           ) : (
-            <Link href={bookPageHref(meta.prevId, language)} className={styles.pageLink}>
-              {copy.prevPage}
+            <Link href={bookPageHref(meta.prevId, language)} className={styles.pageLink} aria-label={copy.prevPage}>
+              <span className={styles.footFull}>{copy.prevPage}</span>
+              <span className={styles.footShort}>{copy.back}</span>
             </Link>
           )
         ) : onPrev ? (
-          <button type="button" className={styles.pageBtn} onClick={onPrev}>
-            {copy.toFront}
+          <button type="button" className={styles.pageBtn} onClick={onPrev} aria-label={copy.toFront}>
+            <span className={styles.footFull}>{copy.toFront}</span>
+            <span className={styles.footShort}>{copy.back}</span>
           </button>
         ) : (
           <span className={styles.pageLinkMuted}>{copy.start}</span>
@@ -572,12 +575,14 @@ export function ArtSteckbrief({
         </Link>
         {meta.nextId ? (
           onNext ? (
-            <button type="button" className={styles.pageBtn} onClick={onNext}>
-              {copy.nextPage}
+            <button type="button" className={styles.pageBtn} onClick={onNext} aria-label={copy.nextPage}>
+              <span className={styles.footFull}>{copy.nextPage}</span>
+              <span className={styles.footShort}>{copy.next}</span>
             </button>
           ) : (
-            <Link href={bookPageHref(meta.nextId, language)} className={styles.pageLink}>
-              {copy.nextPage}
+            <Link href={bookPageHref(meta.nextId, language)} className={styles.pageLink} aria-label={copy.nextPage}>
+              <span className={styles.footFull}>{copy.nextPage}</span>
+              <span className={styles.footShort}>{copy.next}</span>
             </Link>
           )
         ) : (

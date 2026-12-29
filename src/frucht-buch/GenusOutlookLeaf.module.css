@@ -108,19 +108,58 @@
 }
 
 .leafFoot {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 0.35rem;
+  box-sizing: border-box;
+}
+
+.leafFoot > * {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.leafFoot > :first-child {
+  text-align: left;
+}
+
+.leafFoot > :last-child {
+  text-align: right;
 }
 
 .pageBtn,
 .pageLink,
 .pageLinkMuted {
+  min-width: 0;
+  max-width: 100%;
   font: inherit;
   font-size: 0.82rem;
   font-weight: 700;
+}
+
+.footFull {
+  display: inline;
+}
+
+.footShort {
+  display: none;
+}
+
+@media (max-width: 479px) {
+  .footFull {
+    display: none;
+  }
+
+  .footShort {
+    display: inline;
+  }
 }
 
 .pageBtn,
