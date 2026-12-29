@@ -5,9 +5,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { type SpeciesSteckbrief } from "@/lib/species";
 import type { BookLeafMeta } from "@/lib/catalog/types";
 import { bookCopy } from "@/lib/book-copy";
-import { resolveBookPaint } from "@/lib/book-colors";
 import {
-  DEFAULT_BOOK_SORT,
   parseBookLanguage,
   pickVernacularName,
   vernacularNamesForFallback,
@@ -86,13 +84,25 @@ function warningTexts(data: SpeciesSteckbrief, sampleNote?: string | null): stri
 
 function LeafSection({
   title,
+  accent = "green",
   children,
 }: {
   title: string;
+  accent?: "red" | "green" | "amber" | "blue";
   children: ReactNode;
 }) {
   return (
-    <section className={styles.leafSection}>
+    <section
+      className={`${styles.leafSection} ${
+        accent === "red"
+          ? styles.accentRed
+          : accent === "amber"
+            ? styles.accentAmber
+            : accent === "blue"
+              ? styles.accentBlue
+              : styles.accentGreen
+      }`}
+    >
       <h2 className={styles.proseTitle}>{title}</h2>
       {children}
     </section>
@@ -124,8 +134,6 @@ export function ArtSteckbrief({
   interactive = true,
   onPrev,
   onNext,
-  sort = DEFAULT_BOOK_SORT,
-  filters,
   language = "de",
 }: ArtSteckbriefProps) {
   const readerNav = useBookReaderNav();
@@ -156,14 +164,6 @@ export function ArtSteckbrief({
     ) || undefined;
   const displayNames = vernacularNamesForFallback(vernacular_names, language);
 
-  const bookPaint = resolveBookPaint({
-    sort,
-    filters,
-    familyName: family.scientific_name,
-    usdaZones: profile.usda_hardiness_zones,
-    tastes: profile.tastes,
-  });
-  const fruitColor = bookPaint.fill;
   const usda = new Set(profile.usda_hardiness_zones);
   const hasPhoto = Boolean(pickFruitPlate(media));
   const dataTier = resolveDataTier(species.scientific_name, profile.data_tier);
@@ -177,16 +177,6 @@ export function ArtSteckbrief({
     .map((r) => regionLabel(r.region, language))
     .filter(Boolean);
 
-  const badgeLabel =
-    bookPaint.dimension === "usda"
-      ? profile.usda_hardiness_zones.length
-        ? `USDA ${profile.usda_hardiness_zones.join(", ")}`
-        : copy.usdaOpen
-      : bookPaint.dimension === "flavor"
-        ? profile.tastes.length
-          ? profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste).join(", ")
-          : copy.tasteOpen
-        : preferredName || null;
   const tasteLabels = profile.tastes.map((taste) => copy.tasteLabels[taste] ?? taste);
   const tastingNote = filledText(sample?.tastingNote);
   const uniqueFeature = filledText(profile.unique_feature);
@@ -258,7 +248,18 @@ export function ArtSteckbrief({
       profile.seed_type ||
       germination,
   );
-  const showCare = true;
+  const showCare = Boolean(
+    careNotes || growthLabel || plantHeight || profile.usda_hardiness_zones.length,
+  );
+  const showDistribution = Boolean(
+    regions.length || distribution || whereToFind || countries.length,
+  );
+  const plateCallout =
+    uniqueFeature ||
+    fruitSizeDetail ||
+    (profile.colors.length ? profile.colors.join(", ") : null) ||
+    growthLabel ||
+    usedParts;
   const showBotany = Boolean(
     synonyms.length ||
       displayNames.length ||
@@ -271,38 +272,18 @@ export function ArtSteckbrief({
 
   return (
     <article key={species.id} className={styles.leaf}>
-      <span
-        className={styles.edgeTab}
-        style={{
-          background: fruitColor,
-          boxShadow: `-8px 0 18px color-mix(in srgb, ${fruitColor} 45%, transparent)`,
-        }}
-        title={profile.colors[0] ?? copy.colorOpen}
-        aria-hidden
-      />
-
       <header className={styles.leafHead}>
         <div className={styles.headTop}>
           <BookPageKicker meta={meta} language={language} />
         </div>
         <p className={styles.kicker}>
           {family.scientific_name}
-          {family.name_de ? ` · ${family.name_de}` : ""} · {genus.scientific_name}
+          {language === "de" && family.name_de ? ` · ${family.name_de}` : ""}
+          {" · "}
+          {genus.scientific_name}
         </p>
-        {badgeLabel ? (
-          <p
-            className={styles.dimensionBadge}
-            style={{
-              background: bookPaint.fill,
-              color: bookPaint.ink,
-              borderColor: bookPaint.border,
-            }}
-          >
-            {badgeLabel}
-          </p>
-        ) : null}
-        {preferredName && badgeLabel !== preferredName ? (
-          <p className={styles.vernacular}>{preferredName}</p>
+        {preferredName ? (
+          <p className={styles.dimensionBadge}>{preferredName}</p>
         ) : null}
         <h1 className={styles.title}>{species.scientific_name}</h1>
         {species.authorship && <p className={styles.author}>{species.authorship}</p>}
@@ -313,10 +294,11 @@ export function ArtSteckbrief({
         scientificName={species.scientific_name}
         family={family.scientific_name}
         genus={genus.scientific_name}
+        callout={plateCallout}
       />
 
       {showTaste && (
-        <LeafSection title={copy.tasteAroma}>
+        <LeafSection title={copy.tasteAroma} accent="amber">
           {tasteLabels.length > 0 && (
             <Fact label={copy.sweetnessAcidAroma} value={tasteLabels.join(", ")} />
           )}
@@ -329,7 +311,7 @@ export function ArtSteckbrief({
       )}
 
       {showFruit && (
-        <LeafSection title={copy.theFruit}>
+        <LeafSection title={copy.theFruit} accent="green">
           {profile.colors.length > 0 && (
             <Fact label={copy.peelColor} value={profile.colors.join(", ")} />
           )}
@@ -340,7 +322,7 @@ export function ArtSteckbrief({
       )}
 
       {showUse && (
-        <LeafSection title={copy.use}>
+        <LeafSection title={copy.use} accent="red">
           <Fact label={copy.kitchen} value={usesLabel} />
           <Fact label={copy.usedParts} value={usedParts} />
           <Fact label={copy.shelfLife} value={shelfLife} />
@@ -355,7 +337,7 @@ export function ArtSteckbrief({
       )}
 
       {showKitchen && (
-        <LeafSection title={copy.kitchenCorner}>
+        <LeafSection title={copy.kitchenCorner} accent="amber">
           <Fact label={copy.pairings} value={pairingsNotes} />
           {related.map((item) => (
             <p key={item.id} className={styles.proseText}>
@@ -389,7 +371,7 @@ export function ArtSteckbrief({
       )}
 
       {showHarvest && (
-        <LeafSection title={copy.pathToHarvest}>
+        <LeafSection title={copy.pathToHarvest} accent="green">
           {profile.years_to_fruit != null && (
             <Fact
               label={copy.yearsToFruit}
@@ -415,7 +397,7 @@ export function ArtSteckbrief({
       )}
 
       {showCare && (
-        <LeafSection title={copy.treeCare}>
+        <LeafSection title={copy.treeCare} accent="green">
           <Fact label={copy.care} value={careNotes} />
           <Fact label={copy.growthForm} value={growthLabel} />
           <Fact label={copy.height} value={plantHeight} />
@@ -442,20 +424,6 @@ export function ArtSteckbrief({
               </p>
             </div>
           )}
-          <DistributionMiniMap
-            regions={regions}
-            distribution={distribution}
-            language={language}
-          />
-          <Fact label={copy.whereToFind} value={whereToFind} />
-          {countries.length > 0 && (
-            <details key={`${species.id}-countries`} className={styles.fold}>
-              <summary>
-                {copy.countriesRegions} · {countries.length}
-              </summary>
-              <p className={styles.foldList}>{countries.join(", ")}</p>
-            </details>
-          )}
           {profile.seed_type && (
             <Fact
               label={copy.propagation}
@@ -473,12 +441,40 @@ export function ArtSteckbrief({
         </LeafSection>
       )}
 
+      {showDistribution && (
+        <LeafSection title={copy.distribution} accent="blue">
+          <DistributionMiniMap
+            regions={regions}
+            distribution={distribution}
+            language={language}
+          />
+          <Fact label={copy.whereToFind} value={whereToFind} />
+          {countries.length > 0 && (
+            <details key={`${species.id}-countries`} className={styles.fold}>
+              <summary>
+                {copy.countriesRegions} · {countries.length}
+              </summary>
+              <p className={styles.foldList}>{countries.join(", ")}</p>
+            </details>
+          )}
+        </LeafSection>
+      )}
+
       {interactive && (
-        <SpeciesNotes
-          speciesId={species.id}
-          scientificName={species.scientific_name}
-          language={language}
-        />
+        <section className={`${styles.leafSection} ${styles.accentAmber}`}>
+          <h2 className={styles.proseTitle}>{copy.notesActions}</h2>
+          <SpeciesNotes
+            speciesId={species.id}
+            scientificName={species.scientific_name}
+            language={language}
+            embedded
+          />
+          <BookLeafActions
+            speciesId={species.id}
+            scientificName={species.scientific_name}
+            language={language}
+          />
+        </section>
       )}
 
       <details key={`${species.id}-more`} className={styles.fold}>
@@ -555,14 +551,6 @@ export function ArtSteckbrief({
         </details>
       )}
 
-      {interactive && (
-        <BookLeafActions
-          speciesId={species.id}
-          scientificName={species.scientific_name}
-          language={language}
-        />
-      )}
-
       <footer className={styles.leafFoot}>
         {meta.prevId ? (
           onPrev ? (
@@ -603,6 +591,12 @@ export function ArtSteckbrief({
           <span className={styles.pageLinkMuted}>{copy.end}</span>
         )}
       </footer>
+      <div className={styles.endBar} aria-hidden>
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
     </article>
   );
 }

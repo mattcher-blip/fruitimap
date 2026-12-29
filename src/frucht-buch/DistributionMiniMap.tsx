@@ -23,7 +23,6 @@ export function DistributionMiniMap({
 
   return (
     <figure className={styles.mapPlate}>
-      <p className={styles.miniLabel}>{copy.distribution}</p>
       <svg
         className={styles.mapSvg}
         viewBox={WORLD_MAP_VIEWBOX}

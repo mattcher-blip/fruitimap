@@ -1,11 +1,11 @@
 .plate {
-  --ph-plate: #efe8da;
-  --ph-line: rgba(28, 36, 31, 0.12);
-  --ph-muted: #5a675f;
-  --ph-accent: #b45309;
+  --ph-plate: #f4f6f5;
+  --ph-line: rgba(28, 34, 32, 0.14);
+  --ph-muted: #4d5852;
+  --ph-accent: #2a7b5a;
   --ph-fruit: #f3e2b8;
-  --ph-fruit-stroke: #b45309;
-  --ph-leaf: #6f8f5a;
+  --ph-fruit-stroke: #2a7b5a;
+  --ph-leaf: #2a7b5a;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -22,13 +22,13 @@
 }
 
 :global([data-book-theme="dark"]) .plate {
-  --ph-plate: #101826;
-  --ph-line: rgba(186, 214, 240, 0.22);
-  --ph-muted: rgba(186, 214, 240, 0.78);
-  --ph-accent: #f0b429;
-  --ph-fruit: #1a2a22;
-  --ph-fruit-stroke: #f0b429;
-  --ph-leaf: #3d5a38;
+  --ph-plate: #1c221f;
+  --ph-line: rgba(232, 236, 232, 0.16);
+  --ph-muted: #b7c0ba;
+  --ph-accent: #7dba9a;
+  --ph-fruit: #24302a;
+  --ph-fruit-stroke: #7dba9a;
+  --ph-leaf: #6faf8d;
 }
 
 .art {
