@@ -276,13 +276,15 @@
     flex: 1 1 0;
     min-width: 0;
     width: auto;
-    max-width: none;
+    max-width: 100%;
   }
 
   .searchOverlayField .searchInput {
     flex: 1 1 0;
     min-width: 0;
     width: auto;
+    max-width: 100%;
+    font-size: 16px;
   }
 
   .menuScrim {

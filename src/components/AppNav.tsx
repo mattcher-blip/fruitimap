@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { createPortal } from "react-dom";
 import {
   Suspense,
   useEffect,
@@ -21,6 +22,28 @@ import { bookSortShowsGenusOutlook, getGenusCoverage } from "@/lib/genus-coverag
 import { useAppLocale } from "@/lib/use-app-locale";
 import type { VernacularSuggestHit } from "@/lib/catalog/types";
 import styles from "./AppNav.module.css";
+
+function resetHorizontalScroll() {
+  window.scrollTo({ left: 0 });
+  document.documentElement.scrollLeft = 0;
+  document.body.scrollLeft = 0;
+  document
+    .querySelectorAll<HTMLElement>(
+      "[data-book-reader], [data-book-stage], [data-book-track]",
+    )
+    .forEach((node) => {
+      node.scrollLeft = 0;
+    });
+}
+
+function scheduleHorizontalScrollReset() {
+  resetHorizontalScroll();
+  window.requestAnimationFrame(() => {
+    resetHorizontalScroll();
+    window.setTimeout(resetHorizontalScroll, 80);
+    window.setTimeout(resetHorizontalScroll, 320);
+  });
+}
 
 function FruitSignet({ className }: { className?: string }) {
   return (
@@ -267,11 +290,16 @@ export function AppNav() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  function closeSearch() {
+    setSearchOpen(false);
+    scheduleHorizontalScrollReset();
+  }
+
   useEffect(() => {
     if (!searchOpen && !menuOpen) return;
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setSearchOpen(false);
+        if (searchOpen) closeSearch();
         setMenuOpen(false);
       }
     }
@@ -321,7 +349,7 @@ export function AppNav() {
               aria-label="Menü öffnen"
               aria-expanded={menuOpen}
               onClick={() => {
-                setSearchOpen(false);
+                if (searchOpen) closeSearch();
                 setMenuOpen((open) => !open);
               }}
             >
@@ -336,22 +364,25 @@ export function AppNav() {
         </div>
       </div>
 
-      {searchOpen ? (
-        <div className={styles.searchOverlay} role="dialog" aria-modal="true" aria-label="Suche">
-          <div className={styles.searchOverlayBar}>
-            <Suspense fallback={null}>
-              <HeaderSearchGate overlay autoFocus onPicked={() => setSearchOpen(false)} />
-            </Suspense>
-            <button
-              type="button"
-              className={styles.overlayClose}
-              onClick={() => setSearchOpen(false)}
-            >
-              Schließen
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {searchOpen
+        ? createPortal(
+            <div className={styles.searchOverlay} role="dialog" aria-modal="true" aria-label="Suche">
+              <div className={styles.searchOverlayBar}>
+                <Suspense fallback={null}>
+                  <HeaderSearchGate overlay autoFocus onPicked={closeSearch} />
+                </Suspense>
+                <button
+                  type="button"
+                  className={styles.overlayClose}
+                  onClick={closeSearch}
+                >
+                  Schließen
+                </button>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {menuOpen ? (
         <div className={styles.menuScrim} onClick={() => setMenuOpen(false)}>

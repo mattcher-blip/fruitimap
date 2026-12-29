@@ -8,6 +8,7 @@ import { bookCopy } from "@/lib/book-copy";
 import { resolveBookPaint } from "@/lib/book-colors";
 import {
   DEFAULT_BOOK_SORT,
+  parseBookLanguage,
   pickVernacularName,
   vernacularNamesForFallback,
   type BookSortMode,
@@ -139,7 +140,20 @@ export function ArtSteckbrief({
   }
 
   const sample = getSamplePage(species.scientific_name);
-  const preferredName = pickVernacularName(vernacular_names, language) || undefined;
+  const pillLanguage = parseBookLanguage(language);
+  const preferredName =
+    pickVernacularName(
+      vernacular_names.filter((item) => {
+        const code = (item.language_code ?? "").trim().toLowerCase();
+        if (!code) return true;
+        return (
+          code === pillLanguage ||
+          code.startsWith(`${pillLanguage}-`) ||
+          code.startsWith(`${pillLanguage}_`)
+        );
+      }),
+      pillLanguage,
+    ) || undefined;
   const displayNames = vernacularNamesForFallback(vernacular_names, language);
 
   const bookPaint = resolveBookPaint({

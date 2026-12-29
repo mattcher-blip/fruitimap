@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import { fetchBookMeta, fetchBookPage, fetchScopeCounts, fetchSteckbrief } from "@/lib/catalog/client";
 import { bookCopy } from "@/lib/book-copy";
@@ -65,13 +65,7 @@ export function BookFlow({
   const [speciesCount, setSpeciesCount] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [jump, setJump] = useState(
-    initialMeta?.pageNumber ? String(Math.max(initialMeta.pageNumber, 1)) : "1",
-  );
   const [lastPage, setLastPage] = useState<ReturnType<typeof readLastPage>>(null);
-  const handlePageChange = useCallback((pageNumber: number) => {
-    setJump(String(Math.max(pageNumber, 1)));
-  }, []);
   const startX = useRef<number | null>(null);
   const startY = useRef<number | null>(null);
   const axisLock = useRef<"x" | "y" | null>(null);
@@ -98,7 +92,6 @@ export function BookFlow({
       meta: initialMeta,
     });
     setStage("leaf");
-    setJump(String(Math.max(initialMeta.pageNumber, 1)));
   }, [initialData, initialMeta, initialOutlook]);
 
   const openLeaf = useCallback(
@@ -126,7 +119,6 @@ export function BookFlow({
           },
         });
         setStage("leaf");
-        setJump(String(Math.max(meta.pageNumber, 1)));
         session.setActiveSpeciesId(speciesId);
         const href = bookPageHref(speciesId, session.stream.language);
         window.history.replaceState(window.history.state, "", href);
@@ -193,13 +185,6 @@ export function BookFlow({
       return;
     }
     goFront(FRONT_PAGES[index - 1]);
-  }
-
-  function onJump(event: FormEvent) {
-    event.preventDefault();
-    const page = Number(jump);
-    if (!Number.isFinite(page) || page < 1) return;
-    void openPage(page);
   }
 
   function resetCoverSwipe() {
@@ -310,6 +295,7 @@ export function BookFlow({
       className={
         dragging ? `${readerStyles.reader} ${readerStyles.trackDragging}` : readerStyles.reader
       }
+      data-book-reader=""
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -323,24 +309,6 @@ export function BookFlow({
             }
       }
     >
-      {stage !== "leaf" ? (
-        <form className={readerStyles.jumpForm} onSubmit={onJump}>
-          <label className={readerStyles.jumpLabel}>
-            {copy.page}
-            <input
-              className={readerStyles.jumpInput}
-              inputMode="numeric"
-              value={jump}
-              onChange={(event) => setJump(event.target.value)}
-              aria-label={copy.pageNumber}
-            />
-          </label>
-          <button type="submit" className={readerStyles.navBtn} disabled={pending}>
-            {copy.jump}
-          </button>
-        </form>
-      ) : null}
-
       {error && <p className={readerStyles.error}>{error}</p>}
 
       {stage === "cover" && (
@@ -396,7 +364,6 @@ export function BookFlow({
           initialMeta={leaf.meta}
           initialLanguage={initialLanguage ?? session.stream.language}
           onLeaveToFront={() => goFront("sprung")}
-          onPageChange={handlePageChange}
         />
       )}
 

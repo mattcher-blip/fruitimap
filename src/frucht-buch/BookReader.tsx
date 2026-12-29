@@ -731,7 +731,7 @@ export function BookReader({
 
   return (
     <BookReaderContext.Provider value={readerNav}>
-      <div className={styles.reader} data-book-theme={theme}>
+      <div className={styles.reader} data-book-theme={theme} data-book-reader="">
         {filtersOpen && (
           <div
             className={styles.drawerScrim}
@@ -926,6 +926,7 @@ export function BookReader({
         ) : (
           <div
             className={styles.stage}
+            data-book-stage=""
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -933,6 +934,7 @@ export function BookReader({
           >
             <div
               className={dragging ? `${styles.track} ${styles.trackDragging}` : styles.track}
+              data-book-track=""
               data-spread={next ? "true" : "false"}
               style={{ transform: `translateX(${dragX}px)` }}
             >
