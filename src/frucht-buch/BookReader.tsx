@@ -16,6 +16,7 @@ import {
   fetchBookPage,
   fetchCatalogSearch,
   fetchScopeCounts,
+  fetchSetSpeciesExcluded,
   fetchSteckbrief,
 } from "@/lib/catalog/client";
 import { type FoodScope } from "@/lib/catalog/scope";
@@ -46,6 +47,7 @@ import {
   leafIdFromPath,
 } from "@/lib/book-pages";
 import { parseBookLanguage } from "@/lib/book-sort";
+import { fruitMediaDisplayUrl, pickFruitPlate } from "@/lib/fruit-media";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
@@ -59,6 +61,7 @@ import {
   applyBookTheme,
   BOOK_OPEN_FILTERS_KEY,
   emptyBookStreamState,
+  subscribeBookExclude,
   readBookmark,
   readBookStreamState,
   readBookTheme,
@@ -88,6 +91,38 @@ type OutlookLeaf = {
 };
 
 type LeafBundle = SpeciesLeaf | OutlookLeaf;
+
+function resetReaderScroll() {
+  window.scrollTo({ left: 0 });
+  document.documentElement.scrollLeft = 0;
+  document.body.scrollLeft = 0;
+  document
+    .querySelectorAll<HTMLElement>(
+      "[data-book-reader], [data-book-stage], [data-book-track]",
+    )
+    .forEach((node) => {
+      node.scrollLeft = 0;
+    });
+}
+
+function prefetchLeafMedia(bundle: LeafBundle): Promise<void> {
+  if (bundle.kind !== "species") return Promise.resolve();
+  const plate = pickFruitPlate(bundle.data.media);
+  const url = fruitMediaDisplayUrl(plate?.url, "medium") ?? plate?.url;
+  if (!url) return Promise.resolve();
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve();
+    image.onerror = () => resolve();
+    image.src = url;
+    if (image.complete) resolve();
+  });
+}
+
+type ExcludeToast = {
+  speciesId: string;
+  scientificName: string;
+};
 
 type BookReaderProps = {
   initialData?: SpeciesSteckbrief;
@@ -229,7 +264,18 @@ export function BookReader({
   const [jump, setJump] = useState(String(initialMeta.pageNumber));
   const [jumpOpen, setJumpOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const [mediaPending, setMediaPending] = useState(false);
+  const [awaitingId, setAwaitingId] = useState<string | null>(null);
+  const [excludeToast, setExcludeToast] = useState<ExcludeToast | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const excludeToastTimer = useRef<number | null>(null);
+  const excludeInFlight = useRef<Promise<void> | null>(null);
+  const currentRef = useRef<LeafBundle>(startLeaf);
+  const pagePatchRef = useRef<{
+    leafId: string;
+    pageCount: number;
+    pageNumber: number;
+  } | null>(null);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [stream, setStream] = useState<BookStreamState>(() =>
@@ -319,12 +365,47 @@ export function BookReader({
     [remember],
   );
 
+  const withPagePatch = useCallback((meta: BookLeafMeta, leafId: string): BookLeafMeta => {
+    const patch = pagePatchRef.current;
+    if (!patch) return meta;
+    const pageCount = patch.pageCount;
+    const pageNumber = patch.leafId === leafId ? patch.pageNumber : meta.pageNumber;
+    if (pageCount === meta.pageCount && pageNumber === meta.pageNumber) return meta;
+    return { ...meta, pageCount, pageNumber };
+  }, []);
+
+  const applyLeaf = useCallback(
+    (bundle: LeafBundle) => {
+      const meta = withPagePatch(bundle.meta, bundle.id);
+      const nextBundle = { ...bundle, meta };
+      currentIdRef.current = nextBundle.id;
+      setCurrent(nextBundle);
+      setAwaitingId(null);
+      setJump(String(Math.max(meta.pageNumber, 1)));
+      onPageChange?.(Math.max(meta.pageNumber, 1));
+      setEmptyStream(false);
+      const href = bookPageHref(bundle.id, streamRef.current.language);
+      window.history.replaceState(window.history.state, "", href);
+      router.replace(href, { scroll: false });
+      writeLastPage({
+        speciesId: nextBundle.id,
+        scientificName: leafLabel(nextBundle),
+        pageNumber: meta.pageNumber || 1,
+      });
+      if (!isGenusOutlookId(nextBundle.id)) session?.setActiveSpeciesId(nextBundle.id);
+      resetReaderScroll();
+      setMediaPending(true);
+      void prefetchLeafMedia(nextBundle).finally(() => setMediaPending(false));
+    },
+    [onPageChange, router, session?.setActiveSpeciesId, withPagePatch],
+  );
+
   const showLeaf = useCallback(
     async (leafId: string) => {
-      setPending(true);
       setError(null);
+      resetReaderScroll();
       try {
-        if (leafId === current.id) {
+        if (leafId === currentIdRef.current) {
           setDragX(0);
           return;
         }
@@ -333,21 +414,27 @@ export function BookReader({
           setDragX(0);
           return;
         }
+        const language = streamReadyRef.current
+          ? streamRef.current.language
+          : readAppLocale();
+        const cached = cache.current.get(leafCacheKey(leafId, language));
+        if (cached) {
+          applyLeaf(cached);
+          setPending(false);
+          setDragX(0);
+          void loadLeaf(leafId)
+            .then((fresh) => {
+              if (currentIdRef.current === leafId) applyLeaf(fresh);
+            })
+            .catch(() => undefined);
+          return;
+        }
+        setPending(true);
+        setAwaitingId(leafId);
         const bundle = await loadLeaf(leafId);
-        setCurrent(bundle);
-        setJump(String(Math.max(bundle.meta.pageNumber, 1)));
-        onPageChange?.(Math.max(bundle.meta.pageNumber, 1));
-        setEmptyStream(false);
-        const href = bookPageHref(leafId, streamRef.current.language);
-        window.history.replaceState(window.history.state, "", href);
-        router.replace(href, { scroll: false });
-        writeLastPage({
-          speciesId: leafId,
-          scientificName: leafLabel(bundle),
-          pageNumber: bundle.meta.pageNumber || 1,
-        });
-        if (!isGenusOutlookId(leafId)) session?.setActiveSpeciesId(leafId);
+        applyLeaf(bundle);
       } catch (err) {
+        setAwaitingId(null);
         setError(
           err instanceof Error
             ? err.message
@@ -356,15 +443,108 @@ export function BookReader({
       } finally {
         setPending(false);
         setDragX(0);
+        resetReaderScroll();
       }
     },
-    [current.id, loadLeaf, onLeaveToCover, onPageChange, session?.setActiveSpeciesId],
+    [applyLeaf, loadLeaf, onLeaveToCover],
   );
 
   useEffect(() => {
     currentIdRef.current = current.id;
+    currentRef.current = current;
     showLeafRef.current = showLeaf;
-  }, [current.id, showLeaf]);
+  }, [current, showLeaf]);
+
+  useEffect(() => {
+    return subscribeBookExclude((speciesId) => {
+      const leaf = currentRef.current;
+      if (leaf.kind !== "species" || leaf.id !== speciesId) return;
+      const nextId = leaf.meta.nextId;
+      const prevId = leaf.meta.prevId;
+      const dropFromStream = streamRef.current.search.hideExcluded !== false;
+      const optimisticCount = dropFromStream
+        ? Math.max(1, leaf.meta.pageCount - 1)
+        : leaf.meta.pageCount;
+      const target =
+        nextId && !isBookCoverId(nextId)
+          ? nextId
+          : prevId && !isBookCoverId(prevId)
+            ? prevId
+            : null;
+      const optimisticPage = target && target === nextId
+        ? leaf.meta.pageNumber
+        : Math.max(1, leaf.meta.pageNumber - 1);
+      pagePatchRef.current =
+        dropFromStream && target
+          ? { leafId: target, pageCount: optimisticCount, pageNumber: optimisticPage }
+          : null;
+      setError(null);
+      setCurrent((prevLeaf) =>
+        prevLeaf.id === speciesId
+          ? { ...prevLeaf, meta: { ...prevLeaf.meta, pageCount: optimisticCount } }
+          : prevLeaf,
+      );
+      setExcludeToast({
+        speciesId,
+        scientificName: leaf.data.species.scientific_name,
+      });
+      if (excludeToastTimer.current) window.clearTimeout(excludeToastTimer.current);
+      excludeToastTimer.current = window.setTimeout(() => setExcludeToast(null), 6000);
+      const work = (async () => {
+        let wrote = false;
+        try {
+          if (target) await showLeafRef.current(target);
+          else onLeaveToCover?.();
+          if (currentIdRef.current === speciesId) {
+            throw new Error(bookCopy(streamRef.current.language).excludeError);
+          }
+          if (dropFromStream && target) {
+            setCurrent((prevLeaf) =>
+              prevLeaf.id === target
+                ? { ...prevLeaf, meta: { ...prevLeaf.meta, pageCount: optimisticCount } }
+                : prevLeaf,
+            );
+          }
+          await fetchSetSpeciesExcluded(speciesId, true);
+          wrote = true;
+          cache.current.clear();
+          const refreshId = currentIdRef.current;
+          if (!refreshId || isBookCoverId(refreshId)) return;
+          const meta = await fetchBookMeta({
+            speciesId: refreshId,
+            scope: streamRef.current.scope,
+            search: effectiveSearchRef.current,
+            sort: streamRef.current.sort,
+            language: streamRef.current.language,
+          });
+          if (!dropFromStream || meta.pageCount <= optimisticCount) {
+            pagePatchRef.current = null;
+          }
+          const shown = withPagePatch(meta, refreshId);
+          setCurrent((prevLeaf) =>
+            prevLeaf.id === refreshId ? { ...prevLeaf, meta: shown } : prevLeaf,
+          );
+          setJump(String(Math.max(shown.pageNumber, 1)));
+          onPageChange?.(Math.max(shown.pageNumber, 1));
+        } catch (err) {
+          setExcludeToast(null);
+          setError(
+            err instanceof Error ? err.message : bookCopy(streamRef.current.language).excludeError,
+          );
+          if (!wrote) {
+            pagePatchRef.current = null;
+            cache.current.clear();
+            await showLeafRef.current(speciesId);
+            return;
+          }
+        }
+      })();
+      const pendingWork = work.finally(() => {
+        if (excludeInFlight.current === pendingWork) excludeInFlight.current = null;
+      });
+      excludeInFlight.current = pendingWork;
+    });
+  }, [onLeaveToCover, onPageChange, withPagePatch]);
 
   const readerNav = useMemo(
     () => ({
@@ -495,12 +675,13 @@ export function BookReader({
           }
           setEmptyStream(false);
           setCurrent((prevLeaf) => {
+            const shown = withPagePatch(meta, prevLeaf.id);
             if (prevLeaf.kind === "outlook" && meta.outlook) {
-              return { ...prevLeaf, outlook: meta.outlook, meta };
+              return { ...prevLeaf, outlook: meta.outlook, meta: shown };
             }
-            return { ...prevLeaf, meta };
+            return { ...prevLeaf, meta: shown };
           });
-          setJump(String(Math.max(meta.pageNumber, 1)));
+          setJump(String(Math.max(withPagePatch(meta, currentIdRef.current).pageNumber, 1)));
           if (
             meta.pageNumber <= 0 &&
             isGenusOutlookId(currentIdRef.current) &&
@@ -543,7 +724,7 @@ export function BookReader({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [streamReady, stream, effectiveSearch]);
+  }, [streamReady, stream, effectiveSearch, withPagePatch]);
 
   useEffect(() => {
     if (!streamReady) return;
@@ -590,6 +771,8 @@ export function BookReader({
       for (const key of cache.current.keys()) {
         if (!keep.has(key)) cache.current.delete(key);
       }
+      if (prevLeaf) void prefetchLeafMedia(prevLeaf);
+      if (nextLeaf) void prefetchLeafMedia(nextLeaf);
     }
     if (streamReady && !emptyStream) void prefetch();
     return () => {
@@ -766,6 +949,15 @@ export function BookReader({
   return (
     <BookReaderContext.Provider value={readerNav}>
       <div className={styles.reader} data-book-theme={theme} data-book-reader="">
+        <div
+          className={styles.loadBar}
+          role="progressbar"
+          aria-label={copy.loadingPage}
+          aria-hidden={!(pending || mediaPending || awaitingId)}
+          data-active={pending || mediaPending || awaitingId ? "true" : "false"}
+        >
+          {pending || mediaPending || awaitingId ? <span /> : null}
+        </div>
         {filtersOpen && (
           <div
             className={styles.drawerScrim}
@@ -866,6 +1058,37 @@ export function BookReader({
 
         {error && <p className={styles.error}>{error}</p>}
 
+        {excludeToast && (
+          <div className={styles.excludeToast} role="status">
+            <span>
+              {copy.excludedToast} · {excludeToast.scientificName}
+            </span>
+            <button
+              type="button"
+              className={styles.navBtn}
+              onClick={() => {
+                const toast = excludeToast;
+                setExcludeToast(null);
+                void (excludeInFlight.current ?? Promise.resolve())
+                  .catch(() => undefined)
+                  .then(() => fetchSetSpeciesExcluded(toast.speciesId, false))
+                  .then(() => {
+                    pagePatchRef.current = null;
+                    cache.current.clear();
+                    return showLeafRef.current(toast.speciesId);
+                  })
+                  .catch((err: unknown) => {
+                    setError(
+                      err instanceof Error ? err.message : copy.excludeError,
+                    );
+                  });
+              }}
+            >
+              {copy.undo}
+            </button>
+          </div>
+        )}
+
         {(streamFiltered || current.meta.pageNumber <= 0) && !emptyStream ? (
           <div className={styles.filterBanner} role="status">
             <span>
@@ -920,7 +1143,7 @@ export function BookReader({
               type="button"
               className={`${styles.edgeNav} ${styles.edgePrev}`}
               onClick={goPrev}
-              disabled={(!current.meta.prevId && !onLeaveToCover) || pending}
+              disabled={!current.meta.prevId && !onLeaveToCover}
               aria-label={copy.prevPage}
             >
               ‹
@@ -929,7 +1152,7 @@ export function BookReader({
               type="button"
               className={`${styles.edgeNav} ${styles.edgeNext}`}
               onClick={goNext}
-              disabled={!current.meta.nextId || pending}
+              disabled={!current.meta.nextId}
               aria-label={copy.nextPage}
             >
               ›
@@ -956,6 +1179,11 @@ export function BookReader({
             <button type="button" className={styles.navBtn} onClick={resetFilters}>
               {copy.resetFilters}
             </button>
+          </article>
+        ) : awaitingId ? (
+          <article className={styles.emptyLeaf}>
+            <p className={styles.emptyKicker}>{copy.loadingPage}</p>
+            <h1 className={styles.emptyTitle}>{copy.loadingPage}</h1>
           </article>
         ) : (
           <div

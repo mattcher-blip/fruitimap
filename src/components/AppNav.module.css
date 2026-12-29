@@ -294,6 +294,10 @@
   flex-shrink: 0;
 }
 
+.trashBtn {
+  color: #e03c24;
+}
+
 .iconBtn,
 .overlayClose {
   display: inline-flex;
@@ -341,5 +345,15 @@
 @media (max-width: 420px) {
   .brandText {
     font-size: 1rem;
+  }
+
+  .mobileTools {
+    gap: 0.22rem;
+  }
+
+  .iconBtn,
+  .themeToggle {
+    width: 2rem;
+    height: 2rem;
   }
 }

@@ -113,6 +113,11 @@ export type BookCopy = {
   loadPageError: string;
   jumpError: string;
   streamError: string;
+  loadingPage: string;
+  excludeSpecies: string;
+  excludedToast: string;
+  undo: string;
+  excludeError: string;
   outlookLoadError: string;
   emptyStream: string;
   emptyKicker: string;
@@ -307,6 +312,11 @@ const de: BookCopy = {
   loadPageError: "Seite konnte nicht geladen werden",
   jumpError: "Seitensprung fehlgeschlagen",
   streamError: "Buchstrom konnte nicht geladen werden",
+  loadingPage: "Seite wird geladen",
+  excludeSpecies: "Art ausblenden",
+  excludedToast: "Art ausgeblendet",
+  undo: "Rückgängig",
+  excludeError: "Ausblenden fehlgeschlagen",
   outlookLoadError: "Gattungs-Ausblick konnte nicht geladen werden",
   emptyStream: "Keine Seite in diesem Strom",
   emptyKicker: "Filter ohne Treffer",
@@ -576,6 +586,11 @@ const en: BookCopy = {
   loadPageError: "Page could not be loaded",
   jumpError: "Page jump failed",
   streamError: "Book stream could not be loaded",
+  loadingPage: "Loading page",
+  excludeSpecies: "Hide species",
+  excludedToast: "Species hidden",
+  undo: "Undo",
+  excludeError: "Could not hide species",
   outlookLoadError: "Genus outlook could not be loaded",
   emptyStream: "No page in this stream",
   emptyKicker: "Filter with no hits",
@@ -842,6 +857,11 @@ const es: BookCopy = {
   loadPageError: "No se pudo cargar la página",
   jumpError: "El salto de página falló",
   streamError: "No se pudo cargar el flujo del libro",
+  loadingPage: "Cargando página",
+  excludeSpecies: "Ocultar especie",
+  excludedToast: "Especie ocultada",
+  undo: "Deshacer",
+  excludeError: "No se pudo ocultar",
   outlookLoadError: "No se pudo cargar la perspectiva del género",
   emptyStream: "Ninguna página en este flujo",
   emptyKicker: "Filtro sin resultados",
@@ -1107,6 +1127,11 @@ const pt: BookCopy = {
   loadPageError: "Não foi possível carregar a página",
   jumpError: "O salto de página falhou",
   streamError: "Não foi possível carregar o fluxo do livro",
+  loadingPage: "A carregar a página",
+  excludeSpecies: "Ocultar espécie",
+  excludedToast: "Espécie ocultada",
+  undo: "Anular",
+  excludeError: "Não foi possível ocultar",
   outlookLoadError: "Não foi possível carregar a perspetiva do género",
   emptyStream: "Nenhuma página neste fluxo",
   emptyKicker: "Filtro sem resultados",
@@ -1372,6 +1397,11 @@ const fr: BookCopy = {
   loadPageError: "La page n’a pas pu être chargée",
   jumpError: "Le saut de page a échoué",
   streamError: "Le flux du livre n’a pas pu être chargé",
+  loadingPage: "Chargement de la page",
+  excludeSpecies: "Masquer l’espèce",
+  excludedToast: "Espèce masquée",
+  undo: "Annuler",
+  excludeError: "Masquage impossible",
   outlookLoadError: "L’aperçu du genre n’a pas pu être chargé",
   emptyStream: "Aucune page dans ce flux",
   emptyKicker: "Filtre sans résultat",
@@ -1637,6 +1667,11 @@ const it: BookCopy = {
   loadPageError: "La pagina non è stata caricata",
   jumpError: "Salto di pagina non riuscito",
   streamError: "Il flusso del libro non è stato caricato",
+  loadingPage: "Caricamento pagina",
+  excludeSpecies: "Nascondi specie",
+  excludedToast: "Specie nascosta",
+  undo: "Annulla",
+  excludeError: "Impossibile nascondere",
   outlookLoadError: "La prospettiva del genere non è stata caricata",
   emptyStream: "Nessuna pagina in questo flusso",
   emptyKicker: "Filtro senza risultati",
@@ -1904,6 +1939,11 @@ const ja: BookCopy = {
   loadPageError: "ページを読み込めませんでした",
   jumpError: "ページ移動に失敗しました",
   streamError: "本の流れを読み込めませんでした",
+  loadingPage: "ページを読み込み中",
+  excludeSpecies: "種を非表示",
+  excludedToast: "種を非表示にしました",
+  undo: "元に戻す",
+  excludeError: "非表示にできませんでした",
   outlookLoadError: "属の見通しを読み込めませんでした",
   emptyStream: "この流れにページがありません",
   emptyKicker: "該当なしの絞り込み",

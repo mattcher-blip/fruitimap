@@ -238,3 +238,14 @@ export async function fetchBookPage(
   });
   return getJson(`/api/catalog/book-page?${qs.toString()}`);
 }
+
+export async function fetchSetSpeciesExcluded(
+  speciesId: string,
+  excluded: boolean,
+): Promise<{ speciesId: string; excluded: boolean }> {
+  return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}/exclude`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ excluded }),
+  });
+}

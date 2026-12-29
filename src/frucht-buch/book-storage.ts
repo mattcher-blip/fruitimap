@@ -21,6 +21,26 @@ export const BOOK_THEME_KEY = "fruitimap.book.theme";
 export const BOOK_THEME_EVENT = "fruitimap:book-theme";
 export const BOOK_FILTER_EVENT = "fruitimap:book-filters";
 export const BOOK_OPEN_FILTERS_KEY = "fruitimap.book.openFilters";
+export const BOOK_EXCLUDE_EVENT = "fruitimap:book-exclude";
+
+export function requestBookExclude(speciesId: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(BOOK_EXCLUDE_EVENT, { detail: { speciesId } }),
+  );
+}
+
+export function subscribeBookExclude(
+  listener: (speciesId: string) => void,
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const onEvent = (event: Event) => {
+    const speciesId = (event as CustomEvent<{ speciesId?: string }>).detail?.speciesId;
+    if (speciesId) listener(speciesId);
+  };
+  window.addEventListener(BOOK_EXCLUDE_EVENT, onEvent);
+  return () => window.removeEventListener(BOOK_EXCLUDE_EVENT, onEvent);
+}
 
 export type BookTheme = "light" | "dark";
 

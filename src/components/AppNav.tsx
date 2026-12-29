@@ -17,13 +17,21 @@ import {
   BOOK_OPEN_FILTERS_KEY,
   readBookmark,
   readLastPage,
+  requestBookExclude,
   requestBookFilters,
 } from "@/frucht-buch/book-storage";
 import { VernacularSuggestField } from "./VernacularSuggestField";
 import { useCatalogSessionOptional } from "./CatalogSession";
 import { catalogViewHref } from "@/lib/catalog-view";
 import { fetchCatalogSearch } from "@/lib/catalog/client";
-import { bookPageHref, genusOutlookId, isGenusOutlookId, withBookLanguage } from "@/lib/book-pages";
+import {
+  bookPageHref,
+  genusOutlookId,
+  isBookCoverId,
+  isGenusOutlookId,
+  leafIdFromPath,
+  withBookLanguage,
+} from "@/lib/book-pages";
 import { bookSortShowsGenusOutlook, getGenusCoverage } from "@/lib/genus-coverage";
 import { useAppLocale } from "@/lib/use-app-locale";
 import type { VernacularSuggestHit } from "@/lib/catalog/types";
@@ -71,6 +79,28 @@ function FruitSignet({ className }: { className?: string }) {
       <circle cx="12.2" cy="14.5" r="1.15" fill="#fff7ed" opacity="0.55" />
     </svg>
   );
+}
+
+function TrashGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <path
+        d="M5 7h14M9.5 7V5.6A1.6 1.6 0 0 1 11.1 4h1.8A1.6 1.6 0 0 1 14.5 5.6V7M8 7l.7 12.1A1.5 1.5 0 0 0 10.2 20.5h3.6a1.5 1.5 0 0 0 1.5-1.4L16 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function readerSpeciesId(pathname: string): string | null {
+  const id = leafIdFromPath(pathname);
+  if (!id || isBookCoverId(id) || isGenusOutlookId(id)) return null;
+  if (id === "notizblock" || id === "wunschliste") return null;
+  return id;
 }
 
 function SearchGlyph() {
@@ -437,6 +467,8 @@ function BookNavMenu({ onClose }: { onClose: () => void }) {
 }
 
 export function AppNav() {
+  const pathname = usePathname();
+  const speciesId = readerSpeciesId(pathname);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -466,6 +498,20 @@ export function AppNav() {
             <span className={styles.brandText}>Fruitimap</span>
           </Link>
           <div className={styles.mobileTools}>
+            {speciesId ? (
+              <button
+                type="button"
+                className={`${styles.iconBtn} ${styles.trashBtn}`}
+                aria-label="Art ausblenden"
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (searchOpen) closeSearch();
+                  requestBookExclude(speciesId);
+                }}
+              >
+                <TrashGlyph />
+              </button>
+            ) : null}
             <button
               type="button"
               className={styles.iconBtn}

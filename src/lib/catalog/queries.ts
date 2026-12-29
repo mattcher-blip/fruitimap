@@ -554,10 +554,38 @@ function applyScopeFilter<T extends { overlaps: (col: string, val: string[]) => 
 }
 
 async function probeExcludedColumn(sb: SupabaseClient): Promise<boolean> {
-  if (excludedColumnAvailable !== null) return excludedColumnAvailable;
+  if (excludedColumnAvailable === true) return true;
   const probe = await sb.from("species_profiles").select("excluded").limit(1);
   excludedColumnAvailable = !probe.error;
   return excludedColumnAvailable;
+}
+
+export async function setSpeciesExcluded(
+  speciesId: string,
+  excluded: boolean,
+  client?: SupabaseClient | null,
+): Promise<void> {
+  const sb = client ?? getSupabaseServerClient();
+  if (!sb) {
+    throw new Error("Ausblenden braucht die Live-Datenbank");
+  }
+  const available = await probeExcludedColumn(sb);
+  if (!available) {
+    throw new Error("Ausblenden ist noch nicht verfügbar");
+  }
+  const { data, error } = await sb
+    .from("species_profiles")
+    .update({ excluded })
+    .eq("species_id", speciesId)
+    .select("species_id")
+    .maybeSingle();
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data) {
+    throw new Error("Art nicht gefunden");
+  }
+  bookStreamCache.clear();
 }
 
 function applyCurationFilter<
@@ -2198,6 +2226,10 @@ const bookStreamCache = new Map<
     families: Map<string, string>;
   }
 >();
+
+export function clearBookStreamCache() {
+  bookStreamCache.clear();
+}
 
 function bookStreamCacheKey(params: CatalogSearchParams): string {
   return JSON.stringify({

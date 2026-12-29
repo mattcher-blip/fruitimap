@@ -26,6 +26,58 @@
   box-sizing: border-box;
 }
 
+.loadBar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  width: 100%;
+  max-width: 100%;
+  height: 2px;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.loadBar[data-active="true"] {
+  background: color-mix(in srgb, var(--book-line) 70%, transparent);
+}
+
+.loadBar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: #e03c24;
+  animation: bookLoad 0.9s ease-in-out infinite;
+}
+
+@keyframes bookLoad {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(280%); }
+}
+
+.excludeToast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: min(100%, 44rem);
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--book-line);
+  background: var(--book-surface);
+  color: var(--book-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.excludeToast span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .reader[data-book-theme="dark"] {
   --book-ink: #f2f4f1;
   --book-muted: #b7c0ba;
