@@ -183,10 +183,11 @@
 .missingNote {
   margin: 0;
   padding: 0.55rem 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--leaf-accent) 28%, transparent);
-  border-radius: 0.35rem;
-  background: color-mix(in srgb, var(--leaf-accent) 10%, transparent);
-  color: var(--leaf-note);
+  border: 1px solid var(--lex-amber);
+  border-left: 4px solid var(--lex-amber);
+  border-radius: 0;
+  background: var(--leaf-bg);
+  color: var(--leaf-ink);
   font-size: 0.8rem;
   line-height: 1.4;
 }
@@ -323,7 +324,7 @@
 }
 
 .fallbackGlow {
-  fill: color-mix(in srgb, var(--leaf-accent) 16%, transparent);
+  fill: transparent;
 }
 
 .fallbackFruit {
@@ -340,7 +341,7 @@
 
 .fallbackVeinSoft {
   fill: none;
-  stroke: color-mix(in srgb, var(--leaf-fruit-stroke) 72%, #fff);
+  stroke: var(--leaf-fruit-stroke);
   stroke-width: 1.1;
 }
 
@@ -389,7 +390,7 @@
 
 .mapLand {
   fill: var(--leaf-map-land);
-  stroke: color-mix(in srgb, var(--leaf-map-ocean) 70%, #6b7c72);
+  stroke: var(--lex-blue);
   stroke-width: 0.35;
 }
 
