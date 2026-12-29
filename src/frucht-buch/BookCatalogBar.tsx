@@ -243,6 +243,20 @@ export function BookCatalogBar({
         <button
           type="button"
           className={
+            search.mediaRefreshOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-pressed={Boolean(search.mediaRefreshOnly)}
+          onClick={() =>
+            patch({
+              mediaRefreshOnly: !search.mediaRefreshOnly,
+            })
+          }
+        >
+          {copy.mediaRefreshOnly}
+        </button>
+        <button
+          type="button"
+          className={
             search.traitMode !== "strict"
               ? `${styles.chip} ${styles.chipActive}`
               : styles.chip

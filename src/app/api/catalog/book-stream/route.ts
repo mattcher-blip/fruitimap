@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       traitMode?: "resilient" | "strict";
       hideExcluded?: boolean;
       reviewOnly?: boolean;
+      mediaRefreshOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
         traitMode: body.traitMode === "strict" ? "strict" : "resilient",
         hideExcluded: body.hideExcluded !== false,
         reviewOnly: Boolean(body.reviewOnly),
+        mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
       },
       sort: parseBookSort(body.sort),
       language: parseBookLanguage(body.language),

@@ -140,6 +140,7 @@ type ProfileJoinRow = {
   self_fertile?: boolean | null;
   data_tier?: number | null;
   review_status?: string | null;
+  needs_media_refresh?: boolean | null;
   fresh_rating?: number | null;
   processed_rating?: number | null;
   species: {
@@ -210,6 +211,7 @@ const PROFILE_SELECT = `
   self_fertile,
   data_tier,
   review_status,
+  needs_media_refresh,
   species!inner (
     id,
     scientific_name,
@@ -265,6 +267,7 @@ let mediaEmbedAvailable: boolean | null = null;
 let enrichmentColumnsAvailable: boolean | null = null;
 let cultureColumnsAvailable: boolean | null = null;
 let excludedColumnAvailable: boolean | null = null;
+let mediaRefreshColumnAvailable: boolean | null = null;
 
 const CULTURE_SELECT_LINES = `  pairings_notes,
   pollination_notes,
@@ -299,6 +302,7 @@ function applyDemoFilters(
   return items.filter((item) => {
     if (search.hideExcluded !== false && item.profile.excluded) return false;
     if (search.reviewOnly && item.profile.review_status !== "reviewed") return false;
+    if (search.mediaRefreshOnly && !item.profile.needs_media_refresh) return false;
     if (search.speciesIds) {
       if (!search.speciesIds.includes(item.species.id)) return false;
     }
@@ -589,6 +593,41 @@ export async function setSpeciesExcluded(
   bookStreamCache.clear();
 }
 
+async function probeMediaRefreshColumn(sb: SupabaseClient): Promise<boolean> {
+  if (mediaRefreshColumnAvailable === true) return true;
+  const probe = await sb.from("species_profiles").select("needs_media_refresh").limit(1);
+  mediaRefreshColumnAvailable = !probe.error;
+  return mediaRefreshColumnAvailable;
+}
+
+export async function setSpeciesNeedsMediaRefresh(
+  speciesId: string,
+  needsMediaRefresh: boolean,
+  client?: SupabaseClient | null,
+): Promise<void> {
+  const sb = client ?? getSupabaseServerClient();
+  if (!sb) {
+    throw new Error("Bild-Nacharbeit braucht die Live-Datenbank");
+  }
+  const available = await probeMediaRefreshColumn(sb);
+  if (!available) {
+    throw new Error("Bild-Nacharbeit ist noch nicht verfügbar");
+  }
+  const { data, error } = await sb
+    .from("species_profiles")
+    .update({ needs_media_refresh: needsMediaRefresh })
+    .eq("species_id", speciesId)
+    .select("species_id")
+    .maybeSingle();
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data) {
+    throw new Error("Art nicht gefunden");
+  }
+  bookStreamCache.clear();
+}
+
 function applyCurationFilter<
   T extends {
     eq: (col: string, val: string | boolean) => T;
@@ -600,6 +639,9 @@ function applyCurationFilter<
   }
   if (search.reviewOnly && tierColumnsAvailable !== false) {
     next = next.eq("review_status", "reviewed");
+  }
+  if (search.mediaRefreshOnly && mediaRefreshColumnAvailable) {
+    next = next.eq("needs_media_refresh", true);
   }
   return next;
 }
@@ -1065,11 +1107,15 @@ function profileSelect(photoJoin: boolean): string {
         ? PROFILE_SELECT_CORE_BASE
         : PROFILE_SELECT_CORE,
   );
-  if (!photoJoin) return base;
+  const selected =
+    mediaRefreshColumnAvailable === false
+      ? base.replace("  needs_media_refresh,\n", "")
+      : base;
+  if (!photoJoin) return selected;
   if (withMedia) {
-    return base.replace("    species_media (", "    species_media!inner (");
+    return selected.replace("    species_media (", "    species_media!inner (");
   }
-  return base.replace(
+  return selected.replace(
     "species!inner (",
     `species!inner (
     species_media!inner (
@@ -1858,6 +1904,7 @@ export async function searchCatalog(
     tierColumnsAvailable = !probe.error;
   }
   await probeExcludedColumn(sb);
+  await probeMediaRefreshColumn(sb);
   if (mediaEmbedAvailable === null) {
     const probe = await sb
       .from("species")
@@ -2430,6 +2477,7 @@ async function openCatalogQuery(
     tierColumnsAvailable = !probe.error;
   }
   await probeExcludedColumn(sb);
+  await probeMediaRefreshColumn(sb);
   const strictPhoto =
     Boolean(params.search.photoOnly) &&
     !params.search.photoOpen &&
@@ -2739,6 +2787,7 @@ export async function getSteckbriefLive(
     const probe = await sb.from("species_profiles").select("pairings_notes").limit(1);
     cultureColumnsAvailable = !probe.error;
   }
+  await probeMediaRefreshColumn(sb);
   const { data: profileRow, error } = await sb
     .from("species_profiles")
     .select(profileSelect(false))
@@ -2756,6 +2805,10 @@ export async function getSteckbriefLive(
     }
     if (mediaEmbedAvailable !== false && isMissingMediaEmbed(error.message)) {
       mediaEmbedAvailable = false;
+      return getSteckbriefLive(speciesId, sb, language);
+    }
+    if (mediaRefreshColumnAvailable !== false && /needs_media_refresh/i.test(error.message)) {
+      mediaRefreshColumnAvailable = false;
       return getSteckbriefLive(speciesId, sb, language);
     }
     throw new Error(`Steckbrief-Laden fehlgeschlagen: ${error.message}`);
@@ -2998,6 +3051,7 @@ export async function getSteckbriefLive(
       pollination_notes: row.pollination_notes ?? enrichment?.pollination_notes ?? null,
       care_notes: row.care_notes ?? enrichment?.care_notes ?? null,
       data_tier: resolveDataTier(sp.scientific_name, row.data_tier),
+      needs_media_refresh: Boolean(row.needs_media_refresh),
       review_status: resolveReviewStatus(
         {
           colors: row.colors ?? [],

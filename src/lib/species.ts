@@ -96,6 +96,7 @@ export type SpeciesProfile = {
   data_tier?: 1 | 2;
   review_status?: "reviewed" | "needs_review";
   excluded?: boolean;
+  needs_media_refresh?: boolean;
   /** Sammler-/Kultur-Felder (optional — anzeigen wenn vorhanden) */
   years_to_fruit?: number | null;
   self_fertile?: boolean | null;

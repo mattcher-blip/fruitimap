@@ -46,6 +46,7 @@ export async function GET(request: Request) {
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
               hideExcluded: url.searchParams.get("hideExcluded") !== "0",
               reviewOnly: url.searchParams.get("reviewOnly") === "1",
+              mediaRefreshOnly: url.searchParams.get("mediaRefreshOnly") === "1",
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
               traitMode: "resilient",
               hideExcluded: true,
               reviewOnly: false,
+              mediaRefreshOnly: false,
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -87,6 +89,7 @@ export async function POST(request: Request) {
       traitMode?: "resilient" | "strict";
       hideExcluded?: boolean;
       reviewOnly?: boolean;
+      mediaRefreshOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -107,6 +110,7 @@ export async function POST(request: Request) {
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
           hideExcluded: body.hideExcluded !== false,
           reviewOnly: Boolean(body.reviewOnly),
+          mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
         },
         sort: parseBookSort(body.sort),
         language: parseBookLanguage(body.language),

@@ -78,6 +78,7 @@ export async function fetchCatalogSearch(params: {
       traitMode: params.search.traitMode ?? "resilient",
       hideExcluded: params.search.hideExcluded !== false,
       reviewOnly: Boolean(params.search.reviewOnly),
+      mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 24,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
@@ -173,6 +174,7 @@ export async function fetchBookMeta(params: {
       traitMode: params.search.traitMode ?? "resilient",
       hideExcluded: params.search.hideExcluded !== false,
       reviewOnly: Boolean(params.search.reviewOnly),
+      mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
       sort: params.sort ?? DEFAULT_BOOK_SORT,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
@@ -199,6 +201,7 @@ export async function fetchBookStream(params: {
       traitMode: params.search.traitMode ?? "resilient",
       hideExcluded: params.search.hideExcluded !== false,
       reviewOnly: Boolean(params.search.reviewOnly),
+      mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
       sort: params.sort ?? DEFAULT_BOOK_SORT,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
@@ -231,6 +234,7 @@ export async function fetchBookPage(
         traitMode: stream.search.traitMode ?? "resilient",
         hideExcluded: stream.search.hideExcluded !== false,
         reviewOnly: Boolean(stream.search.reviewOnly),
+        mediaRefreshOnly: Boolean(stream.search.mediaRefreshOnly),
         sort: stream.sort ?? DEFAULT_BOOK_SORT,
         language: stream.language ?? DEFAULT_BOOK_LANGUAGE,
       }),
@@ -241,6 +245,20 @@ export async function fetchBookPage(
     scope: fruitLeaf ? "fruits" : "all",
   });
   return getJson(`/api/catalog/book-page?${qs.toString()}`);
+}
+
+export async function fetchSetSpeciesMediaRefresh(
+  speciesId: string,
+  needsMediaRefresh: boolean,
+): Promise<{ speciesId: string; needsMediaRefresh: boolean }> {
+  return getJson(
+    `/api/catalog/species/${encodeURIComponent(speciesId)}/media-refresh`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ needsMediaRefresh }),
+    },
+  );
 }
 
 export async function fetchSetSpeciesExcluded(

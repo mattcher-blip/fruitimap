@@ -236,6 +236,8 @@ export type SearchState = {
   hideExcluded?: boolean;
   /** Nur Arten mit `review_status = reviewed`. */
   reviewOnly?: boolean;
+  /** Nur Arten mit markierter Bild-Nacharbeit. */
+  mediaRefreshOnly?: boolean;
 };
 
 export function emptyFilterValues(): FilterValues {
@@ -249,6 +251,7 @@ export function emptySearchState(): SearchState {
     traitMode: "resilient",
     hideExcluded: true,
     reviewOnly: false,
+    mediaRefreshOnly: false,
   };
 }
 

@@ -22,6 +22,8 @@ export const BOOK_THEME_EVENT = "fruitimap:book-theme";
 export const BOOK_FILTER_EVENT = "fruitimap:book-filters";
 export const BOOK_OPEN_FILTERS_KEY = "fruitimap.book.openFilters";
 export const BOOK_EXCLUDE_EVENT = "fruitimap:book-exclude";
+export const BOOK_MEDIA_REFRESH_EVENT = "fruitimap:book-media-refresh";
+export const BOOK_MEDIA_REFRESH_STATE_EVENT = "fruitimap:book-media-refresh-state";
 
 export function requestBookExclude(speciesId: string) {
   if (typeof window === "undefined") return;
@@ -40,6 +42,50 @@ export function subscribeBookExclude(
   };
   window.addEventListener(BOOK_EXCLUDE_EVENT, onEvent);
   return () => window.removeEventListener(BOOK_EXCLUDE_EVENT, onEvent);
+}
+
+export function requestBookMediaRefresh(speciesId: string) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(BOOK_MEDIA_REFRESH_EVENT, { detail: { speciesId } }),
+  );
+}
+
+export function subscribeBookMediaRefresh(
+  listener: (speciesId: string) => void,
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const onEvent = (event: Event) => {
+    const speciesId = (event as CustomEvent<{ speciesId?: string }>).detail?.speciesId;
+    if (speciesId) listener(speciesId);
+  };
+  window.addEventListener(BOOK_MEDIA_REFRESH_EVENT, onEvent);
+  return () => window.removeEventListener(BOOK_MEDIA_REFRESH_EVENT, onEvent);
+}
+
+export function publishBookMediaRefreshState(
+  speciesId: string | null,
+  marked: boolean,
+) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(BOOK_MEDIA_REFRESH_STATE_EVENT, {
+      detail: { speciesId, marked },
+    }),
+  );
+}
+
+export function subscribeBookMediaRefreshState(
+  listener: (speciesId: string | null, marked: boolean) => void,
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const onEvent = (event: Event) => {
+    const detail = (event as CustomEvent<{ speciesId?: string | null; marked?: boolean }>)
+      .detail;
+    listener(detail?.speciesId ?? null, Boolean(detail?.marked));
+  };
+  window.addEventListener(BOOK_MEDIA_REFRESH_STATE_EVENT, onEvent);
+  return () => window.removeEventListener(BOOK_MEDIA_REFRESH_STATE_EVENT, onEvent);
 }
 
 export type BookTheme = "light" | "dark";
@@ -200,6 +246,7 @@ export function readBookStreamState(): BookStreamState {
         traitMode: parsed.search?.traitMode === "strict" ? "strict" : "resilient",
         hideExcluded: parsed.search?.hideExcluded !== false,
         reviewOnly: Boolean(parsed.search?.reviewOnly),
+        mediaRefreshOnly: Boolean(parsed.search?.mediaRefreshOnly),
       },
       bookmarkOnly: Boolean(parsed.bookmarkOnly),
       wishlistOnly: Boolean(parsed.wishlistOnly),
@@ -242,6 +289,7 @@ export function readMapFromBook(): MapFromBookPayload | null {
         traitMode: parsed.search.traitMode === "strict" ? "strict" : "resilient",
         hideExcluded: parsed.search.hideExcluded !== false,
         reviewOnly: Boolean(parsed.search.reviewOnly),
+        mediaRefreshOnly: Boolean(parsed.search.mediaRefreshOnly),
       },
     };
   } catch {

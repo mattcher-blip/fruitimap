@@ -17,6 +17,7 @@ import {
   fetchCatalogSearch,
   fetchScopeCounts,
   fetchSetSpeciesExcluded,
+  fetchSetSpeciesMediaRefresh,
   fetchSteckbrief,
 } from "@/lib/catalog/client";
 import { type FoodScope } from "@/lib/catalog/scope";
@@ -62,6 +63,8 @@ import {
   BOOK_OPEN_FILTERS_KEY,
   emptyBookStreamState,
   subscribeBookExclude,
+  subscribeBookMediaRefresh,
+  publishBookMediaRefreshState,
   readBookmark,
   readBookStreamState,
   readBookTheme,
@@ -286,9 +289,12 @@ export function BookReader({
   const [mediaPending, setMediaPending] = useState(false);
   const [awaitingId, setAwaitingId] = useState<string | null>(null);
   const [excludeToast, setExcludeToast] = useState<ExcludeToast | null>(null);
+  const [mediaRefreshToast, setMediaRefreshToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const excludeToastTimer = useRef<number | null>(null);
   const excludeInFlight = useRef<Promise<void> | null>(null);
+  const mediaRefreshToastTimer = useRef<number | null>(null);
+  const mediaRefreshInFlight = useRef(false);
   const currentRef = useRef<LeafBundle>(startLeaf);
   const pagePatchRef = useRef<{
     leafId: string;
@@ -564,6 +570,87 @@ export function BookReader({
     });
   }, [onLeaveToCover, onPageChange, withPagePatch]);
 
+  useEffect(() => {
+    if (current.kind !== "species") {
+      publishBookMediaRefreshState(null, false);
+      return;
+    }
+    publishBookMediaRefreshState(
+      current.id,
+      Boolean(current.data.profile.needs_media_refresh),
+    );
+  }, [current]);
+
+  useEffect(() => {
+    return subscribeBookMediaRefresh((speciesId) => {
+      const leaf = currentRef.current;
+      if (leaf.kind !== "species" || leaf.id !== speciesId) return;
+      if (mediaRefreshInFlight.current) return;
+      const previous = Boolean(leaf.data.profile.needs_media_refresh);
+      const nextMarked = !previous;
+      const copyNow = bookCopy(streamRef.current.language);
+      const patchMarked = (marked: boolean) => {
+        setCurrent((prevLeaf) =>
+          prevLeaf.kind === "species" && prevLeaf.id === speciesId
+            ? {
+                ...prevLeaf,
+                data: {
+                  ...prevLeaf.data,
+                  profile: {
+                    ...prevLeaf.data.profile,
+                    needs_media_refresh: marked,
+                  },
+                },
+              }
+            : prevLeaf,
+        );
+        publishBookMediaRefreshState(speciesId, marked);
+      };
+      patchMarked(nextMarked);
+      setError(null);
+      setMediaRefreshToast(nextMarked ? copyNow.mediaRefreshOn : copyNow.mediaRefreshOff);
+      if (mediaRefreshToastTimer.current) {
+        window.clearTimeout(mediaRefreshToastTimer.current);
+      }
+      mediaRefreshToastTimer.current = window.setTimeout(
+        () => setMediaRefreshToast(null),
+        3200,
+      );
+      mediaRefreshInFlight.current = true;
+      cache.current.clear();
+      void fetchSetSpeciesMediaRefresh(speciesId, nextMarked)
+        .then(async () => {
+          if (!(streamRef.current.search.mediaRefreshOnly && !nextMarked)) return;
+          const refreshId = currentIdRef.current;
+          if (!refreshId || isBookCoverId(refreshId)) return;
+          try {
+            const meta = await fetchBookMeta({
+              speciesId: refreshId,
+              scope: streamRef.current.scope,
+              search: effectiveSearchRef.current,
+              sort: streamRef.current.sort,
+              language: streamRef.current.language,
+            });
+            setCurrent((prevLeaf) =>
+              prevLeaf.id === refreshId ? { ...prevLeaf, meta } : prevLeaf,
+            );
+            setJump(String(Math.max(meta.pageNumber, 1)));
+            onPageChange?.(Math.max(meta.pageNumber, 1));
+          } catch {
+            // The mark is already saved; page numbers refresh on the next load.
+          }
+        })
+        .catch((err: unknown) => {
+          patchMarked(previous);
+          setMediaRefreshToast(null);
+          setError(err instanceof Error ? err.message : copyNow.mediaRefreshError);
+        })
+        .finally(() => {
+          mediaRefreshInFlight.current = false;
+        });
+    });
+  }, [onPageChange]);
+
   const readerNav = useMemo(
     () => ({
       jumpToSpecies: (speciesId: string) => {
@@ -708,6 +795,7 @@ export function BookReader({
             !stream.search.photoOnly &&
             !stream.search.photoOpen &&
             !stream.search.fruitLikely &&
+            !stream.search.mediaRefreshOnly &&
             !stream.search.speciesIds?.length &&
             !stream.bookmarkOnly &&
             !stream.wishlistOnly
@@ -970,6 +1058,7 @@ export function BookReader({
       stream.search.photoOnly ||
       stream.search.photoOpen ||
       stream.search.fruitLikely ||
+      stream.search.mediaRefreshOnly ||
       stream.search.speciesIds?.length ||
       stream.bookmarkOnly ||
       stream.wishlistOnly,
@@ -1083,6 +1172,12 @@ export function BookReader({
         )}
 
         {error && <p className={styles.error}>{error}</p>}
+
+        {mediaRefreshToast && (
+          <div className={styles.excludeToast} role="status">
+            <span>{mediaRefreshToast}</span>
+          </div>
+        )}
 
         {excludeToast && (
           <div className={styles.excludeToast} role="status">

@@ -19,6 +19,8 @@ import {
   readLastPage,
   requestBookExclude,
   requestBookFilters,
+  requestBookMediaRefresh,
+  subscribeBookMediaRefreshState,
 } from "@/frucht-buch/book-storage";
 import { VernacularSuggestField } from "./VernacularSuggestField";
 import { useCatalogSessionOptional } from "./CatalogSession";
@@ -108,6 +110,62 @@ function SearchGlyph() {
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
       <circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <path d="M16 16.4 20.2 20.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function MediaRefreshGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <rect
+        x="3.2"
+        y="5.4"
+        width="13.2"
+        height="10.4"
+        rx="1.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <circle cx="7.1" cy="9" r="1.15" fill="currentColor" />
+      <path
+        d="M5.4 14.2 8 11.2l2.1 2.3 1.7-1.8 2.4 2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16.1 7.2a4.4 4.4 0 0 1 4.7 3.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M20.9 8.2 20.8 11l-2.6-.7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M19.8 16.6a4.4 4.4 0 0 1-4.7-3.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M15 15.6 15.1 12.8l2.6.7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -409,6 +467,22 @@ function BookNavMenu({ onClose }: { onClose: () => void }) {
               />
               Nur geprüfte Arten
             </label>
+            <label className={styles.menuCheck}>
+              <input
+                type="checkbox"
+                checked={Boolean(session.stream.search.mediaRefreshOnly)}
+                onChange={(event) =>
+                  session.setStream((prev) => ({
+                    ...prev,
+                    search: {
+                      ...prev.search,
+                      mediaRefreshOnly: event.target.checked,
+                    },
+                  }))
+                }
+              />
+              Nur Arten mit Bild-Nacharbeit
+            </label>
           </>
         ) : null}
         {lastPage ? (
@@ -471,11 +545,22 @@ export function AppNav() {
   const speciesId = readerSpeciesId(pathname);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mediaRefreshOn, setMediaRefreshOn] = useState(false);
 
   function closeSearch() {
     setSearchOpen(false);
     scheduleHorizontalScrollReset();
   }
+
+  useEffect(() => {
+    return subscribeBookMediaRefreshState((markedId, marked) => {
+      setMediaRefreshOn(Boolean(speciesId && markedId === speciesId && marked));
+    });
+  }, [speciesId]);
+
+  useEffect(() => {
+    setMediaRefreshOn(false);
+  }, [speciesId]);
 
   useEffect(() => {
     if (!searchOpen && !menuOpen) return;
@@ -510,6 +595,25 @@ export function AppNav() {
                 }}
               >
                 <TrashGlyph />
+              </button>
+            ) : null}
+            {speciesId ? (
+              <button
+                type="button"
+                className={
+                  mediaRefreshOn
+                    ? `${styles.iconBtn} ${styles.mediaRefreshBtn} ${styles.mediaRefreshBtnOn}`
+                    : `${styles.iconBtn} ${styles.mediaRefreshBtn}`
+                }
+                aria-label="Bild nacharbeiten"
+                aria-pressed={mediaRefreshOn}
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (searchOpen) closeSearch();
+                  requestBookMediaRefresh(speciesId);
+                }}
+              >
+                <MediaRefreshGlyph />
               </button>
             ) : null}
             <button

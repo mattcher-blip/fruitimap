@@ -35,6 +35,7 @@ export async function GET(request: Request) {
     traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
     hideExcluded: url.searchParams.get("hideExcluded") !== "0",
     reviewOnly: url.searchParams.get("reviewOnly") === "1",
+    mediaRefreshOnly: url.searchParams.get("mediaRefreshOnly") === "1",
   };
 
   const started = Date.now();
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
       traitMode?: "resilient" | "strict";
       hideExcluded?: boolean;
       reviewOnly?: boolean;
+      mediaRefreshOnly?: boolean;
       page?: number;
       pageSize?: number;
       language?: string;
@@ -98,6 +100,7 @@ export async function POST(request: Request) {
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
           hideExcluded: body.hideExcluded !== false,
           reviewOnly: Boolean(body.reviewOnly),
+          mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
         },
         page: body.page ?? 1,
         pageSize: body.pageSize ?? 24,

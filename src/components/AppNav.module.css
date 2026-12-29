@@ -298,6 +298,12 @@
   color: #e03c24;
 }
 
+.iconBtn.mediaRefreshBtnOn {
+  color: #e59a1a;
+  background: #fff7e8;
+  border-color: rgba(229, 154, 26, 0.62);
+}
+
 .iconBtn,
 .overlayClose {
   display: inline-flex;
