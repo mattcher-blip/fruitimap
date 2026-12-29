@@ -28,12 +28,53 @@ function reviewRank(item: SpeciesMedia): number {
   return item.needs_review === true ? 1 : 0;
 }
 
+const WEAK_PHOTO_RE =
+  /\b(insect|insects|caterpillar|larva|larvae|leaf|leaves|foliage|blatt|blätter|raupe|larve|insekt)\b/i;
+
+const FRUIT_AUDIT = new Set(["fruit_close_up", "fruit_on_tree", "cut_fruit"]);
+const WEAK_AUDIT = new Set([
+  "foliage_branch",
+  "flower",
+  "bark_trunk",
+  "herbarium_sheet",
+  "habitat_landscape",
+  "other",
+]);
+
+export function fruitPhotoText(item: SpeciesMedia): string {
+  return [item.caption, item.alt_text, item.url, item.source_name, item.source]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function fruitPhotoRank(item: SpeciesMedia): number {
+  const category = item.audit_category?.trim() ?? "";
+  if (FRUIT_AUDIT.has(category) && (item.fruit_score == null || item.fruit_score >= 60)) {
+    return 4;
+  }
+  if (WEAK_AUDIT.has(category) || WEAK_PHOTO_RE.test(fruitPhotoText(item))) {
+    return 0;
+  }
+  if (item.fruit_score != null && item.fruit_score < 60) return 0;
+  if (item.media_type === "fruit") return 3;
+  if (item.media_type === "illustration") return 2;
+  return 1;
+}
+
+export function isLikelyFruitPhoto(item: SpeciesMedia | null | undefined): boolean {
+  if (!item) return false;
+  const category = item.audit_category?.trim() ?? "";
+  return FRUIT_AUDIT.has(category) && (item.fruit_score == null || item.fruit_score >= 60);
+}
+
 export function pickFruitPlate(media: SpeciesMedia[]): SpeciesMedia | null {
   const usable = media.filter(
     (item) => isPhotoMediaType(item.media_type) && isUsableImageUrl(item.url),
   );
   if (usable.length === 0) return null;
   return [...usable].sort((a, b) => {
+    const fruit = fruitPhotoRank(b) - fruitPhotoRank(a);
+    if (fruit !== 0) return fruit;
     const review = reviewRank(a) - reviewRank(b);
     if (review !== 0) return review;
     return coverRank(a) - coverRank(b);

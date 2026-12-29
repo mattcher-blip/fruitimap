@@ -40,6 +40,8 @@ export function BookCover({
             className={styles.coverPhoto}
             src="/Bilder/Fruitimap-Buchcover.jpeg"
             alt={copy.coverAria}
+            decoding="async"
+            fetchPriority="high"
           />
         </article>
       </div>

@@ -40,6 +40,7 @@ export async function GET(request: Request) {
               filters: parseFilters(url.searchParams.get("filters")) ?? {},
               photoOnly: url.searchParams.get("photo") === "1",
               photoOpen: url.searchParams.get("photo") === "open",
+              fruitLikely: url.searchParams.get("fruit") === "1",
               speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
               traitMode:
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
       filters?: Record<FilterKey, FilterValue>;
       photoOnly?: boolean;
       photoOpen?: boolean;
+      fruitLikely?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
       hideExcluded?: boolean;
@@ -100,6 +102,7 @@ export async function POST(request: Request) {
           filters: body.filters ?? {},
           photoOnly: Boolean(body.photoOnly),
           photoOpen: Boolean(body.photoOpen),
+          fruitLikely: Boolean(body.fruitLikely),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
           hideExcluded: body.hideExcluded !== false,

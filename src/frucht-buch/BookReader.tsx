@@ -105,6 +105,24 @@ function resetReaderScroll() {
     });
 }
 
+function FruitLoadBar({ active, label }: { active: boolean; label: string }) {
+  return (
+    <div
+      className={styles.fruitLoad}
+      role="progressbar"
+      aria-label={label}
+      aria-hidden={!active}
+      data-active={active ? "true" : "false"}
+    >
+      <span className={styles.fruitLoadTrack} />
+      <svg className={styles.fruitLoadIcon} viewBox="0 0 24 24" aria-hidden>
+        <path d="M12 3.2c.4 0 .8.2 1 .6.8 1.4.6 2.6-.2 3.6 1.6-.2 3.2.6 4.1 2.1 1.4 2.3.8 5.4-1.4 7.1-1.3 1-3 1.4-4.5 1.1-2.6-.5-4.6-2.8-4.6-5.5 0-2.4 1.5-4.5 3.7-5.3-.7-1-.8-2.2-.2-3.3.2-.3.6-.4 1.1-.4Z" />
+        <path d="M12.2 3.4c.8-.8 2.1-1 3.1-.5" />
+      </svg>
+    </div>
+  );
+}
+
 function prefetchLeafMedia(bundle: LeafBundle): Promise<void> {
   if (bundle.kind !== "species") return Promise.resolve();
   const plate = pickFruitPlate(bundle.data.media);
@@ -112,6 +130,7 @@ function prefetchLeafMedia(bundle: LeafBundle): Promise<void> {
   if (!url) return Promise.resolve();
   return new Promise((resolve) => {
     const image = new Image();
+    image.decoding = "async";
     image.onload = () => resolve();
     image.onerror = () => resolve();
     image.src = url;
@@ -276,8 +295,7 @@ export function BookReader({
     pageCount: number;
     pageNumber: number;
   } | null>(null);
-  const [dragX, setDragX] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const [stream, setStream] = useState<BookStreamState>(() =>
     streamWithLanguage(initialLanguage),
   );
@@ -406,12 +424,12 @@ export function BookReader({
       resetReaderScroll();
       try {
         if (leafId === currentIdRef.current) {
-          setDragX(0);
+          applyTrackX(0);
           return;
         }
         if (isBookCoverId(leafId)) {
           onLeaveToCover?.();
-          setDragX(0);
+          applyTrackX(0);
           return;
         }
         const language = streamReadyRef.current
@@ -421,7 +439,7 @@ export function BookReader({
         if (cached) {
           applyLeaf(cached);
           setPending(false);
-          setDragX(0);
+          applyTrackX(0);
           void loadLeaf(leafId)
             .then((fresh) => {
               if (currentIdRef.current === leafId) applyLeaf(fresh);
@@ -442,7 +460,7 @@ export function BookReader({
         );
       } finally {
         setPending(false);
-        setDragX(0);
+        applyTrackX(0);
         resetReaderScroll();
       }
     },
@@ -689,6 +707,7 @@ export function BookReader({
             Object.keys(stream.search.filters ?? {}).length === 0 &&
             !stream.search.photoOnly &&
             !stream.search.photoOpen &&
+            !stream.search.fruitLikely &&
             !stream.search.speciesIds?.length &&
             !stream.bookmarkOnly &&
             !stream.wishlistOnly
@@ -758,13 +777,19 @@ export function BookReader({
           : Promise.resolve(null),
         nextId ? loadLeaf(nextId).catch(() => null) : Promise.resolve(null),
       ]);
-      const followId = nextLeaf?.meta.nextId ?? null;
-      if (followId) await loadLeaf(followId).catch(() => null);
+      const prevPrevId = prevLeaf?.meta.prevId ?? null;
+      const nextNextId = nextLeaf?.meta.nextId ?? null;
+      const [prevPrevLeaf, nextNextLeaf] = await Promise.all([
+        prevPrevId && !isBookCoverId(prevPrevId)
+          ? loadLeaf(prevPrevId).catch(() => null)
+          : Promise.resolve(null),
+        nextNextId ? loadLeaf(nextNextId).catch(() => null) : Promise.resolve(null),
+      ]);
       if (cancelled) return;
       setPrev(prevLeaf);
       setNext(nextLeaf);
       const keep = new Set(
-        [current.id, prevId, nextId, followId]
+        [current.id, prevId, nextId, prevPrevId, nextNextId]
           .filter(Boolean)
           .map((id) => leafCacheKey(id as string, streamRef.current.language)),
       );
@@ -773,6 +798,8 @@ export function BookReader({
       }
       if (prevLeaf) void prefetchLeafMedia(prevLeaf);
       if (nextLeaf) void prefetchLeafMedia(nextLeaf);
+      if (prevPrevLeaf) void prefetchLeafMedia(prevPrevLeaf);
+      if (nextNextLeaf) void prefetchLeafMedia(nextNextLeaf);
     }
     if (streamReady && !emptyStream) void prefetch();
     return () => {
@@ -841,6 +868,13 @@ export function BookReader({
     }
   }
 
+  function applyTrackX(x: number, dragging = false) {
+    const node = trackRef.current;
+    if (!node) return;
+    node.style.transform = `translate3d(${x}px, 0, 0)`;
+    node.classList.toggle(styles.trackDragging, dragging);
+  }
+
   function resetSwipe() {
     startX.current = null;
     startY.current = null;
@@ -848,8 +882,7 @@ export function BookReader({
     dragXRef.current = 0;
     dragYRef.current = 0;
     velocityX.current = 0;
-    setDragging(false);
-    setDragX(0);
+    applyTrackX(0);
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -863,8 +896,7 @@ export function BookReader({
     lastMoveX.current = event.clientX;
     lastMoveT.current = event.timeStamp;
     velocityX.current = 0;
-    setDragging(false);
-    setDragX(0);
+    applyTrackX(0);
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -875,8 +907,7 @@ export function BookReader({
     if (!axisLock.current) {
       if (isVerticalGesture(dx, dy)) {
         axisLock.current = "y";
-        setDragging(false);
-        setDragX(0);
+        applyTrackX(0);
         return;
       }
       if (!isHorizontalLock(dx, dy)) return;
@@ -886,7 +917,7 @@ export function BookReader({
       } catch {
         // Capture can fail for synthetic or already-released pointers.
       }
-      setDragging(true);
+      applyTrackX(0, true);
     }
     if (axisLock.current !== "x") return;
     event.preventDefault();
@@ -895,7 +926,7 @@ export function BookReader({
     lastMoveX.current = event.clientX;
     lastMoveT.current = event.timeStamp;
     dragXRef.current = dx;
-    setDragX(dampedDragX(dx));
+    applyTrackX(dampedDragX(dx), true);
   }
 
   function onPointerUp() {
@@ -910,10 +941,9 @@ export function BookReader({
     dragXRef.current = 0;
     dragYRef.current = 0;
     velocityX.current = 0;
-    setDragging(false);
+    applyTrackX(0);
     if (swiped && dx > 0) goPrev();
     else if (swiped && dx < 0) goNext();
-    setDragX(0);
   }
 
   function showOnMap() {
@@ -939,6 +969,7 @@ export function BookReader({
       Object.keys(stream.search.filters ?? {}).length > 0 ||
       stream.search.photoOnly ||
       stream.search.photoOpen ||
+      stream.search.fruitLikely ||
       stream.search.speciesIds?.length ||
       stream.bookmarkOnly ||
       stream.wishlistOnly,
@@ -949,15 +980,10 @@ export function BookReader({
   return (
     <BookReaderContext.Provider value={readerNav}>
       <div className={styles.reader} data-book-theme={theme} data-book-reader="">
-        <div
-          className={styles.loadBar}
-          role="progressbar"
-          aria-label={copy.loadingPage}
-          aria-hidden={!(pending || mediaPending || awaitingId)}
-          data-active={pending || mediaPending || awaitingId ? "true" : "false"}
-        >
-          {pending || mediaPending || awaitingId ? <span /> : null}
-        </div>
+        <FruitLoadBar
+          active={Boolean(pending || mediaPending || awaitingId)}
+          label={copy.loadingPage}
+        />
         {filtersOpen && (
           <div
             className={styles.drawerScrim}
@@ -1182,8 +1208,7 @@ export function BookReader({
           </article>
         ) : awaitingId ? (
           <article className={styles.emptyLeaf}>
-            <p className={styles.emptyKicker}>{copy.loadingPage}</p>
-            <h1 className={styles.emptyTitle}>{copy.loadingPage}</h1>
+            <FruitLoadBar active label={copy.loadingPage} />
           </article>
         ) : (
           <div
@@ -1195,10 +1220,10 @@ export function BookReader({
             onPointerCancel={resetSwipe}
           >
             <div
-              className={dragging ? `${styles.track} ${styles.trackDragging}` : styles.track}
+              ref={trackRef}
+              className={styles.track}
               data-book-track=""
               data-spread={next ? "true" : "false"}
-              style={{ transform: `translateX(${dragX}px)` }}
             >
               {prev && (
                 <div className={`${styles.slot} ${styles.slotSide}`} aria-hidden>

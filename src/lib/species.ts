@@ -120,6 +120,7 @@ export type SpeciesMedia = {
   media_type: string;
   url: string;
   caption: string | null;
+  alt_text?: string | null;
   is_primary: boolean;
   is_cover?: boolean;
   source_name?: string | null;
@@ -129,6 +130,8 @@ export type SpeciesMedia = {
   attribution?: string | null;
   taxon_id?: string | null;
   needs_review?: boolean;
+  audit_category?: string | null;
+  fruit_score?: number | null;
 };
 
 /** Aggregierte Steckbrief-Ansicht (Join über Schema-Tabellen). */

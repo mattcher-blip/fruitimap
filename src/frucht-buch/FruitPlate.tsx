@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fruitMediaDisplayUrl, fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
+import {
+  fruitMediaDisplayUrl,
+  fruitPlateCredit,
+  isLikelyFruitPhoto,
+  pickFruitPlate,
+} from "@/lib/fruit-media";
 import type { SpeciesMedia } from "@/lib/species";
 import { PhotoPlaceholder } from "./PhotoPlaceholder";
 import styles from "./ArtSteckbrief.module.css";
@@ -12,6 +17,9 @@ type FruitPlateProps = {
   family?: string | null;
   genus?: string | null;
   callout?: string | null;
+  priority?: boolean;
+  fruitLikelyLabel?: string;
+  fruitWeakLabel?: string;
 };
 
 export function FruitPlate({
@@ -20,6 +28,9 @@ export function FruitPlate({
   family,
   genus,
   callout,
+  priority = false,
+  fruitLikelyLabel = "Frucht-Foto wahrscheinlich",
+  fruitWeakLabel = "Foto prüfen",
 }: FruitPlateProps) {
   const plate = pickFruitPlate(media);
   const previewUrl = fruitMediaDisplayUrl(plate?.url, "medium") ?? plate?.url ?? "";
@@ -46,6 +57,7 @@ export function FruitPlate({
   }
 
   const credit = fruitPlateCredit(plate);
+  const likely = isLikelyFruitPhoto(plate);
 
   return (
     <figure className={styles.plate}>
@@ -54,9 +66,10 @@ export function FruitPlate({
         <img
           className={styles.plateImg}
           src={src || plate.url}
-          alt={plate.caption || scientificName}
-          loading="lazy"
+          alt={plate.alt_text || plate.caption || scientificName}
+          loading={priority ? "eager" : "lazy"}
           decoding="async"
+          fetchPriority={priority ? "high" : "low"}
           onError={() => {
             if (plate.url && src !== plate.url) {
               setSrc(plate.url);
@@ -67,14 +80,15 @@ export function FruitPlate({
         />
       </div>
       {callout ? <PlateCallout text={callout} /> : null}
-      {(credit || plate.needs_review) && (
-        <figcaption className={styles.plateCaption}>
-          {credit}
-          {plate.needs_review ? (
-            <span className={styles.plateReview}>Beleg prüfen</span>
-          ) : null}
-        </figcaption>
-      )}
+      <figcaption className={styles.plateCaption}>
+        {credit}
+        <span className={likely ? styles.plateFruitBadge : styles.plateWeakBadge}>
+          {likely ? fruitLikelyLabel : fruitWeakLabel}
+        </span>
+        {plate.needs_review ? (
+          <span className={styles.plateReview}>Beleg prüfen</span>
+        ) : null}
+      </figcaption>
     </figure>
   );
 }

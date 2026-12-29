@@ -20,6 +20,7 @@ import {
 } from "@/lib/species";
 import {
   fruitMediaDisplayUrl,
+  isLikelyFruitPhoto,
   isUsableImageUrl,
   PHOTO_MEDIA_TYPES,
   pickFruitPlate,
@@ -1351,6 +1352,101 @@ async function speciesIdsWithoutPhoto(
   return pool.filter((id) => !photos.has(id));
 }
 
+const FRUIT_LIKELY_CACHE_MS = 60_000;
+let fruitLikelyCache: { at: number; ids: Set<string> } | null = null;
+
+async function attachMediaAudit(
+  sb: SupabaseClient,
+  media: SpeciesMedia[],
+): Promise<SpeciesMedia[]> {
+  if (media.length === 0) return media;
+  const ids = media.map((item) => item.id);
+  const byId = new Map<
+    string,
+    { category: string | null; fruit_score: number | null }
+  >();
+  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
+    const chunk = ids.slice(i, i + ID_IN_CHUNK);
+    const { data, error } = await sb
+      .from("species_media_audit")
+      .select("media_id, category, fruit_score")
+      .in("media_id", chunk);
+    if (error) return media;
+    for (const row of data ?? []) {
+      if (!row.media_id) continue;
+      byId.set(row.media_id as string, {
+        category: (row.category as string | null) ?? null,
+        fruit_score:
+          typeof row.fruit_score === "number" ? row.fruit_score : null,
+      });
+    }
+  }
+  return media.map((item) => {
+    const audit = byId.get(item.id);
+    return audit
+      ? { ...item, audit_category: audit.category, fruit_score: audit.fruit_score }
+      : item;
+  });
+}
+
+async function allLikelyFruitSpeciesIds(sb: SupabaseClient): Promise<Set<string>> {
+  if (fruitLikelyCache && Date.now() - fruitLikelyCache.at < FRUIT_LIKELY_CACHE_MS) {
+    return fruitLikelyCache.ids;
+  }
+  const rows = await fetchAllRows<{
+    id: string;
+    species_id: string;
+    media_type: string | null;
+    url: string | null;
+    caption: string | null;
+    alt_text?: string | null;
+    is_primary: boolean | null;
+    is_cover?: boolean | null;
+  }>((from, to) =>
+    sb
+      .from("species_media")
+      .select("id, species_id, media_type, url, caption, alt_text, is_primary, is_cover")
+      .in("media_type", [...PHOTO_MEDIA_TYPES])
+      .order("species_id")
+      .range(from, to),
+  );
+  const media = await attachMediaAudit(
+    sb,
+    rows.map((row) => ({
+      id: row.id,
+      species_id: row.species_id,
+      media_type: row.media_type ?? "image",
+      url: row.url ?? "",
+      caption: row.caption,
+      alt_text: row.alt_text ?? null,
+      is_primary: Boolean(row.is_primary),
+      is_cover: Boolean(row.is_cover),
+    })),
+  );
+  const bySpecies = new Map<string, SpeciesMedia[]>();
+  for (const item of media) {
+    const list = bySpecies.get(item.species_id) ?? [];
+    list.push(item);
+    bySpecies.set(item.species_id, list);
+  }
+  const ids = new Set<string>();
+  for (const [speciesId, items] of bySpecies) {
+    if (isLikelyFruitPhoto(pickFruitPlate(items))) ids.add(speciesId);
+  }
+  fruitLikelyCache = { at: Date.now(), ids };
+  return ids;
+}
+
+async function speciesIdsWithLikelyFruitPhoto(
+  sb: SupabaseClient,
+  scope: FoodScope,
+  constrainedIds?: string[],
+): Promise<string[]> {
+  const likely = await allLikelyFruitSpeciesIds(sb);
+  const pool = constrainedIds ?? (await scopedSpeciesIds(sb, scope));
+  return pool.filter((id) => likely.has(id));
+}
+
 async function speciesIdsWithPhotoInScope(
   sb: SupabaseClient,
   scope: FoodScope,
@@ -1736,6 +1832,12 @@ export async function searchCatalog(
   }
   if (params.search.photoOpen) {
     constrainedIds = await speciesIdsWithoutPhoto(sb, params.scope, constrainedIds);
+  } else if (params.search.fruitLikely) {
+    constrainedIds = await speciesIdsWithLikelyFruitPhoto(
+      sb,
+      params.scope,
+      constrainedIds,
+    );
   }
   if (constrainedIds && constrainedIds.length === 0) {
     return {
@@ -2271,6 +2373,12 @@ async function openCatalogQuery(
   }
   if (params.search.photoOpen) {
     constrainedIds = await speciesIdsWithoutPhoto(sb, params.scope, constrainedIds);
+  } else if (params.search.fruitLikely) {
+    constrainedIds = await speciesIdsWithLikelyFruitPhoto(
+      sb,
+      params.scope,
+      constrainedIds,
+    );
   } else if (
     params.search.photoOnly &&
     traitModeOf(params.search.traitMode) === "strict"
@@ -2381,7 +2489,7 @@ async function plateForSpecies(
   const full = await sb
     .from("species_media")
     .select(
-      "id, species_id, media_type, url, caption, is_primary, is_cover, license, attribution, needs_review",
+      "id, species_id, media_type, url, caption, alt_text, is_primary, is_cover, license, attribution, needs_review",
     )
     .eq("species_id", speciesId);
   const rows = !full.error
@@ -2392,18 +2500,22 @@ async function plateForSpecies(
           .select("id, species_id, media_type, url, caption, is_primary, license, attribution")
           .eq("species_id", speciesId)
       ).data;
-  const media: SpeciesMedia[] = (rows ?? []).map((item) => ({
-    id: item.id as string,
-    species_id: speciesId,
-    media_type: (item.media_type as string) ?? "image",
-    url: (item.url as string) ?? "",
-    caption: (item.caption as string | null) ?? null,
-    is_primary: Boolean(item.is_primary),
-    is_cover: Boolean((item as { is_cover?: boolean | null }).is_cover),
-    license: (item.license as string | null) ?? null,
-    attribution: (item.attribution as string | null) ?? null,
-    needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
-  }));
+  const media: SpeciesMedia[] = await attachMediaAudit(
+    sb,
+    (rows ?? []).map((item) => ({
+      id: item.id as string,
+      species_id: speciesId,
+      media_type: (item.media_type as string) ?? "image",
+      url: (item.url as string) ?? "",
+      caption: (item.caption as string | null) ?? null,
+      alt_text: (item as { alt_text?: string | null }).alt_text ?? null,
+      is_primary: Boolean(item.is_primary),
+      is_cover: Boolean((item as { is_cover?: boolean | null }).is_cover),
+      license: (item.license as string | null) ?? null,
+      attribution: (item.attribution as string | null) ?? null,
+      needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
+    })),
+  );
   return plateFields(media);
 }
 
@@ -2681,7 +2793,7 @@ export async function getSteckbriefLive(
     sb
       .from("species_media")
       .select(
-        "id, species_id, media_type, url, caption, is_primary, is_cover, sort_order, source, source_name, external_id, license, attribution, taxon_id, needs_review",
+        "id, species_id, media_type, url, caption, alt_text, is_primary, is_cover, sort_order, source, source_name, external_id, license, attribution, taxon_id, needs_review",
       )
       .eq("species_id", speciesId)
       .order("sort_order", { ascending: true })
@@ -2690,7 +2802,7 @@ export async function getSteckbriefLive(
         const credited = await sb
           .from("species_media")
           .select(
-            "id, species_id, media_type, url, caption, is_primary, is_cover, sort_order, source_name, license, attribution, needs_review",
+            "id, species_id, media_type, url, caption, alt_text, is_primary, is_cover, sort_order, source_name, license, attribution, needs_review",
           )
           .eq("species_id", speciesId)
           .order("sort_order", { ascending: true });
@@ -2774,6 +2886,45 @@ export async function getSteckbriefLive(
         : undefined,
     };
   });
+
+  const media = await attachMediaAudit(
+    sb,
+    (mediaRes.data ?? []).map((raw) => {
+      const m = raw as {
+        id: string;
+        species_id: string;
+        media_type: string;
+        url: string;
+        caption: string | null;
+        is_primary: boolean;
+        is_cover?: boolean | null;
+        source?: string | null;
+        source_name?: string | null;
+        external_id?: string | null;
+        license?: string | null;
+        attribution?: string | null;
+        taxon_id?: string | null;
+        needs_review?: boolean | null;
+      };
+      return {
+        id: m.id,
+        species_id: m.species_id,
+        media_type: m.media_type ?? "image",
+        url: m.url ?? "",
+        caption: m.caption ?? null,
+        alt_text: (m as { alt_text?: string | null }).alt_text ?? null,
+        is_primary: Boolean(m.is_primary),
+        is_cover: Boolean(m.is_cover),
+        source: m.source ?? null,
+        source_name: m.source_name ?? null,
+        external_id: m.external_id ?? null,
+        license: m.license ?? null,
+        attribution: m.attribution ?? null,
+        taxon_id: m.taxon_id ?? null,
+        needs_review: m.needs_review ?? undefined,
+      };
+    }),
+  );
 
   const data: SpeciesSteckbrief = {
     species: {
@@ -2859,40 +3010,7 @@ export async function getSteckbriefLive(
       ),
     },
     regions,
-    media: (mediaRes.data ?? []).map((raw) => {
-      const m = raw as {
-        id: string;
-        species_id: string;
-        media_type: string;
-        url: string;
-        caption: string | null;
-        is_primary: boolean;
-        is_cover?: boolean | null;
-        source?: string | null;
-        source_name?: string | null;
-        external_id?: string | null;
-        license?: string | null;
-        attribution?: string | null;
-        taxon_id?: string | null;
-        needs_review?: boolean | null;
-      };
-      return {
-        id: m.id,
-        species_id: m.species_id,
-        media_type: m.media_type ?? "image",
-        url: m.url ?? "",
-        caption: m.caption ?? null,
-        is_primary: Boolean(m.is_primary),
-        is_cover: Boolean(m.is_cover),
-        source: m.source ?? null,
-        source_name: m.source_name ?? null,
-        external_id: m.external_id ?? null,
-        license: m.license ?? null,
-        attribution: m.attribution ?? null,
-        taxon_id: m.taxon_id ?? null,
-        needs_review: m.needs_review ?? undefined,
-      };
-    }),
+    media,
     related: (relatedRes.data ?? []).map((r) => ({
       id: r.id,
       scientific_name: r.scientific_name,

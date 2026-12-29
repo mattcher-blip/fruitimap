@@ -138,6 +138,8 @@ export type BookCopy = {
   photo: string;
   photoOnly: string;
   photoOpen: string;
+  fruitLikely: string;
+  fruitPhotoWeak: string;
   showUnreviewed: string;
   unreviewedVisible: string;
   noBookmarkYet: string;
@@ -339,6 +341,8 @@ const de: BookCopy = {
   photo: "Foto",
   photoOnly: "Nur mit Foto",
   photoOpen: "Foto offen",
+  fruitLikely: "Frucht-Foto wahrscheinlich",
+  fruitPhotoWeak: "Foto prüfen",
   showUnreviewed: "Ungeprüfte Merkmale zeigen",
   unreviewedVisible: "Ungeprüfte Merkmale sichtbar",
   noBookmarkYet: "Noch kein Lesezeichen",
@@ -613,6 +617,8 @@ const en: BookCopy = {
   photo: "Photo",
   photoOnly: "Photo only",
   photoOpen: "Photo open",
+  fruitLikely: "Likely fruit photo",
+  fruitPhotoWeak: "Check photo",
   showUnreviewed: "Show unchecked traits",
   unreviewedVisible: "Unchecked traits visible",
   noBookmarkYet: "No bookmark yet",
@@ -884,6 +890,8 @@ const es: BookCopy = {
   photo: "Foto",
   photoOnly: "Solo con foto",
   photoOpen: "Foto abierta",
+  fruitLikely: "Foto de fruto probable",
+  fruitPhotoWeak: "Revisar foto",
   showUnreviewed: "Mostrar rasgos no revisados",
   unreviewedVisible: "Rasgos no revisados visibles",
   noBookmarkYet: "Aún no hay marcador",
@@ -1154,6 +1162,8 @@ const pt: BookCopy = {
   photo: "Foto",
   photoOnly: "Só com foto",
   photoOpen: "Foto em aberto",
+  fruitLikely: "Foto de fruto provável",
+  fruitPhotoWeak: "Verificar foto",
   showUnreviewed: "Mostrar traços não verificados",
   unreviewedVisible: "Traços não verificados visíveis",
   noBookmarkYet: "Ainda sem marcador",
@@ -1424,6 +1434,8 @@ const fr: BookCopy = {
   photo: "Photo",
   photoOnly: "Avec photo seulement",
   photoOpen: "Photo ouverte",
+  fruitLikely: "Photo de fruit probable",
+  fruitPhotoWeak: "Vérifier la photo",
   showUnreviewed: "Afficher les traits non vérifiés",
   unreviewedVisible: "Traits non vérifiés visibles",
   noBookmarkYet: "Pas encore de marque-page",
@@ -1694,6 +1706,8 @@ const it: BookCopy = {
   photo: "Foto",
   photoOnly: "Solo con foto",
   photoOpen: "Foto aperta",
+  fruitLikely: "Foto del frutto probabile",
+  fruitPhotoWeak: "Controlla foto",
   showUnreviewed: "Mostra tratti non verificati",
   unreviewedVisible: "Tratti non verificati visibili",
   noBookmarkYet: "Nessun segnalibro ancora",
@@ -1966,6 +1980,8 @@ const ja: BookCopy = {
   photo: "写真",
   photoOnly: "写真ありのみ",
   photoOpen: "写真は未記載",
+  fruitLikely: "果実写真の可能性が高い",
+  fruitPhotoWeak: "写真を確認",
   showUnreviewed: "未確認の形質を表示",
   unreviewedVisible: "未確認の形質を表示中",
   noBookmarkYet: "しおりはまだありません",

@@ -295,6 +295,9 @@ export function ArtSteckbrief({
         family={family.scientific_name}
         genus={genus.scientific_name}
         callout={plateCallout}
+        priority={interactive}
+        fruitLikelyLabel={copy.fruitLikely}
+        fruitWeakLabel={copy.fruitPhotoWeak}
       />
 
       {showTaste && (

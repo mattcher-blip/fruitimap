@@ -223,6 +223,8 @@ export type SearchState = {
   photoOnly?: boolean;
   /** Nur Arten ohne freies Fruchtfoto — Nachpflege */
   photoOpen?: boolean;
+  /** Nur Arten, deren gewähltes Foto wahrscheinlich die Frucht zeigt. */
+  fruitLikely?: boolean;
   /** Einschränkung auf bestimmte Arten (Lesezeichen / Wunschliste) */
   speciesIds?: string[];
   /**

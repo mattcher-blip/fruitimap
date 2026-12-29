@@ -14,6 +14,7 @@ export async function POST(request: Request) {
       filters?: Record<FilterKey, FilterValue>;
       photoOnly?: boolean;
       photoOpen?: boolean;
+      fruitLikely?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
       hideExcluded?: boolean;
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
         filters: body.filters ?? {},
         photoOnly: Boolean(body.photoOnly),
         photoOpen: Boolean(body.photoOpen),
+        fruitLikely: Boolean(body.fruitLikely),
         speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
         traitMode: body.traitMode === "strict" ? "strict" : "resilient",
         hideExcluded: body.hideExcluded !== false,
