@@ -17,8 +17,6 @@ import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/f
 import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
 import { SpeciesCard } from "./SpeciesCard";
-import { BookCover } from "./BookCover";
-import { BookFrontMatter } from "./BookFrontMatter";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookSortSelect } from "./BookSortSelect";
 import {
@@ -31,7 +29,6 @@ import {
   type BookLastPage,
   type BookStreamState,
   type BookView,
-  type FrontPage,
 } from "./book-storage";
 import styles from "./frucht-buch.module.css";
 import bookStyles from "./book.module.css";
@@ -52,7 +49,6 @@ export function FruchtBuchPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [bookView, setBookView] = useState<BookView>("cover");
-  const [frontPage, setFrontPage] = useState<FrontPage>("widmung");
   const [bookmark, setBookmark] = useState<BookBookmark | null>(null);
   const [lastPage, setLastPage] = useState<BookLastPage | null>(null);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
@@ -252,7 +248,7 @@ export function FruchtBuchPage() {
     setSamplePending(true);
     try {
       const stored = readBookStreamState();
-      const result = await fetchBookPage(1, stored.scope !== "all", {
+      const result = await fetchBookPage(2, stored.scope !== "all", {
         scope: stored.scope,
         search: stored.search,
         sort: stored.sort,
@@ -303,49 +299,6 @@ export function FruchtBuchPage() {
     }
   }
 
-  if (bookView === "cover") {
-    return (
-      <main>
-        <BookCover
-          speciesCount={fruitsCount}
-          samplePending={samplePending}
-          language={language}
-          onOpen={() => {
-            setFrontPage("widmung");
-            setView("front");
-          }}
-          onSearch={() => {
-            void openBookStream();
-          }}
-          onOpenSample={() => void openAbiuSample()}
-        />
-      </main>
-    );
-  }
-
-  if (bookView === "front") {
-    return (
-      <main>
-        <BookFrontMatter
-          page={frontPage}
-          onPageChange={setFrontPage}
-          bookmark={bookmark}
-          lastPage={lastPage}
-          speciesCount={fruitsCount}
-          samplePending={samplePending}
-          sort={sort}
-          language={language}
-          onSortChange={setSort}
-          onOpenCatalog={() => {
-            void openBookStream();
-          }}
-          onOpenSample={() => void openAbiuSample()}
-          onCloseCover={() => setView("cover")}
-        />
-      </main>
-    );
-  }
-
   const copy = bookCopy(language);
 
   return (
@@ -355,11 +308,10 @@ export function FruchtBuchPage() {
           type="button"
           className={bookStyles.catalogBack}
           onClick={() => {
-            setFrontPage("sprung");
-            setView("front");
+            router.push(withBookLanguage("/frucht-buch", language));
           }}
         >
-          {copy.toFrontMatter}
+          {copy.toCover}
         </button>
       </div>
       <header className={moduleStyles.intro}>

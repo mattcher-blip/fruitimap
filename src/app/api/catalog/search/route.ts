@@ -32,6 +32,8 @@ export async function GET(request: Request) {
     photoOpen: url.searchParams.get("photo") === "open",
     speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
     traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
+    hideExcluded: url.searchParams.get("hideExcluded") !== "0",
+    reviewOnly: url.searchParams.get("reviewOnly") === "1",
   };
 
   const started = Date.now();
@@ -72,6 +74,8 @@ export async function POST(request: Request) {
       photoOpen?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
+      hideExcluded?: boolean;
+      reviewOnly?: boolean;
       page?: number;
       pageSize?: number;
       language?: string;
@@ -89,6 +93,8 @@ export async function POST(request: Request) {
           photoOpen: Boolean(body.photoOpen),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
+          hideExcluded: body.hideExcluded !== false,
+          reviewOnly: Boolean(body.reviewOnly),
         },
         page: body.page ?? 1,
         pageSize: body.pageSize ?? 24,

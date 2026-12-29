@@ -18,7 +18,7 @@
 
 .coverShell {
   position: relative;
-  width: min(100%, 28rem);
+  width: min(100%, 22rem);
   aspect-ratio: 3 / 4.2;
   max-height: min(74dvh, 40rem);
   padding: 0.45rem;
@@ -48,6 +48,37 @@
   color: #f4f7fb;
   box-shadow: inset 0 0 0 1px rgba(186, 214, 240, 0.16);
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
+}
+
+.coverPhoto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.coverPageLabel,
+.coverClaimLine {
+  margin: 0.55rem 0 0;
+  max-width: min(100%, 28rem);
+  text-align: center;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.coverClaimLine {
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.coverActionsPlain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: min(100%, 28rem);
+  margin-top: 0.7rem;
 }
 
 .coverGrid {

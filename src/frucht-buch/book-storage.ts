@@ -20,6 +20,7 @@ export const BOOK_STREAM_KEY = "fruitimap.book.stream";
 export const BOOK_THEME_KEY = "fruitimap.book.theme";
 export const BOOK_THEME_EVENT = "fruitimap:book-theme";
 export const BOOK_FILTER_EVENT = "fruitimap:book-filters";
+export const BOOK_OPEN_FILTERS_KEY = "fruitimap.book.openFilters";
 
 export type BookTheme = "light" | "dark";
 
@@ -176,6 +177,8 @@ export function readBookStreamState(): BookStreamState {
           ? parsed.search.speciesIds
           : undefined,
         traitMode: parsed.search?.traitMode === "strict" ? "strict" : "resilient",
+        hideExcluded: parsed.search?.hideExcluded !== false,
+        reviewOnly: Boolean(parsed.search?.reviewOnly),
       },
       bookmarkOnly: Boolean(parsed.bookmarkOnly),
       wishlistOnly: Boolean(parsed.wishlistOnly),
@@ -215,6 +218,8 @@ export function readMapFromBook(): MapFromBookPayload | null {
           ? parsed.search.speciesIds
           : undefined,
         traitMode: parsed.search.traitMode === "strict" ? "strict" : "resilient",
+        hideExcluded: parsed.search.hideExcluded !== false,
+        reviewOnly: Boolean(parsed.search.reviewOnly),
       },
     };
   } catch {

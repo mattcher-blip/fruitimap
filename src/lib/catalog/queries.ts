@@ -48,6 +48,8 @@ import {
 } from "@/lib/vernacular-search";
 import { getSupabaseEnvDiagnostics } from "@/lib/supabase/env";
 import {
+  BOOK_COVER_ID,
+  activeBookPages,
   genusFromOutlookId,
   genusOutlookTitle,
   isGenusOutlookId,
@@ -261,6 +263,7 @@ let tierColumnsAvailable: boolean | null = null;
 let mediaEmbedAvailable: boolean | null = null;
 let enrichmentColumnsAvailable: boolean | null = null;
 let cultureColumnsAvailable: boolean | null = null;
+let excludedColumnAvailable: boolean | null = null;
 
 const CULTURE_SELECT_LINES = `  pairings_notes,
   pollination_notes,
@@ -293,6 +296,8 @@ function applyDemoFilters(
   const f = search.filters;
 
   return items.filter((item) => {
+    if (search.hideExcluded !== false && item.profile.excluded) return false;
+    if (search.reviewOnly && item.profile.review_status !== "reviewed") return false;
     if (search.speciesIds) {
       if (!search.speciesIds.includes(item.species.id)) return false;
     }
@@ -546,6 +551,28 @@ function applyScopeFilter<T extends { overlaps: (col: string, val: string[]) => 
     return query.overlaps("used_parts", [...FRUIT_USED_PARTS]);
   }
   return query;
+}
+
+async function probeExcludedColumn(sb: SupabaseClient): Promise<boolean> {
+  if (excludedColumnAvailable !== null) return excludedColumnAvailable;
+  const probe = await sb.from("species_profiles").select("excluded").limit(1);
+  excludedColumnAvailable = !probe.error;
+  return excludedColumnAvailable;
+}
+
+function applyCurationFilter<
+  T extends {
+    eq: (col: string, val: string | boolean) => T;
+  },
+>(query: T, search: SearchState): T {
+  let next = query;
+  if (search.hideExcluded !== false && excludedColumnAvailable) {
+    next = next.eq("excluded", false);
+  }
+  if (search.reviewOnly && tierColumnsAvailable !== false) {
+    next = next.eq("review_status", "reviewed");
+  }
+  return next;
 }
 
 function applyBookOrder(
@@ -1700,6 +1727,7 @@ export async function searchCatalog(
     const probe = await sb.from("species_profiles").select("data_tier").limit(1);
     tierColumnsAvailable = !probe.error;
   }
+  await probeExcludedColumn(sb);
   if (mediaEmbedAvailable === null) {
     const probe = await sb
       .from("species")
@@ -1725,6 +1753,7 @@ export async function searchCatalog(
       : sb.from("species_profiles").select(opts?.select ?? select, { count: "exact" });
     query = applyScopeFilter(query, params.scope);
     query = applyPhotoFilter(query, strictPhoto);
+    query = applyCurationFilter(query, params.search);
     if (
       countryDistributionFallback &&
       typeof params.search.filters.countries === "string" &&
@@ -2260,6 +2289,7 @@ async function openCatalogQuery(
     const probe = await sb.from("species_profiles").select("data_tier").limit(1);
     tierColumnsAvailable = !probe.error;
   }
+  await probeExcludedColumn(sb);
   const strictPhoto =
     Boolean(params.search.photoOnly) &&
     !params.search.photoOpen &&
@@ -2275,6 +2305,7 @@ async function openCatalogQuery(
       : sb.from("species_profiles").select(select);
     query = applyScopeFilter(query, params.scope);
     query = applyPhotoFilter(query, strictPhoto);
+    query = applyCurationFilter(query, params.search);
     if (
       countryDistributionFallback &&
       typeof params.search.filters.countries === "string" &&
@@ -2342,6 +2373,25 @@ async function plateForSpecies(
     needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
   }));
   return plateFields(media);
+}
+
+function bookPageCount(streamLength: number): number {
+  return Math.max(streamLength + 1, 1);
+}
+
+function bookCoverPageRef(pageCount: number): BookPageRef {
+  return {
+    speciesId: BOOK_COVER_ID,
+    scientificName: "Fruitimap",
+    pageNumber: 1,
+    pageCount,
+    hasPhoto: true,
+    photoUrl: "/Bilder/Fruitimap-Buchcover.jpeg",
+    photoFullUrl: "/Bilder/Fruitimap-Buchcover.jpeg",
+    photoLicense: null,
+    photoAttribution: null,
+    kind: "cover",
+  };
 }
 
 function bookPageFromPlate(
@@ -2500,20 +2550,21 @@ export function bookMetaFromStream(
   ids: string[],
   speciesId: string,
 ): BookLeafMeta {
-  const index = ids.indexOf(speciesId);
+  const pages = activeBookPages(ids);
+  const index = pages.indexOf(speciesId);
   if (index < 0) {
     return {
       pageNumber: 0,
-      pageCount: ids.length,
-      prevId: null,
+      pageCount: pages.length,
+      prevId: BOOK_COVER_ID,
       nextId: ids[0] ?? null,
     };
   }
   return {
     pageNumber: index + 1,
-    pageCount: Math.max(ids.length, 1),
-    prevId: index > 0 ? ids[index - 1] : null,
-    nextId: index < ids.length - 1 ? ids[index + 1] : null,
+    pageCount: Math.max(pages.length, 1),
+    prevId: index > 0 ? pages[index - 1] : null,
+    nextId: index < pages.length - 1 ? pages[index + 1] : null,
   };
 }
 
@@ -2943,7 +2994,7 @@ export async function getBookLeafMeta(
     client,
   );
   return {
-    pageNumber: result.pageNumber || 1,
+    pageNumber: result.pageNumber,
     pageCount: Math.max(result.pageCount, 1),
     prevId: result.prevId,
     nextId: result.nextId,
@@ -2974,10 +3025,12 @@ export async function getBookPageByNumber(
       language,
     );
     const stream = demoExpandedStream(filtered, sort);
-    const leafId = stream.ids[page - 1];
+    const pageCount = bookPageCount(stream.ids.length);
+    if (page === 1) return bookCoverPageRef(pageCount);
+    const leafId = stream.ids[page - 2];
     if (!leafId) return null;
     if (isGenusOutlookId(leafId)) {
-      return bookPageFromOutlook(leafId, page, stream.ids.length, language);
+      return bookPageFromOutlook(leafId, page, pageCount, language);
     }
     const item = stream.byId.get(leafId);
     if (!item) return null;
@@ -2985,19 +3038,21 @@ export async function getBookPageByNumber(
       item.species.id,
       item.species.scientific_name,
       page,
-      stream.ids.length,
+      pageCount,
       plateFields(item.media),
     );
   }
 
   const listed = await listBookStreamIds(params, sb);
-  const speciesId = listed.ids[page - 1];
+  const pageCount = bookPageCount(listed.ids.length);
+  if (page === 1) return bookCoverPageRef(pageCount);
+  const speciesId = listed.ids[page - 2];
   if (!speciesId) return null;
   if (isGenusOutlookId(speciesId)) {
     return bookPageFromOutlook(
       speciesId,
       page,
-      Math.max(listed.total, 1),
+      pageCount,
       bookLanguageOf(params),
     );
   }
@@ -3016,7 +3071,7 @@ export async function getBookPageByNumber(
     speciesId,
     scientificName,
     page,
-    Math.max(listed.total, 1),
+    pageCount,
     plate,
   );
 }

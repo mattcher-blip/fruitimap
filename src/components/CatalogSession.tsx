@@ -15,7 +15,7 @@ import {
   DEFAULT_CATALOG_VIEW,
   type CatalogView,
 } from "@/lib/catalog-view";
-import { leafIdFromPath, isGenusOutlookId } from "@/lib/book-pages";
+import { isBookCoverId, leafIdFromPath, isGenusOutlookId } from "@/lib/book-pages";
 import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
 import { listWishlist } from "@/lib/wishlist";
 import {
@@ -129,7 +129,9 @@ export function CatalogSessionProvider({ children }: { children: ReactNode }) {
     const fromPath = leafIdFromPath(pathname);
     const nextId =
       fromQuery ||
-      (fromPath && !isGenusOutlookId(fromPath) ? fromPath : null);
+      (fromPath && !isGenusOutlookId(fromPath) && !isBookCoverId(fromPath)
+        ? fromPath
+        : null);
     if (nextId) setActiveSpeciesId(nextId);
   }, [pathname, searchParams, setActiveSpeciesId]);
 

@@ -135,7 +135,7 @@ export type BookPageRef = {
   photoLicense: string | null;
   photoAttribution: string | null;
   photoNeedsReview?: boolean;
-  kind?: "species" | "genus-outlook";
+  kind?: "species" | "genus-outlook" | "cover";
   genus?: string;
 };
 

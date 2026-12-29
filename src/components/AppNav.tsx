@@ -10,9 +10,15 @@ import {
   useState,
   useTransition,
 } from "react";
-import { BookFilterButton } from "./BookFilterButton";
 import { BookThemeToggle } from "./BookThemeToggle";
 import { LanguageSwitcherGate } from "./LanguageSwitcherGate";
+import { BookSortSelect } from "@/frucht-buch/BookSortSelect";
+import {
+  BOOK_OPEN_FILTERS_KEY,
+  readBookmark,
+  readLastPage,
+  requestBookFilters,
+} from "@/frucht-buch/book-storage";
 import { VernacularSuggestField } from "./VernacularSuggestField";
 import { useCatalogSessionOptional } from "./CatalogSession";
 import { catalogViewHref } from "@/lib/catalog-view";
@@ -286,6 +292,150 @@ function HeaderSearchGate(props: {
   );
 }
 
+function BookNavMenu({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const language = useAppLocale();
+  const session = useCatalogSessionOptional();
+  const bookmark = session?.bookmark ?? readBookmark();
+  const lastPage = readLastPage();
+  const onReader = Boolean(
+    pathname.startsWith("/frucht-buch/") &&
+      pathname !== "/frucht-buch/notizblock" &&
+      pathname !== "/frucht-buch/wunschliste",
+  );
+
+  function openFilters() {
+    onClose();
+    if (onReader) {
+      requestBookFilters();
+      return;
+    }
+    window.sessionStorage.setItem(BOOK_OPEN_FILTERS_KEY, "1");
+    if (pathname === "/frucht-buch") {
+      requestBookFilters();
+      return;
+    }
+    router.push(withBookLanguage("/frucht-buch", language));
+  }
+
+  function jumpSpecies(speciesId: string) {
+    onClose();
+    router.push(bookPageHref(speciesId, language));
+  }
+
+  return (
+    <div className={styles.menuScrim} onClick={onClose}>
+      <div
+        className={styles.menuPanel}
+        role="dialog"
+        aria-label="Menü"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {session ? (
+          <BookSortSelect
+            id="book-menu-sort"
+            value={session.stream.sort}
+            language={language}
+            onChange={(sort) =>
+              session.setStream((prev) => ({ ...prev, sort }))
+            }
+          />
+        ) : null}
+        <button type="button" className={styles.menuAction} onClick={openFilters}>
+          Filter
+        </button>
+        {session ? (
+          <>
+            <label className={styles.menuCheck}>
+              <input
+                type="checkbox"
+                checked={session.stream.search.hideExcluded !== false}
+                onChange={(event) =>
+                  session.setStream((prev) => ({
+                    ...prev,
+                    search: {
+                      ...prev.search,
+                      hideExcluded: event.target.checked,
+                    },
+                  }))
+                }
+              />
+              Ausgeblendete Arten verstecken
+            </label>
+            <label className={styles.menuCheck}>
+              <input
+                type="checkbox"
+                checked={Boolean(session.stream.search.reviewOnly)}
+                onChange={(event) =>
+                  session.setStream((prev) => ({
+                    ...prev,
+                    search: {
+                      ...prev.search,
+                      reviewOnly: event.target.checked,
+                    },
+                  }))
+                }
+              />
+              Nur geprüfte Arten
+            </label>
+          </>
+        ) : null}
+        {lastPage ? (
+          <button
+            type="button"
+            className={styles.menuAction}
+            onClick={() => jumpSpecies(lastPage.speciesId)}
+          >
+            Zuletzt gelesen · {lastPage.scientificName}
+          </button>
+        ) : null}
+        {bookmark ? (
+          <button
+            type="button"
+            className={styles.menuAction}
+            onClick={() => jumpSpecies(bookmark.speciesId)}
+          >
+            Lesezeichen · {bookmark.scientificName}
+          </button>
+        ) : null}
+        <Link
+          href={withBookLanguage("/frucht-buch", language)}
+          className={styles.scanLink}
+          onClick={onClose}
+        >
+          Cover · Seite 1
+        </Link>
+        <Link
+          href={withBookLanguage("/frucht-buch?inhalt=1", language)}
+          className={styles.scanLink}
+          onClick={onClose}
+        >
+          Katalog
+        </Link>
+        <Link
+          href={withBookLanguage("/frucht-buch/notizblock", language)}
+          className={styles.scanLink}
+          onClick={onClose}
+        >
+          Notizblock
+        </Link>
+        <Link
+          href={withBookLanguage("/frucht-buch/wunschliste", language)}
+          className={styles.scanLink}
+          onClick={onClose}
+        >
+          Wunschliste
+        </Link>
+        <LanguageSwitcherGate />
+        <Link href="/scanner" className={styles.scanLink} onClick={onClose}>
+          Scan
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function AppNav() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -315,18 +465,6 @@ export function AppNav() {
             <FruitSignet className={styles.brandIcon} />
             <span className={styles.brandText}>Fruitimap</span>
           </Link>
-          <div className={styles.desktopSearch}>
-            <Suspense fallback={null}>
-              <HeaderSearchGate />
-            </Suspense>
-          </div>
-          <div className={styles.desktopTools}>
-            <Link href="/scanner" className={styles.scanLink}>
-              Scan
-            </Link>
-            <LanguageSwitcherGate />
-            <BookThemeToggle />
-          </div>
           <div className={styles.mobileTools}>
             <button
               type="button"
@@ -340,9 +478,7 @@ export function AppNav() {
             >
               <SearchGlyph />
             </button>
-            <Suspense fallback={null}>
-              <BookFilterButton />
-            </Suspense>
+            <BookThemeToggle />
             <button
               type="button"
               className={styles.iconBtn}
@@ -355,11 +491,6 @@ export function AppNav() {
             >
               <MenuGlyph />
             </button>
-          </div>
-          <div className={styles.desktopFilter}>
-            <Suspense fallback={null}>
-              <BookFilterButton />
-            </Suspense>
           </div>
         </div>
       </div>
@@ -385,24 +516,7 @@ export function AppNav() {
         : null}
 
       {menuOpen ? (
-        <div className={styles.menuScrim} onClick={() => setMenuOpen(false)}>
-          <div
-            className={styles.menuPanel}
-            role="dialog"
-            aria-label="Menü"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <LanguageSwitcherGate />
-            <BookThemeToggle />
-            <Link
-              href="/scanner"
-              className={styles.scanLink}
-              onClick={() => setMenuOpen(false)}
-            >
-              Scan
-            </Link>
-          </div>
-        </div>
+        <BookNavMenu onClose={() => setMenuOpen(false)} />
       ) : null}
     </header>
   );

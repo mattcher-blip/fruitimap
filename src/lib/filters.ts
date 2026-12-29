@@ -230,6 +230,10 @@ export type SearchState = {
    * strict: nur Arten mit gesetztem, passendem Tag.
    */
   traitMode?: TraitMode;
+  /** Ausgeblendete Nicht-Fruchtpflanzen (`excluded`) nicht im Strom zeigen. Default: an. */
+  hideExcluded?: boolean;
+  /** Nur Arten mit `review_status = reviewed`. */
+  reviewOnly?: boolean;
 };
 
 export function emptyFilterValues(): FilterValues {
@@ -237,7 +241,22 @@ export function emptyFilterValues(): FilterValues {
 }
 
 export function emptySearchState(): SearchState {
-  return { query: "", filters: emptyFilterValues(), traitMode: "resilient" };
+  return {
+    query: "",
+    filters: emptyFilterValues(),
+    traitMode: "resilient",
+    hideExcluded: true,
+    reviewOnly: false,
+  };
+}
+
+export function curationFromSearch(
+  search: Pick<SearchState, "hideExcluded" | "reviewOnly"> | null | undefined,
+): { hideExcluded: boolean; reviewOnly: boolean } {
+  return {
+    hideExcluded: search?.hideExcluded !== false,
+    reviewOnly: Boolean(search?.reviewOnly),
+  };
 }
 
 export function intersectSpeciesIds(

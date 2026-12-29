@@ -16,6 +16,8 @@ export async function POST(request: Request) {
       photoOpen?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
+      hideExcluded?: boolean;
+      reviewOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -28,6 +30,8 @@ export async function POST(request: Request) {
         photoOpen: Boolean(body.photoOpen),
         speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
         traitMode: body.traitMode === "strict" ? "strict" : "resilient",
+        hideExcluded: body.hideExcluded !== false,
+        reviewOnly: Boolean(body.reviewOnly),
       },
       sort: parseBookSort(body.sort),
       language: parseBookLanguage(body.language),

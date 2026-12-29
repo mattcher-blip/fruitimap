@@ -577,8 +577,8 @@ export function ArtSteckbrief({
             </Link>
           )
         ) : onPrev ? (
-          <button type="button" className={styles.pageBtn} onClick={onPrev} aria-label={copy.toFront}>
-            <span className={styles.footFull}>{copy.toFront}</span>
+          <button type="button" className={styles.pageBtn} onClick={onPrev} aria-label={copy.toCover}>
+            <span className={styles.footFull}>{copy.toCover}</span>
             <span className={styles.footShort}>{copy.back}</span>
           </button>
         ) : (

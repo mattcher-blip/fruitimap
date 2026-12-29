@@ -43,6 +43,8 @@ export async function GET(request: Request) {
               speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
               traitMode:
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
+              hideExcluded: url.searchParams.get("hideExcluded") !== "0",
+              reviewOnly: url.searchParams.get("reviewOnly") === "1",
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -53,6 +55,8 @@ export async function GET(request: Request) {
               query: "",
               filters: {},
               traitMode: "resilient",
+              hideExcluded: true,
+              reviewOnly: false,
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -79,6 +83,8 @@ export async function POST(request: Request) {
       photoOpen?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
+      hideExcluded?: boolean;
+      reviewOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -96,6 +102,8 @@ export async function POST(request: Request) {
           photoOpen: Boolean(body.photoOpen),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
+          hideExcluded: body.hideExcluded !== false,
+          reviewOnly: Boolean(body.reviewOnly),
         },
         sort: parseBookSort(body.sort),
         language: parseBookLanguage(body.language),

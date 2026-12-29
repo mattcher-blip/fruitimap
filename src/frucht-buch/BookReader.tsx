@@ -41,6 +41,7 @@ import {
   bookPageHref,
   genusFromOutlookId,
   genusOutlookId,
+  isBookCoverId,
   isGenusOutlookId,
   leafIdFromPath,
 } from "@/lib/book-pages";
@@ -56,6 +57,7 @@ import { BookSortSelect } from "./BookSortSelect";
 import { GenusOutlookLeaf } from "./GenusOutlookLeaf";
 import {
   applyBookTheme,
+  BOOK_OPEN_FILTERS_KEY,
   emptyBookStreamState,
   readBookmark,
   readBookStreamState,
@@ -92,7 +94,7 @@ type BookReaderProps = {
   initialOutlook?: GenusOutlookPayload;
   initialMeta: BookLeafMeta;
   initialLanguage?: string;
-  onLeaveToFront?: () => void;
+  onLeaveToCover?: () => void;
   onPageChange?: (pageNumber: number) => void;
 };
 
@@ -200,7 +202,7 @@ export function BookReader({
   initialOutlook,
   initialMeta,
   initialLanguage,
-  onLeaveToFront,
+  onLeaveToCover,
   onPageChange,
 }: BookReaderProps) {
   const router = useRouter();
@@ -263,6 +265,10 @@ export function BookReader({
         language,
       };
 
+      if (isBookCoverId(leafId)) {
+        throw new Error("cover");
+      }
+
       if (isGenusOutlookId(leafId)) {
         const meta = await fetchBookMeta(metaRequest);
         if (!meta.outlook) {
@@ -322,6 +328,11 @@ export function BookReader({
           setDragX(0);
           return;
         }
+        if (isBookCoverId(leafId)) {
+          onLeaveToCover?.();
+          setDragX(0);
+          return;
+        }
         const bundle = await loadLeaf(leafId);
         setCurrent(bundle);
         setJump(String(Math.max(bundle.meta.pageNumber, 1)));
@@ -347,7 +358,7 @@ export function BookReader({
         setDragX(0);
       }
     },
-    [current.id, loadLeaf, onPageChange, session?.setActiveSpeciesId],
+    [current.id, loadLeaf, onLeaveToCover, onPageChange, session?.setActiveSpeciesId],
   );
 
   useEffect(() => {
@@ -413,6 +424,10 @@ export function BookReader({
       setTheme(nextTheme);
       applyBookTheme(nextTheme);
     });
+    if (window.sessionStorage.getItem(BOOK_OPEN_FILTERS_KEY) === "1") {
+      window.sessionStorage.removeItem(BOOK_OPEN_FILTERS_KEY);
+      setFiltersOpen(true);
+    }
     const stopFilters = subscribeBookFilters(() => setFiltersOpen((open) => !open));
     const stopLocale = subscribeAppLocale((locale) => {
       cache.current.clear();
@@ -448,6 +463,13 @@ export function BookReader({
     streamReadyRef.current = streamReady;
     effectiveSearchRef.current = effectiveSearch;
   }, [stream, streamReady, effectiveSearch]);
+
+  useEffect(() => {
+    if (!session?.hydrated || !streamReady) return;
+    setStream((prev) =>
+      JSON.stringify(prev) === JSON.stringify(session.stream) ? prev : session.stream,
+    );
+  }, [session?.hydrated, session?.stream, streamReady]);
 
   useEffect(() => {
     if (!streamReady) return;
@@ -550,7 +572,9 @@ export function BookReader({
       const prevId = current.meta.prevId;
       const nextId = current.meta.nextId;
       const [prevLeaf, nextLeaf] = await Promise.all([
-        prevId ? loadLeaf(prevId).catch(() => null) : Promise.resolve(null),
+        prevId && !isBookCoverId(prevId)
+          ? loadLeaf(prevId).catch(() => null)
+          : Promise.resolve(null),
         nextId ? loadLeaf(nextId).catch(() => null) : Promise.resolve(null),
       ]);
       const followId = nextLeaf?.meta.nextId ?? null;
@@ -576,6 +600,10 @@ export function BookReader({
   useEffect(() => {
     const onPop = () => {
       const id = leafIdFromPath(window.location.pathname);
+      if (id && isBookCoverId(id)) {
+        onLeaveToCover?.();
+        return;
+      }
       if (id && id !== current.id) void showLeaf(id);
     };
     window.addEventListener("popstate", onPop);
@@ -587,7 +615,7 @@ export function BookReader({
       void showLeaf(current.meta.prevId);
       return;
     }
-    onLeaveToFront?.();
+    onLeaveToCover?.();
   }
 
   function goNext() {
@@ -614,6 +642,12 @@ export function BookReader({
         sort: stream.sort,
         language: stream.language,
       });
+      if (ref.kind === "cover" || isBookCoverId(ref.speciesId) || page === 1) {
+        onLeaveToCover?.();
+        setJumpOpen(false);
+        setPending(false);
+        return;
+      }
       await showLeaf(ref.speciesId);
       setJumpOpen(false);
     } catch (err) {
@@ -886,7 +920,7 @@ export function BookReader({
               type="button"
               className={`${styles.edgeNav} ${styles.edgePrev}`}
               onClick={goPrev}
-              disabled={(!current.meta.prevId && !onLeaveToFront) || pending}
+              disabled={(!current.meta.prevId && !onLeaveToCover) || pending}
               aria-label={copy.prevPage}
             >
               ‹
