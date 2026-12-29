@@ -501,48 +501,38 @@
   color: #ffffff;
 }
 
-.actionBookmark.actionOn {
-  background: #b8321e;
-  box-shadow: inset 0 0 0 1px #f6c7bf;
-}
-
+.actionBookmark.actionOn,
 .actionWish.actionOn {
-  background: #c98412;
-  box-shadow: inset 0 0 0 1px #f6e2b4;
+  box-shadow: inset 0 0 0 2px #ffffff;
 }
 
 .reader[data-book-theme="dark"] .actionBookmark {
-  border-color: #ef6d58;
-  background: #ef6d58;
-  color: #1a0c09;
+  border-color: #e03c24;
+  background: #e03c24;
+  color: #ffffff;
 }
 
 .reader[data-book-theme="dark"] .actionJump {
-  border-color: #7ea3cc;
-  background: #7ea3cc;
-  color: #101820;
+  border-color: #3b6ea5;
+  background: #3b6ea5;
+  color: #ffffff;
 }
 
 .reader[data-book-theme="dark"] .actionWish {
-  border-color: #e0b15a;
-  background: #e0b15a;
-  color: #1a1408;
+  border-color: #e59a1a;
+  background: #e59a1a;
+  color: #1c1608;
 }
 
 .reader[data-book-theme="dark"] .actionMap {
-  border-color: #6faf8d;
-  background: #6faf8d;
-  color: #102018;
+  border-color: #2a7b5a;
+  background: #2a7b5a;
+  color: #ffffff;
 }
 
-.reader[data-book-theme="dark"] .actionBookmark.actionOn {
-  background: #f08a78;
-  box-shadow: inset 0 0 0 1px #f6d2cb;
-}
-
+.reader[data-book-theme="dark"] .actionBookmark.actionOn,
 .reader[data-book-theme="dark"] .actionWish.actionOn {
-  background: #ebc57d;
-  box-shadow: inset 0 0 0 1px #f6e7c4;
+  box-shadow: inset 0 0 0 2px #ffffff;
 }
 
 @media (max-width: 767px) {

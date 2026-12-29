@@ -48,6 +48,9 @@ export type BookCopy = {
   usedParts: string;
   storage: string;
   hint: string;
+  ampelEdible: string;
+  ampelCheck: string;
+  ampelWarn: string;
   kitchenCorner: string;
   pairings: string;
   relatedBlurb: string;
@@ -254,6 +257,9 @@ const de: BookCopy = {
   usedParts: "Genutzte Teile",
   storage: "Lagerung",
   hint: "Hinweis",
+  ampelEdible: "Essbar",
+  ampelCheck: "Essbarkeit prüfen",
+  ampelWarn: "Warnhinweis",
   kitchenCorner: "Kochecke / Culinary Pairings & Aroma-Brücken",
   pairings: "Pairings",
   relatedBlurb: "verwandte Art; gemeinsame botanische Nähe trägt oft ähnliche Aromen und Küchenwege.",
@@ -535,6 +541,9 @@ const en: BookCopy = {
   usedParts: "Used parts",
   storage: "Storage",
   hint: "Note",
+  ampelEdible: "Edible",
+  ampelCheck: "Check edibility",
+  ampelWarn: "Warning",
   kitchenCorner: "Kitchen corner / culinary pairings & aroma bridges",
   pairings: "Pairings",
   relatedBlurb: "related species; shared botanical closeness often carries similar aromas and kitchen uses.",
@@ -815,6 +824,9 @@ const es: BookCopy = {
   usedParts: "Partes usadas",
   storage: "Almacenamiento",
   hint: "Aviso",
+  ampelEdible: "Comestible",
+  ampelCheck: "Revisar comestibilidad",
+  ampelWarn: "Advertencia",
   kitchenCorner: "Rincón de cocina / maridajes y puentes de aroma",
   pairings: "Maridajes",
   relatedBlurb: "especie emparentada; la cercanía botánica suele llevar aromas y usos de cocina similares.",
@@ -1092,6 +1104,9 @@ const pt: BookCopy = {
   usedParts: "Partes usadas",
   storage: "Armazenamento",
   hint: "Aviso",
+  ampelEdible: "Comestível",
+  ampelCheck: "Verificar comestibilidade",
+  ampelWarn: "Aviso",
   kitchenCorner: "Canto da cozinha / harmonizações e pontes de aroma",
   pairings: "Harmonizações",
   relatedBlurb: "espécie aparentada; a proximidade botânica costuma trazer aromas e usos de cozinha semelhantes.",
@@ -1369,6 +1384,9 @@ const fr: BookCopy = {
   usedParts: "Parties utilisées",
   storage: "Stockage",
   hint: "Indication",
+  ampelEdible: "Comestible",
+  ampelCheck: "Vérifier la comestibilité",
+  ampelWarn: "Avertissement",
   kitchenCorner: "Coin cuisine / accords et ponts d’arômes",
   pairings: "Accords",
   relatedBlurb: "espèce apparentée ; la proximité botanique porte souvent des arômes et usages culinaires proches.",
@@ -1646,6 +1664,9 @@ const it: BookCopy = {
   usedParts: "Parti usate",
   storage: "Stoccaggio",
   hint: "Avviso",
+  ampelEdible: "Commestibile",
+  ampelCheck: "Verificare la commestibilità",
+  ampelWarn: "Avviso",
   kitchenCorner: "Angolo cucina / abbinamenti e ponti di aroma",
   pairings: "Abbinamenti",
   relatedBlurb: "specie affine; la vicinanza botanica porta spesso aromi e usi di cucina simili.",
@@ -1923,6 +1944,9 @@ const ja: BookCopy = {
   usedParts: "利用部位",
   storage: "貯蔵",
   hint: "注意",
+  ampelEdible: "食用",
+  ampelCheck: "食用を確認",
+  ampelWarn: "注意",
   kitchenCorner: "料理コーナー / 組み合わせと香りの橋渡し",
   pairings: "組み合わせ",
   relatedBlurb: "近縁種。植物学的な近さは、似た香りや料理の道筋につながることが多い。",

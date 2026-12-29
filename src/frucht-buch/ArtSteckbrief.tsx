@@ -82,13 +82,156 @@ function warningTexts(data: SpeciesSteckbrief, sampleNote?: string | null): stri
     });
 }
 
+type SectionSignetName =
+  | "taste"
+  | "fruit"
+  | "use"
+  | "kitchen"
+  | "harvest"
+  | "care"
+  | "map"
+  | "notes"
+  | "botany";
+
+function SectionSignet({ name }: { name: SectionSignetName }) {
+  const common = {
+    className: styles.sectionSignet,
+    viewBox: "0 0 24 24",
+    width: 18,
+    height: 18,
+    "aria-hidden": true as const,
+  };
+  if (name === "taste") {
+    return (
+      <svg {...common}>
+        <path
+          d="M12 3.4c2.8 0 5.2 2.1 5.2 5.4 0 2.4-1.4 4.1-3.1 5.1L12 20.6l-2.1-6.7C8.2 12.9 6.8 11.2 6.8 8.8 6.8 5.5 9.2 3.4 12 3.4Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        />
+        <path d="M12 7.2v4.2" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === "fruit") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="13.2" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M12 7.2c.2-2.2 1.6-3.6 3.6-4.1" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M12.2 4.2c1.5.2 2.8 1.2 3.4 2.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === "use") {
+    return (
+      <svg {...common}>
+        <path d="M5 8.2h14v9.2H5z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M8.2 8.2V6.4h7.6v1.8" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M5 11.4h14" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      </svg>
+    );
+  }
+  if (name === "kitchen") {
+    return (
+      <svg {...common}>
+        <path d="M4.4 11.2h15.2v6.4H4.4z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M8 11.2V7.6M12 11.2V6.4M16 11.2V7.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === "harvest") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="2.1" fill="currentColor" />
+        <path
+          d="M12 4.2v3.1M12 16.7v3.1M4.2 12h3.1M16.7 12h3.1M6.5 6.5l2.2 2.2M15.3 15.3l2.2 2.2M17.5 6.5l-2.2 2.2M8.7 15.3l-2.2 2.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (name === "care") {
+    return (
+      <svg {...common}>
+        <path
+          d="M12 20.4c0-6.2 3.4-9.4 7.4-10.6-1.1 5.4-4.2 8.4-7.4 10.6Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        />
+        <path
+          d="M12 20.4c0-6.2-3.4-9.4-7.4-10.6 1.1 5.4 4.2 8.4 7.4 10.6Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        />
+        <path d="M12 20.4V9.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (name === "map") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M4.8 12h14.4M12 4.6c2.2 2.3 3.3 4.7 3.3 7.4S14.2 17.1 12 19.4C9.8 17.1 8.7 14.7 8.7 12S9.8 6.9 12 4.6Z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      </svg>
+    );
+  }
+  if (name === "notes") {
+    return (
+      <svg {...common}>
+        <path d="M6.2 4.6h8.4l3.2 3.2v11.6H6.2z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M14.4 4.8v3.2h3.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M8.6 12h6.8M8.6 15.2h4.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M5.2 18.6 12 4.8l6.8 13.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M8.1 13.4h7.8" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+function StatusAmpel({
+  items,
+}: {
+  items: { tone: "red" | "amber" | "green"; label: string }[];
+}) {
+  return (
+    <div className={styles.ampel} role="status">
+      {items.map((item) => (
+        <span
+          key={item.label}
+          className={`${styles.ampelBadge} ${
+            item.tone === "red"
+              ? styles.ampelRed
+              : item.tone === "amber"
+                ? styles.ampelAmber
+                : styles.ampelGreen
+          }`}
+        >
+          {item.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function LeafSection({
   title,
   accent = "green",
+  signet,
   children,
 }: {
   title: string;
   accent?: "red" | "green" | "amber" | "blue";
+  signet: SectionSignetName;
   children: ReactNode;
 }) {
   return (
@@ -103,7 +246,10 @@ function LeafSection({
               : styles.accentGreen
       }`}
     >
-      <h2 className={styles.proseTitle}>{title}</h2>
+      <div className={styles.sectionHead}>
+        <SectionSignet name={signet} />
+        <h2 className={styles.proseTitle}>{title}</h2>
+      </div>
       {children}
     </section>
   );
@@ -287,6 +433,21 @@ export function ArtSteckbrief({
         ) : null}
         <h1 className={styles.title}>{species.scientific_name}</h1>
         {species.authorship && <p className={styles.author}>{species.authorship}</p>}
+        <StatusAmpel
+          items={[
+            warnings.length
+              ? { tone: "red", label: copy.ampelWarn }
+              : reviewStatus === "needs_review"
+                ? { tone: "amber", label: copy.ampelCheck }
+                : { tone: "green", label: copy.ampelEdible },
+            reviewStatus === "needs_review"
+              ? { tone: "amber", label: copy.reviewNeeded }
+              : { tone: "green", label: copy.traitsChecked },
+            ...(profile.needs_media_refresh
+              ? [{ tone: "amber" as const, label: copy.mediaRefreshSpecies }]
+              : []),
+          ]}
+        />
       </header>
 
       <FruitPlate
@@ -301,7 +462,7 @@ export function ArtSteckbrief({
       />
 
       {showTaste && (
-        <LeafSection title={copy.tasteAroma} accent="amber">
+        <LeafSection title={copy.tasteAroma} accent="amber" signet="taste">
           {tasteLabels.length > 0 && (
             <Fact label={copy.sweetnessAcidAroma} value={tasteLabels.join(", ")} />
           )}
@@ -314,7 +475,7 @@ export function ArtSteckbrief({
       )}
 
       {showFruit && (
-        <LeafSection title={copy.theFruit} accent="green">
+        <LeafSection title={copy.theFruit} accent="green" signet="fruit">
           {profile.colors.length > 0 && (
             <Fact label={copy.peelColor} value={profile.colors.join(", ")} />
           )}
@@ -325,13 +486,14 @@ export function ArtSteckbrief({
       )}
 
       {showUse && (
-        <LeafSection title={copy.use} accent="red">
+        <LeafSection title={copy.use} accent="red" signet="use">
           <Fact label={copy.kitchen} value={usesLabel} />
           <Fact label={copy.usedParts} value={usedParts} />
           <Fact label={copy.shelfLife} value={shelfLife} />
           <Fact label={copy.storage} value={storageNotes} />
           {warnings.map((warning) => (
             <p key={warning} className={styles.warningNote}>
+              <span className={`${styles.ampelBadge} ${styles.ampelRed}`}>{copy.ampelWarn}</span>
               <strong>{copy.hint}. </strong>
               {warning}
             </p>
@@ -340,7 +502,7 @@ export function ArtSteckbrief({
       )}
 
       {showKitchen && (
-        <LeafSection title={copy.kitchenCorner} accent="amber">
+        <LeafSection title={copy.kitchenCorner} accent="amber" signet="kitchen">
           <Fact label={copy.pairings} value={pairingsNotes} />
           {related.map((item) => (
             <p key={item.id} className={styles.proseText}>
@@ -374,7 +536,7 @@ export function ArtSteckbrief({
       )}
 
       {showHarvest && (
-        <LeafSection title={copy.pathToHarvest} accent="green">
+        <LeafSection title={copy.pathToHarvest} accent="green" signet="harvest">
           {profile.years_to_fruit != null && (
             <Fact
               label={copy.yearsToFruit}
@@ -400,7 +562,7 @@ export function ArtSteckbrief({
       )}
 
       {showCare && (
-        <LeafSection title={copy.treeCare} accent="green">
+        <LeafSection title={copy.treeCare} accent="green" signet="care">
           <Fact label={copy.care} value={careNotes} />
           <Fact label={copy.growthForm} value={growthLabel} />
           <Fact label={copy.height} value={plantHeight} />
@@ -445,7 +607,7 @@ export function ArtSteckbrief({
       )}
 
       {showDistribution && (
-        <LeafSection title={copy.distribution} accent="blue">
+        <LeafSection title={copy.distribution} accent="blue" signet="map">
           <DistributionMiniMap
             regions={regions}
             distribution={distribution}
@@ -464,8 +626,7 @@ export function ArtSteckbrief({
       )}
 
       {interactive && (
-        <section className={`${styles.leafSection} ${styles.accentAmber}`}>
-          <h2 className={styles.proseTitle}>{copy.notesActions}</h2>
+        <LeafSection title={copy.notesActions} accent="amber" signet="notes">
           <SpeciesNotes
             speciesId={species.id}
             scientificName={species.scientific_name}
@@ -477,7 +638,7 @@ export function ArtSteckbrief({
             scientificName={species.scientific_name}
             language={language}
           />
-        </section>
+        </LeafSection>
       )}
 
       <details key={`${species.id}-more`} className={styles.fold}>
@@ -499,7 +660,10 @@ export function ArtSteckbrief({
 
       {showBotany && (
         <details key={`${species.id}-botany`} className={styles.fold}>
-          <summary>{copy.botanyTaxonomy}</summary>
+          <summary className={styles.foldSummaryBlue}>
+            <SectionSignet name="botany" />
+            {copy.botanyTaxonomy}
+          </summary>
           <div className={styles.foldGrid}>
             {!sample && (
               <p className={styles.dataStatus} role="status">
