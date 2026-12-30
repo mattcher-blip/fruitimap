@@ -26,12 +26,12 @@
   max-width: 100%;
   box-sizing: border-box;
   margin: 0.35rem auto 1.25rem;
-  padding: 1.05rem 1.15rem calc(env(safe-area-inset-bottom, 0px) + 84px);
+  padding: 0.85rem 0.35rem calc(env(safe-area-inset-bottom, 0px) + 84px);
   overflow-x: clip;
   overflow-y: visible;
-  border: 1px solid var(--leaf-ink);
-  border-top: 4px solid var(--lex-red);
-  border-radius: 0.35rem;
+  border: 0;
+  border-top: 0;
+  border-radius: 0;
   background: var(--leaf-bg);
   box-shadow: none;
   color: var(--leaf-ink);
@@ -70,45 +70,39 @@
   box-shadow: -8px 0 18px rgba(0, 0, 0, 0.12);
 }
 
-.dimensionBadge {
-  margin: 0.15rem 0 0;
+.vernacular {
+  margin: 0;
   max-width: 100%;
-  padding: 0.18rem 0.55rem;
-  border: 1px solid var(--lex-green);
-  border-radius: 0.2rem;
-  background: var(--lex-green);
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  color: var(--lex-green);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
 
 .heroRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0.4rem 0.55rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem 0.85rem;
   width: 100%;
   min-width: 0;
   max-width: 100%;
 }
 
 .heroPhoto {
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 100%;
+  max-width: 22rem;
 }
 
 .hookLine {
-  margin: 0.15rem 0 0;
+  margin: 0.2rem 0 0;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--leaf-muted);
-  font-size: 0.86rem;
-  font-weight: 650;
-  line-height: 1.3;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .leafHead {
@@ -116,8 +110,8 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 0.4rem 0.55rem;
-  padding: 0.15rem 0 0.45rem;
-  border-bottom: 2px solid var(--lex-blue);
+  padding: 0.35rem 0 0.7rem;
+  border-bottom: 1px solid rgba(28, 34, 32, 0.12);
 }
 
 .headMain {
@@ -140,16 +134,39 @@
 .traitCluster {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.22rem;
+  align-items: stretch;
+  gap: 0.42rem;
   min-width: 0;
-  max-width: 6.6rem;
+  width: 7.6rem;
+  max-width: 7.6rem;
+}
+
+.traitLine {
+  display: grid;
+  grid-template-columns: 1.42rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.traitLineUsda {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.traitLineLabel {
+  min-width: 0;
+  color: var(--leaf-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .traitRow {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   gap: 0.16rem;
   max-width: 100%;
@@ -195,7 +212,7 @@
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1.25;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .legend {
@@ -289,14 +306,6 @@
   color: var(--leaf-muted);
 }
 
-.vernacular {
-  margin: 0.15rem 0 0;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--leaf-title);
-}
 
 .title {
   margin: 0;
@@ -342,8 +351,8 @@
 .fallback {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
+  align-items: stretch;
+  gap: 0.35rem;
   margin: 0;
   width: 100%;
   max-width: 100%;
@@ -352,14 +361,13 @@
 }
 
 .plateFrame {
-  width: min(100%, 22rem);
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: 0.35rem;
-  border: 2px solid var(--lex-green);
-  background: #ffffff;
-  border-color: var(--lex-green);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 :global([data-book-theme="dark"]) .plateFrame {
@@ -434,14 +442,14 @@
 }
 
 .plateCaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem 0.55rem;
+  display: block;
+  text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
   max-width: 100%;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .plateReview {
@@ -459,9 +467,9 @@
 .fallback {
   justify-content: center;
   min-height: 15.5rem;
-  padding: 1rem 0.8rem 0.85rem;
-  border: 1px solid var(--leaf-line);
-  background: var(--leaf-bg);
+  padding: 1rem 0.2rem 0.85rem;
+  border: 0;
+  background: transparent;
 }
 
 .fallbackArt {
@@ -526,7 +534,7 @@
   min-width: 0;
   height: auto;
   box-sizing: border-box;
-  border: 1px solid var(--leaf-line);
+  border: 0;
   background: var(--leaf-map-ocean);
 }
 
@@ -557,9 +565,9 @@
   flex-direction: column;
   gap: 0.4rem;
   margin: 0 0 0.65rem;
-  padding: 0.6rem 0.6rem 0.55rem;
-  border: 1px solid var(--leaf-line);
-  background: var(--leaf-bg);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .miniLabel {
@@ -656,27 +664,18 @@
 .notesBlock {
   min-width: 0;
   max-width: 100%;
-  padding: 0.75rem 0.8rem 0.75rem 0.9rem;
-  border: 1px solid var(--leaf-ink);
-  border-left: 5px solid var(--lex-green);
-  background: var(--leaf-bg);
+  padding: 0.85rem 0 0.2rem;
+  border: 0;
+  border-top: 1px solid rgba(28, 34, 32, 0.1);
+  background: transparent;
   box-sizing: border-box;
 }
 
-.accentRed {
-  border-left-color: var(--lex-red);
-}
-
-.accentGreen {
-  border-left-color: var(--lex-green);
-}
-
-.accentAmber {
-  border-left-color: var(--lex-amber);
-}
-
+.accentRed,
+.accentGreen,
+.accentAmber,
 .accentBlue {
-  border-left-color: var(--lex-blue);
+  border-left-color: transparent;
 }
 
 .sectionHead {
@@ -685,15 +684,21 @@
   gap: 0.4rem;
   min-width: 0;
   max-width: 100%;
-  margin: 0 0 0.5rem;
-  padding-bottom: 0.28rem;
-  border-bottom: 2px solid currentColor;
+  margin: 0 0 0.55rem;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 :global([data-book-theme="dark"]) .leafSection,
 :global([data-book-theme="dark"]) .notesBlock,
 :global([data-book-theme="dark"]) .usdaBlock {
-  background: var(--leaf-soft);
+  background: transparent;
+}
+
+:global([data-book-theme="dark"]) .leafHead,
+:global([data-book-theme="dark"]) .leafSection,
+:global([data-book-theme="dark"]) .notesBlock {
+  border-color: rgba(244, 246, 244, 0.12);
 }
 
 .sectionSignet {
@@ -784,23 +789,33 @@
   max-width: 100%;
 }
 
-.warningNote {
+.safetyLine {
   margin: 0 0 0.65rem;
-  padding: 0.5rem 0.6rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.3rem 0.4rem;
-  border: 1px solid var(--lex-red);
-  border-left: 4px solid var(--lex-red);
-  background: var(--leaf-bg);
-  font-size: 0.9rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.88rem;
   line-height: 1.45;
-  color: var(--leaf-ink);
+  color: var(--leaf-muted);
 }
 
-.warningNote:last-child {
-  margin-bottom: 0;
+.curatorZone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 0.85rem;
+  padding-top: 0.15rem;
+}
+
+.curatorKicker {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--leaf-muted);
 }
 
 .proseTitle {
@@ -848,10 +863,10 @@
 }
 
 .noteItem {
-  padding: 0.45rem 0.55rem;
+  padding: 0.15rem 0 0.15rem 0.55rem;
+  border: 0;
   border-left: 2px solid var(--leaf-accent);
-  background: var(--leaf-bg);
-  border: 1px solid var(--leaf-line);
+  background: transparent;
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -871,8 +886,8 @@
   box-sizing: border-box;
   min-height: 6.4rem;
   padding: 0.7rem 0.75rem;
-  border: 1px solid var(--leaf-line);
-  border-radius: 0.3rem;
+  border: 1px solid rgba(28, 34, 32, 0.18);
+  border-radius: 0.2rem;
   background: var(--leaf-bg);
   color: var(--leaf-ink);
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
@@ -1084,12 +1099,20 @@
     width: 100%;
     min-width: 0;
     margin: 0;
-    padding: 0.95rem 0.85rem calc(env(safe-area-inset-bottom, 0px) + 84px);
-    border-left: 0;
-    border-right: 0;
+    padding: 0.7rem 0.15rem calc(env(safe-area-inset-bottom, 0px) + 84px);
+    border: 0;
     border-radius: 0;
     box-shadow: none;
     touch-action: pan-y;
+  }
+
+  .heroRow {
+    gap: 0.45rem 0.5rem;
+  }
+
+  .traitCluster {
+    width: 6.7rem;
+    max-width: 6.7rem;
   }
 
   .atlasRow {
@@ -1150,7 +1173,10 @@
   line-height: 1.25;
 }
 
-:global(html[lang="ja"]) .vernacular {
+:global(html[lang="ja"]) .vernacular,
+:global(html[lang="ja"]) .curatorKicker,
+:global(html[lang="ja"]) .traitLineLabel {
+  text-transform: none;
   letter-spacing: 0.02em;
 }
 

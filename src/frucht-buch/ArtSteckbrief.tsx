@@ -11,7 +11,6 @@ import {
   type BookSortMode,
 } from "@/lib/book-sort";
 import type { FilterValues } from "@/lib/filters";
-import { resolveReviewStatus } from "@/lib/data-tiers";
 import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
@@ -34,8 +33,11 @@ type ArtSteckbriefProps = {
   language?: string;
 };
 
-const WARNING_PATTERN =
-  /giftig|toxisch|allergen|unverträglich|nicht roh|nicht verzehren|cyanid|blausäure|warnhinweis|vorsicht|reizend|toxic|poison|cyanide|do not eat|should not be eaten|should not be consumed|not to consume|not edible|caution|warning|tóxic|tòxic|veneno|venen|no comer|precaución|toxique|vénéne|ne pas (?:consommer|manger)|tossic|velen|non mangiare|有毒|猛毒|毒性|青酸|食べない|(?<!無)毒|注意/i;
+const REAL_SAFETY_PATTERN =
+  /giftig|toxisch|allergen|unverträglich|nicht roh|nicht verzehren|nicht essbar|cyanid|blausäure|reizend|toxic|poison|cyanide|do not eat|should not be eaten|should not be consumed|not to consume|not edible|tóxic|tòxic|veneno|no comer|toxique|ne pas (?:consommer|manger)|tossic|velen|non mangiare|有毒|猛毒|毒性|青酸|食べない|(?<!無)毒/i;
+
+const PLACEHOLDER_SAFETY_PATTERN =
+  /wenig bekannt|keine spezifischen|nicht dokumentiert|unklar|kaum beschrieben|wenig erforscht|möglicherweise|könnte|vermutlich|nur wenige gesicherte/i;
 
 function filledText(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
@@ -52,28 +54,30 @@ function formatRange(
   return `${min ?? max} ${unit}`;
 }
 
-function warningTexts(data: SpeciesSteckbrief, sampleNote?: string | null): string[] {
+function safetyLine(data: SpeciesSteckbrief, sampleNote?: string | null): string | null {
   const candidates = [
     data.profile.flavor_notes,
     data.profile.best_use,
     data.profile.prep_tip,
     data.profile.pairings_notes,
-    data.profile.pollination_notes,
     data.profile.care_notes,
     data.profile.storage_notes,
     data.profile.unique_feature,
     data.species.description,
     sampleNote,
-    ...data.profile.uses,
   ];
-  const seen = new Set<string>();
-  return candidates
-    .map((value) => filledText(value ?? null))
-    .filter((value): value is string => {
-      if (!value || !WARNING_PATTERN.test(value) || seen.has(value)) return false;
-      seen.add(value);
-      return true;
-    });
+  for (const value of candidates) {
+    const text = filledText(value ?? null);
+    if (!text || PLACEHOLDER_SAFETY_PATTERN.test(text) || !REAL_SAFETY_PATTERN.test(text)) {
+      continue;
+    }
+    const sentence =
+      text.split(/(?<=[.!?。])\s+/).find((part) => REAL_SAFETY_PATTERN.test(part)) ?? text;
+    const compact = sentence.trim();
+    if (!compact || PLACEHOLDER_SAFETY_PATTERN.test(compact)) continue;
+    return compact.length > 140 ? `${compact.slice(0, 137).trim()}…` : compact;
+  }
+  return null;
 }
 
 type SectionSignetName =
@@ -392,55 +396,39 @@ function TraitCluster({
             : copy.useTeaOther,
     )
     .join(", ");
+  const growthKind = growth[0] ?? "fruit";
+  const useKind = usage[0] ?? "food";
   return (
     <div className={styles.traitCluster} aria-label={`${growthLabel} · ${usdaHint(zones, copy.usdaUnknown)} · ${useLabel}`}>
-      <div className={styles.traitRow}>
-        {growth.map((kind) => (
-          <span
-            key={kind}
-            className={`${styles.traitIcon} ${
-              kind === "fruit" ? styles.traitAmber : styles.traitGreen
-            }`}
-            title={
-              kind === "fruit"
-                ? copy.growthFruit
-                : kind === "herb"
-                  ? copy.growthHerb
-                  : copy.growthLabels[kind] ?? kind
-            }
-          >
-            <GrowthGlyph kind={kind} />
-          </span>
-        ))}
-      </div>
-      <p className={styles.usdaChip}>{usdaHint(zones, copy.usdaUnknown)}</p>
-      <div className={styles.traitRow}>
-        {usage.map((kind) => (
-          <span
-            key={kind}
-            className={`${styles.traitIcon} ${
-              kind === "food"
-                ? styles.traitGreen
-                : kind === "juice"
-                  ? styles.traitRed
-                  : kind === "cook"
-                    ? styles.traitAmber
-                    : styles.traitBlue
-            }`}
-            title={
-              kind === "food"
-                ? copy.useFood
-                : kind === "juice"
-                  ? copy.useJuice
-                  : kind === "cook"
-                    ? copy.useCook
-                    : copy.useTeaOther
-            }
-          >
-            <UseGlyph kind={kind} />
-          </span>
-        ))}
-      </div>
+      <p className={styles.traitLine}>
+        <span
+          className={`${styles.traitIcon} ${
+            growthKind === "fruit" ? styles.traitAmber : styles.traitGreen
+          }`}
+        >
+          <GrowthGlyph kind={growthKind} />
+        </span>
+        <span className={styles.traitLineLabel}>{growthLabel || copy.legendGrowth}</span>
+      </p>
+      <p className={`${styles.traitLine} ${styles.traitLineUsda}`}>
+        <span className={styles.usdaChip}>{usdaHint(zones, copy.usdaUnknown)}</span>
+      </p>
+      <p className={styles.traitLine}>
+        <span
+          className={`${styles.traitIcon} ${
+            useKind === "food"
+              ? styles.traitGreen
+              : useKind === "juice"
+                ? styles.traitRed
+                : useKind === "cook"
+                  ? styles.traitAmber
+                  : styles.traitBlue
+          }`}
+        >
+          <UseGlyph kind={useKind} />
+        </span>
+        <span className={styles.traitLineLabel}>{useLabel || copy.legendUse}</span>
+      </p>
     </div>
   );
 }
@@ -487,39 +475,8 @@ function SymbolLegend({ copy }: { copy: ReturnType<typeof bookCopy> }) {
           </span>
           <span>{copy.legendUse}</span>
         </p>
-        <p className={styles.legendItem}>
-          <span className={`${styles.ampelBadge} ${styles.ampelGreen}`}>{copy.ampelEdible}</span>
-          <span className={`${styles.ampelBadge} ${styles.ampelAmber}`}>{copy.ampelCheck}</span>
-          <span className={`${styles.ampelBadge} ${styles.ampelRed}`}>{copy.ampelWarn}</span>
-          <span>{copy.legendAmpel}</span>
-        </p>
       </div>
     </aside>
-  );
-}
-
-function StatusAmpel({
-  items,
-}: {
-  items: { tone: "red" | "amber" | "green"; label: string }[];
-}) {
-  return (
-    <div className={styles.ampel} role="status">
-      {items.map((item) => (
-        <span
-          key={item.label}
-          className={`${styles.ampelBadge} ${
-            item.tone === "red"
-              ? styles.ampelRed
-              : item.tone === "amber"
-                ? styles.ampelAmber
-                : styles.ampelGreen
-          }`}
-        >
-          {item.label}
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -610,7 +567,6 @@ export function ArtSteckbrief({
     ) || undefined;
 
   const usda = new Set(profile.usda_hardiness_zones);
-  const reviewStatus = resolveReviewStatus(profile, profile.review_status);
   const countries = regions
     .filter(
       (r) =>
@@ -653,7 +609,7 @@ export function ArtSteckbrief({
     profile.shelf_life_days_max,
     copy.daysUnit,
   );
-  const warnings = warningTexts(data, sample?.tastingNote);
+  const safety = safetyLine(data, sample?.tastingNote);
   const recipes = recipesForSpecies(species.id);
   const plantHeight = formatRange(profile.plant_height_m_min, profile.plant_height_m_max, "m");
   const growthLabel = profile.growth_forms.length
@@ -677,9 +633,9 @@ export function ArtSteckbrief({
       prepTip ||
       showFruit,
   );
-  const showUse = Boolean(usesLabel || usedParts || shelfLife || storageNotes || warnings.length);
+  const showUse = Boolean(usesLabel || usedParts || shelfLife || storageNotes || safety);
   const showKitchen = Boolean(pairingsNotes || related.length || recipes.length);
-  const showUseKitchen = Boolean(showUse || showKitchen || warnings.length);
+  const showUseKitchen = Boolean(showUse || showKitchen || safety);
   const showHarvest = Boolean(
     profile.years_to_fruit != null ||
       profile.self_fertile != null ||
@@ -711,8 +667,6 @@ export function ArtSteckbrief({
             family={family.scientific_name}
             genus={genus.scientific_name}
             priority={interactive}
-            fruitLikelyLabel={copy.fruitLikely}
-            fruitWeakLabel={copy.fruitPhotoWeak}
           />
         </div>
         <TraitCluster
@@ -735,25 +689,10 @@ export function ArtSteckbrief({
             {genus.scientific_name}
           </p>
           {preferredName ? (
-            <p className={styles.dimensionBadge}>{preferredName}</p>
+            <p className={styles.vernacular}>{preferredName}</p>
           ) : null}
           <h1 className={styles.title}>{species.scientific_name}</h1>
           {species.authorship && <p className={styles.author}>{species.authorship}</p>}
-          <StatusAmpel
-            items={[
-              warnings.length
-                ? { tone: "red", label: copy.ampelWarn }
-                : reviewStatus === "needs_review"
-                  ? { tone: "amber", label: copy.ampelCheck }
-                  : { tone: "green", label: copy.ampelEdible },
-              reviewStatus === "needs_review"
-                ? { tone: "amber", label: copy.reviewNeeded }
-                : { tone: "green", label: copy.traitsChecked },
-              ...(profile.needs_media_refresh
-                ? [{ tone: "amber" as const, label: copy.mediaRefreshSpecies }]
-                : []),
-            ]}
-          />
           {hookLine ? <p className={styles.hookLine}>{hookLine}</p> : null}
         </div>
       </header>
@@ -782,13 +721,7 @@ export function ArtSteckbrief({
           <Fact label={copy.usedParts} value={usedParts} />
           <Fact label={copy.shelfLife} value={shelfLife} />
           <Fact label={copy.storage} value={storageNotes} />
-          {warnings.map((warning) => (
-            <p key={warning} className={styles.warningNote}>
-              <span className={`${styles.ampelBadge} ${styles.ampelRed}`}>{copy.ampelWarn}</span>
-              <strong>{copy.hint}. </strong>
-              {warning}
-            </p>
-          ))}
+          {safety ? <p className={styles.safetyLine}>{safety}</p> : null}
           <Fact label={copy.pairings} value={pairingsNotes} />
           {related.map((item) => (
             <p key={item.id} className={styles.proseText}>
@@ -901,22 +834,6 @@ export function ArtSteckbrief({
         </LeafSection>
       )}
 
-      {interactive && (
-        <LeafSection title={copy.notesActions} accent="amber" signet="notes">
-          <SpeciesNotes
-            speciesId={species.id}
-            scientificName={species.scientific_name}
-            language={language}
-            embedded
-          />
-          <BookLeafActions
-            speciesId={species.id}
-            scientificName={species.scientific_name}
-            language={language}
-          />
-        </LeafSection>
-      )}
-
       <details key={`${species.id}-more`} className={styles.fold}>
         <summary>{copy.morePaths}</summary>
         <div className={styles.foldBody}>
@@ -974,13 +891,29 @@ export function ArtSteckbrief({
           <span className={styles.pageLinkMuted}>{copy.end}</span>
         )}
       </footer>
+      <SymbolLegend copy={copy} />
       <div className={styles.endBar} aria-hidden>
         <span />
         <span />
         <span />
         <span />
       </div>
-      <SymbolLegend copy={copy} />
+      {interactive ? (
+        <section className={styles.curatorZone} aria-label={copy.notesActions}>
+          <p className={styles.curatorKicker}>{copy.notesActions}</p>
+          <SpeciesNotes
+            speciesId={species.id}
+            scientificName={species.scientific_name}
+            language={language}
+            embedded
+          />
+          <BookLeafActions
+            speciesId={species.id}
+            scientificName={species.scientific_name}
+            language={language}
+          />
+        </section>
+      ) : null}
     </article>
   );
 }

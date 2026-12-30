@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   fruitMediaDisplayUrl,
   fruitPlateCredit,
-  isLikelyFruitPhoto,
   pickFruitPlate,
 } from "@/lib/fruit-media";
 import type { SpeciesMedia } from "@/lib/species";
@@ -17,8 +16,6 @@ type FruitPlateProps = {
   family?: string | null;
   genus?: string | null;
   priority?: boolean;
-  fruitLikelyLabel?: string;
-  fruitWeakLabel?: string;
 };
 
 export function FruitPlate({
@@ -27,8 +24,6 @@ export function FruitPlate({
   family,
   genus,
   priority = false,
-  fruitLikelyLabel = "Frucht-Foto wahrscheinlich",
-  fruitWeakLabel = "Foto prüfen",
 }: FruitPlateProps) {
   const plate = pickFruitPlate(media);
   const previewUrl = fruitMediaDisplayUrl(plate?.url, "medium") ?? plate?.url ?? "";
@@ -54,7 +49,6 @@ export function FruitPlate({
   }
 
   const credit = fruitPlateCredit(plate);
-  const likely = isLikelyFruitPhoto(plate);
 
   return (
     <figure className={styles.plate}>
@@ -76,15 +70,7 @@ export function FruitPlate({
           }}
         />
       </div>
-      <figcaption className={styles.plateCaption}>
-        {credit}
-        <span className={likely ? styles.plateFruitBadge : styles.plateWeakBadge}>
-          {likely ? fruitLikelyLabel : fruitWeakLabel}
-        </span>
-        {plate.needs_review ? (
-          <span className={styles.plateReview}>Beleg prüfen</span>
-        ) : null}
-      </figcaption>
+      {credit ? <figcaption className={styles.plateCaption}>{credit}</figcaption> : null}
     </figure>
   );
 }
