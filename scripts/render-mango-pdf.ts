@@ -19,7 +19,6 @@ import {
   MANGO_PILOT_SCHEMA,
   MANGO_PREVIEW_HTML,
   MANGO_TEXT_LIMITS,
-  MANGO_VERIFIED_ASSET,
   type MangoLengthCheck,
   type MangoPilotExport,
   type MangoPilotPage,
@@ -166,12 +165,20 @@ function previewSrc(publicPath: string): string {
   return `../../../public${publicPath}`;
 }
 
+function resolvedSrc(asset: MangoSlotAsset | null | undefined): string | null {
+  if (!asset) return null;
+  if (localAssetReady(asset)) return previewSrc(asset.path);
+  if (asset.url && /^https?:\/\//i.test(asset.url)) return asset.url;
+  return null;
+}
+
 function assetMarkup(asset: MangoSlotAsset, label: string): string {
-  if (!localAssetReady(asset) || asset.status !== MANGO_VERIFIED_ASSET) {
+  const src = resolvedSrc(asset);
+  if (!src) {
     return `<figure class="slot pending"><div class="pending-box" aria-hidden="true"></div><figcaption>${escapeHtml(label)}</figcaption></figure>`;
   }
   return `<figure class="slot">
-      <img src="${escapeHtml(previewSrc(asset.path))}" alt="${escapeHtml(asset.alt ?? label)}" />
+      <img src="${escapeHtml(src)}" alt="${escapeHtml(asset.alt ?? label)}" />
       <figcaption>${escapeHtml(asset.caption ?? label)}</figcaption>
     </figure>`;
 }
@@ -242,8 +249,8 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
     body = `
       <h1>${escapeHtml(page.title)}</h1>
       ${
-        localAssetReady(pilot.slots.origin_map.asset)
-          ? `<figure class="map-frame"><img src="${escapeHtml(previewSrc(pilot.slots.origin_map.asset.path))}" alt="${escapeHtml(pilot.slots.origin_map.asset.alt ?? "Weltkarte")}" /><figcaption>Weltkarte</figcaption></figure>`
+        resolvedSrc(pilot.slots.origin_map.asset)
+          ? `<figure class="map-frame"><img src="${escapeHtml(resolvedSrc(pilot.slots.origin_map.asset))}" alt="${escapeHtml(pilot.slots.origin_map.asset.alt ?? "Weltkarte")}" /><figcaption>Weltkarte</figcaption></figure>`
           : worldMapPlaceholder()
       }
       <div class="map">
@@ -256,11 +263,12 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
       ${textBlock("Klima", page.text.usda)}`;
   } else {
     const tiles = pilot.slots.cultivar_thumbs.slice(0, 6).map((thumb) => {
-      if (!thumb.image || !localAssetReady(thumb.image) || thumb.status !== MANGO_VERIFIED_ASSET) {
+      const src = resolvedSrc(thumb.image);
+      if (!src) {
         return `<figure class="tile pending"><div class="pending-box" aria-hidden="true"></div><figcaption>${escapeHtml(thumb.name)}</figcaption></figure>`;
       }
       return `<figure class="tile">
-          <img src="${escapeHtml(previewSrc(thumb.image.path))}" alt="${escapeHtml(thumb.image.alt ?? thumb.name)}" />
+          <img src="${escapeHtml(src)}" alt="${escapeHtml(thumb.image?.alt ?? thumb.name)}" />
           <figcaption>${escapeHtml(thumb.name)}</figcaption>
         </figure>`;
     });
@@ -466,7 +474,7 @@ export async function renderMangoPilot(
             pilot.slots.origin_map.asset,
             ...pilot.slots.cultivar_thumbs.flatMap((thumb) => (thumb.image ? [thumb.image] : [])),
           ]
-            .filter((asset) => asset.status === MANGO_PENDING_ASSET || !localAssetReady(asset))
+            .filter((asset) => !resolvedSrc(asset))
             .map((asset) => asset.path),
           pendingCultivars: pilot.slots.cultivar_thumbs
             .filter((thumb) => thumb.status === MANGO_PENDING_ASSET)

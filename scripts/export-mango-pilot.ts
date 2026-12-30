@@ -14,6 +14,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { MANGO_SPECIES_ID } from "../src/lib/dk-cultivars";
 import {
+  MANGO_CUT_PLATE,
+  MANGO_HERO_PLATE,
+  MANGO_SEED_PLATE,
+  MANGO_TREE_PLATE,
+  mangoCultivarImage,
+} from "../src/lib/mango-media";
+import {
   MANGO_BOOK_ASSETS,
   MANGO_MEDIA_SLOTS_JSON,
   MANGO_MEDIA_SLOTS_SCHEMA,
@@ -210,18 +217,42 @@ function localAssetReady(asset: MangoSlotAsset): boolean {
     existsSync(publicAssetFile(asset.path));
 }
 
-function normalizeSlot(asset: MangoSlotAsset, label: string): MangoSlotAsset {
+function remoteFallbackUrl(value: string | null | undefined): string | null {
+  const url = value?.trim() ?? "";
+  if (!/^https?:\/\//i.test(url)) return null;
+  if (url.includes(BLOSSOM_PHOTO_ID) || BLOSSOM_RE.test(url) || DIRT_RE.test(url)) {
+    return null;
+  }
+  return url;
+}
+
+function knownFallbackUrl(label: string, cultivarName?: string): string | null {
+  if (label === "hero_fruit" || label === "culinary_raw") return MANGO_HERO_PLATE.url;
+  if (label === "cross_section" || label === "culinary_dish") return MANGO_CUT_PLATE.url;
+  if (label === "seed") return MANGO_SEED_PLATE.url;
+  if (label === "culinary_prep") return MANGO_TREE_PLATE.url;
+  if (cultivarName) return mangoCultivarImage(cultivarName);
+  return null;
+}
+
+function normalizeSlot(
+  asset: MangoSlotAsset,
+  label: string,
+  cultivarName?: string,
+): MangoSlotAsset {
   if (!asset.path?.startsWith(`${MANGO_BOOK_ASSETS}/`)) {
     throw new Error(`Slot ${label} braucht einen lokalen Pfad unter ${MANGO_BOOK_ASSETS}/.`);
   }
   if (slotLooksForbidden(asset)) {
     throw new Error(`Slot ${label} enthält ein unzulässiges Bild: ${asset.path}`);
   }
-  const ready = localAssetReady(asset);
+  const local = localAssetReady(asset);
+  const remote =
+    remoteFallbackUrl(asset.url) ?? remoteFallbackUrl(knownFallbackUrl(label, cultivarName));
   return {
     ...asset,
-    status: ready ? MANGO_VERIFIED_ASSET : MANGO_PENDING_ASSET,
-    url: ready ? asset.path : null,
+    status: local || remote ? MANGO_VERIFIED_ASSET : MANGO_PENDING_ASSET,
+    url: local ? asset.path : remote,
     caption: clampText(asset.caption, MANGO_TEXT_LIMITS.caption),
     alt: clampText(asset.alt ?? asset.caption, MANGO_TEXT_LIMITS.caption),
     attribution: clampText(asset.attribution, MANGO_TEXT_LIMITS.credit),
@@ -245,6 +276,7 @@ function normalizeCultivar(thumb: MangoCultivarThumb): MangoCultivarThumb {
       role: "cultivar",
     },
     `cultivar:${thumb.id}`,
+    name,
   );
   return {
     id: thumb.id,

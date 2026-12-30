@@ -1,8 +1,8 @@
 # Mango-Buchassets
 
-Lege die Slot-Dateien in diesem Ordner ab. Der Export und die Vorschau lesen zuerst diese lokalen Pfade unter `/book-assets/mango/`.
+Lokale Slot-Dateien sind optional. Export und Vorschau lesen zuerst `/book-assets/mango/`. Fehlt eine Datei, gilt die bereits geprüfte URL aus dem Export.
 
-Erwartete Dateinamen:
+Optionale Dateinamen:
 
 - `hero_fruit.webp`
 - `cross_section.webp`
@@ -11,6 +11,6 @@ Erwartete Dateinamen:
 - `culinary_prep.webp`
 - `culinary_dish.webp`
 - `origin_map.svg`
-- `cultivar_<slug>.webp` — zum Beispiel `cultivar_alphonso.webp`, `cultivar_dasheri.webp`, `cultivar_keitt.webp`
+- `cultivar_<slug>.webp` — zum Beispiel `cultivar_alphonso.webp`, `cultivar_dasheri.webp`
 
-Solange eine Datei fehlt, bleibt der Slot `pending_asset` und die Vorschau zeigt einen neutralen Rahmen. Jeder Slot verwendet nur seine eigene Datei.
+Ein neutraler Rahmen erscheint nur, wenn weder eine lokale Datei noch eine Export-URL vorhanden ist.
