@@ -1,0 +1,12 @@
+{
+  "notes": "Bekannte CJK-Lecks in Nicht-CJK-Texten. Der Guard ersetzt diese Zeichenfolgen und bereinigt übrig gebliebene Fremdschrift.",
+  "species": [
+    {
+      "id": "a5474c56-9b26-425e-a11c-f3bb8361ab9a",
+      "scientificName": "Mangifera lagenifera",
+      "leak": "ランジュ",
+      "replacement": "Lanjut",
+      "fields": ["flavor_notes", "best_use", "vernacular_names"]
+    }
+  ]
+}

@@ -935,7 +935,7 @@ export function BookReader({
             <div
               className={dragging ? `${styles.track} ${styles.trackDragging}` : styles.track}
               data-book-track=""
-              data-spread={next ? "true" : "false"}
+              data-spread="false"
               style={{ transform: `translateX(${dragX}px)` }}
             >
               {prev && (
@@ -960,17 +960,6 @@ export function BookReader({
                   language={stream.language}
                 />
               </div>
-              {next && (
-                <div className={`${styles.slot} ${styles.slotFacing}`}>
-                  <BookLeafView
-                    bundle={next}
-                    interactive={false}
-                    sort={stream.sort}
-                    filters={stream.search.filters}
-                    language={stream.language}
-                  />
-                </div>
-              )}
             </div>
           </div>
         )}

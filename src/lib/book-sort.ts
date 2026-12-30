@@ -1,5 +1,6 @@
 /** Deterministische Buch-Sortierung für den paginierten Artenseiten-Strom. */
 
+import { containsForeignScript, isCjkLocale } from "@/lib/script-guard";
 import { normalizeLanguageCode, pickLocalizedName } from "@/lib/vernacular-search";
 
 
@@ -68,7 +69,10 @@ export function vernacularNamesForFallback<
     });
     if (matched.length) return matched;
   }
-  return names.filter((item) => item.name.trim());
+  return names.filter((item) => {
+    if (!item.name.trim()) return false;
+    return isCjkLocale(lang) || !containsForeignScript(item.name);
+  });
 }
 
 function compareText(a: string, b: string): number {

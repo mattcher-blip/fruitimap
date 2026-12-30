@@ -5,6 +5,7 @@
  */
 
 import vernacularCatalog from "@/lib/data/vernacular-names.json";
+import { containsForeignScript, isCjkLocale } from "@/lib/script-guard";
 
 export const SEARCH_LOCALES = [
   "de",
@@ -206,7 +207,8 @@ export function pickLocalizedName(
         ? normalizeLanguageCode(item.language_code, lang)
         : null,
     }))
-    .filter((item) => item.name);
+    .filter((item) => item.name)
+    .filter((item) => isCjkLocale(lang) || !containsForeignScript(item.name));
 
   const inLang = cleaned.filter((item) => item.language === lang);
   const preferredLang = inLang.find((item) => item.is_preferred);

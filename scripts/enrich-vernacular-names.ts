@@ -14,6 +14,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import {
+  containsForeignScript,
+  isCjkLocale,
+  reportScriptLeaks,
+} from "../src/lib/script-guard";
 
 const DEFAULT_LIMIT = 25;
 const GBIF_SLEEP_MS = 450;
@@ -85,6 +90,7 @@ type CliOptions = {
   dryRun: boolean;
   help: boolean;
   locales: TargetLocale[];
+  blockScriptLeaks: boolean;
 };
 
 type TargetSpecies = {
@@ -153,12 +159,14 @@ function parseArgs(argv: string[]): CliOptions {
   let offset = 0;
   let dryRun = false;
   let help = false;
+  let blockScriptLeaks = false;
   let locales: TargetLocale[] = [...DEFAULT_LOCALES];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
     if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--dry-run") dryRun = true;
+    else if (arg === "--block-script-leaks") blockScriptLeaks = true;
     else if (arg === "--limit" && next) {
       limit = Number(next);
       i += 1;
@@ -184,7 +192,7 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isInteger(offset) || offset < 0) {
     throw new Error("--offset muss eine ganze Zahl >= 0 sein");
   }
-  return { limit, offset, dryRun, help, locales };
+  return { limit, offset, dryRun, help, locales, blockScriptLeaks };
 }
 
 function printHelp() {
@@ -198,6 +206,7 @@ function printHelp() {
   --offset    Start in der Fruchtarten-Liste
   --locales   kommagetrennte Sprachen (Standard: de,en,es,pt,fr). Optional: ja, zh, hi
   --dry-run   Treffer nur ausgeben, vernacular_names unverändert lassen
+  --block-script-leaks  Bricht ab, wenn Nicht-CJK-Namen CJK-Zeichen enthalten
 
   Zielgruppe: species mit used_parts inkl. fruit.
   Sprachen: de, en, es, pt, fr.
@@ -511,6 +520,7 @@ function selectNamesForLanguages(
 
   for (const hit of preferredFirst) {
     if (!openLanguages.has(hit.language)) continue;
+    if (!isCjkLocale(hit.language) && containsForeignScript(hit.name)) continue;
     const keys = seen.get(hit.language) ?? new Set<string>();
     const fold = foldName(hit.name);
     if (keys.has(fold)) continue;
@@ -632,6 +642,18 @@ async function main() {
         }
       }
 
+      const leaked = hits.filter(
+        (hit) => !isCjkLocale(hit.language) && containsForeignScript(hit.name),
+      );
+      reportScriptLeaks(
+        leaked.map((hit) => ({
+          speciesId: species.id,
+          field: `vernacular_names.${hit.language}`,
+          locale: hit.language,
+          sample: hit.name,
+        })),
+        { block: options.blockScriptLeaks, label: "script-guard" },
+      );
       const selected = selectNamesForLanguages(hits, openLanguages);
       const nonempty = [...selected.entries()].filter(([, list]) => list.length > 0);
       if (nonempty.length === 0) {

@@ -17,6 +17,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import {
+  detectScriptLeaks,
+  guardRecordTexts,
+  reportScriptLeaks,
+} from "../src/lib/script-guard";
 
 const DEFAULT_LIMIT = 50;
 const DEFAULT_OPENAI_MODEL = "gpt-4o";
@@ -55,6 +60,7 @@ type CliOptions = {
   model: string | null;
   speciesNames: string[];
   upgradeModel: boolean;
+  blockScriptLeaks: boolean;
 };
 
 type SpeciesRow = {
@@ -194,6 +200,7 @@ function parseArgs(argv: string[]): CliOptions {
   let locale: TargetLocale = DEFAULT_LOCALE;
   let model: string | null = null;
   let upgradeModel = false;
+  let blockScriptLeaks = false;
   const speciesNames: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -202,6 +209,8 @@ function parseArgs(argv: string[]): CliOptions {
       help = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--block-script-leaks") {
+      blockScriptLeaks = true;
     } else if (arg === "--upgrade-model") {
       upgradeModel = true;
     } else if (arg === "--limit" && next) {
@@ -253,7 +262,7 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isInteger(offset) || offset < 0) {
     throw new Error("--offset muss eine ganze Zahl >= 0 sein");
   }
-  return { limit, offset, dryRun, help, locale, model, speciesNames, upgradeModel };
+  return { limit, offset, dryRun, help, locale, model, speciesNames, upgradeModel, blockScriptLeaks };
 }
 
 function printHelp() {
@@ -271,6 +280,7 @@ function printHelp() {
   --model          Modellname; sonst OPENAI_MODEL bzw. Default gpt-4o
   --upgrade-model  gpt-4o-mini-Entwürfe und fehlende Kulturfelder neu erzeugen
   --dry-run        Nur Terminal-Ausgabe, kein Schreibzugriff
+  --block-script-leaks  Bricht ab, wenn Nicht-CJK-Texte CJK-Zeichen enthalten
 `);
 }
 
@@ -1237,7 +1247,32 @@ async function main() {
         },
         options.locale,
       );
-      const merged = mergeDraft(profile, draft, options.locale, upgradeThis);
+      const draftLeaks = detectScriptLeaks(row.id, options.locale, {
+        best_use: draft.best_use,
+        prep_tip: draft.prep_tip,
+        flavor_notes: draft.flavor_notes,
+        pairings_notes: draft.pairings_notes,
+        pollination_notes: draft.pollination_notes,
+        care_notes: draft.care_notes,
+      });
+      reportScriptLeaks(draftLeaks, {
+        block: options.blockScriptLeaks,
+        label: "script-guard",
+      });
+      const guardedDraft = guardRecordTexts(
+        row.id,
+        options.locale,
+        draft as unknown as Record<string, unknown>,
+        [
+          "best_use",
+          "prep_tip",
+          "flavor_notes",
+          "pairings_notes",
+          "pollination_notes",
+          "care_notes",
+        ],
+      ).record as typeof draft;
+      const merged = mergeDraft(profile, guardedDraft, options.locale, upgradeThis);
       const payload = options.dryRun
         ? {
             species_id: row.id,

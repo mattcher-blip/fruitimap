@@ -13,6 +13,11 @@ import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import {
+  detectScriptLeaks,
+  guardRecordTexts,
+  reportScriptLeaks,
+} from "../src/lib/script-guard";
 
 const DEFAULT_LIMIT = 50;
 const DEFAULT_OPENAI_MODEL = "gpt-4o";
@@ -44,6 +49,7 @@ type CliOptions = {
   locales: TargetLocale[];
   model: string | null;
   speciesNames: string[];
+  blockScriptLeaks: boolean;
 };
 
 type SpeciesRow = {
@@ -268,6 +274,7 @@ function parseArgs(argv: string[]): CliOptions {
   let help = false;
   let locales: TargetLocale[] = ["en"];
   let model: string | null = null;
+  let blockScriptLeaks = false;
   const speciesNames: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -276,6 +283,8 @@ function parseArgs(argv: string[]): CliOptions {
       help = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--block-script-leaks") {
+      blockScriptLeaks = true;
     } else if (arg === "--limit" && next) {
       limit = Number(next);
       i += 1;
@@ -325,7 +334,7 @@ function parseArgs(argv: string[]): CliOptions {
   if (!Number.isInteger(offset) || offset < 0) {
     throw new Error("--offset muss eine ganze Zahl >= 0 sein");
   }
-  return { limit, offset, dryRun, help, locales, model, speciesNames };
+  return { limit, offset, dryRun, help, locales, model, speciesNames, blockScriptLeaks };
 }
 
 function printHelp() {
@@ -340,6 +349,7 @@ function printHelp() {
   --locales   Zielsprachen, kommagetrennt: en, es, pt, fr, it, ja
   --model     Modellname; sonst OPENAI_MODEL bzw. Default gpt-4o
   --dry-run   Nur Terminal-Ausgabe, kein Schreibzugriff
+  --block-script-leaks  Bricht ab, wenn Nicht-CJK-Texte CJK-Zeichen enthalten
 `);
 }
 
@@ -854,10 +864,31 @@ async function main() {
           },
           source,
         );
+        const guarded = guardRecordTexts(row.id, locale, draft as Record<string, unknown>, [
+          "best_use",
+          "prep_tip",
+          "flavor_notes",
+          "pairings_notes",
+          "pollination_notes",
+          "care_notes",
+        ]);
+        const leaks = detectScriptLeaks(row.id, locale, {
+          best_use: draft.best_use,
+          prep_tip: draft.prep_tip,
+          flavor_notes: draft.flavor_notes,
+          pairings_notes: draft.pairings_notes,
+          pollination_notes: draft.pollination_notes,
+          care_notes: draft.care_notes,
+        });
+        reportScriptLeaks(leaks, {
+          block: options.blockScriptLeaks,
+          label: "script-guard",
+        });
         const payload = {
           species_id: row.id,
           locale,
           ...draft,
+          ...guarded.record,
           source_hash: hash,
           translation_source: `ai:${ai.provider}:${ai.model}:${locale}`,
           needs_review: true,

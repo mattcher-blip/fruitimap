@@ -25,6 +25,11 @@ import {
   pickFruitPlate,
 } from "@/lib/fruit-media";
 import { applySamplePageOverlay, getSamplePage, SAMPLE_PAGES } from "@/lib/sample-pages";
+import {
+  containsForeignScript,
+  guardRecordTexts,
+  isCjkLocale,
+} from "@/lib/script-guard";
 import { loadCurrentProfileTranslation } from "@/lib/catalog/profile-translations";
 import {
   DEFAULT_BOOK_LANGUAGE,
@@ -536,6 +541,60 @@ function demoToListItem(
 
 function steckbriefFromDemo(id: string): SpeciesSteckbrief | null {
   return getSteckbriefById(id) ?? null;
+}
+
+const PROFILE_SCRIPT_FIELDS = [
+  "where_to_find",
+  "distribution",
+  "storage_notes",
+  "seed_count_notes",
+  "unique_feature",
+  "best_use",
+  "prep_tip",
+  "flavor_notes",
+  "pairings_notes",
+  "pollination_notes",
+  "care_notes",
+  "fruiting_season",
+] as const;
+
+function applyBookScriptGuard(
+  data: SpeciesSteckbrief,
+  language: string,
+): SpeciesSteckbrief {
+  if (isCjkLocale(language)) return data;
+  const speciesId = data.species.id;
+  const profileGuard = guardRecordTexts(
+    speciesId,
+    language,
+    data.profile as unknown as Record<string, unknown>,
+    [...PROFILE_SCRIPT_FIELDS],
+  );
+  const description = guardRecordTexts(
+    speciesId,
+    language,
+    { description: data.species.description },
+    ["description"],
+  );
+  return {
+    ...data,
+    species: {
+      ...data.species,
+      description: (description.record.description as string | null) ?? null,
+    },
+    vernacular_names: data.vernacular_names.filter(
+      (entry) => !containsForeignScript(entry.name),
+    ),
+    profile: {
+      ...data.profile,
+      ...(profileGuard.record as typeof data.profile),
+    },
+    media: data.media.map((item) => ({
+      ...item,
+      caption: guardRecordTexts(speciesId, language, { caption: item.caption }, ["caption"])
+        .record.caption as string | null,
+    })),
+  };
 }
 
 function applyScopeFilter<T extends { overlaps: (col: string, val: string[]) => T }>(
@@ -2527,7 +2586,7 @@ export async function getSteckbriefLive(
   if (!sb) {
     const demo = steckbriefFromDemo(speciesId);
     return {
-      data: demo ? applySamplePageOverlay(demo, language) : demo,
+      data: demo ? applyBookScriptGuard(applySamplePageOverlay(demo, language), language) : demo,
       source: "demo",
     };
   }
@@ -2568,7 +2627,7 @@ export async function getSteckbriefLive(
   if (!profileRow) {
     const demo = steckbriefFromDemo(speciesId);
     return {
-      data: demo ? applySamplePageOverlay(demo, language) : demo,
+      data: demo ? applyBookScriptGuard(applySamplePageOverlay(demo, language), language) : demo,
       source: demo ? "demo" : "supabase",
     };
   }
@@ -2835,7 +2894,10 @@ export async function getSteckbriefLive(
     }
   }
 
-  return { data: applySamplePageOverlay(data, language), source: "supabase" };
+  return {
+    data: applyBookScriptGuard(applySamplePageOverlay(data, language), language),
+    source: "supabase",
+  };
 }
 
 function streamParamsFromLeaf(
