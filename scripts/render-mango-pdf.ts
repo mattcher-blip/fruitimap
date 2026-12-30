@@ -1,23 +1,56 @@
 /**
- * Grundgerüst für PDF- und WebP-Export aus dem Mango-Pilotdatensatz.
+ * Rendert aus dem Mango-Pilotdatensatz eine 3:4-Vorschau.
  * Liest dieselbe Quelle wie die App-Seiten: build/book-pilot/mango.json
  *
  *   npx tsx scripts/export-mango-pilot.ts
  *   npx tsx scripts/render-mango-pdf.ts
  *
- * Schreibt vorerst nur build/book-pilot/out/manifest.json.
- * Die eigentliche PDF- und WebP-Erzeugung folgt über renderMangoPdf / renderMangoWebp.
+ * Schreibt build/book-pilot/out/mango-preview.html und manifest.json.
+ * PDF- und WebP-Ziele bleiben als Schnittstelle erhalten.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  MANGO_PENDING_BANANA,
   MANGO_PILOT_JSON,
   MANGO_PILOT_OUT,
   MANGO_PILOT_SCHEMA,
+  MANGO_PREVIEW_HTML,
+  MANGO_TEXT_LIMITS,
+  type MangoLengthCheck,
   type MangoPilotExport,
+  type MangoPilotPage,
   type MangoRenderResult,
+  type MangoSlotAsset,
+  type MangoTextLimitKey,
+  type MangoTextOverflow,
 } from "./mango-pilot-schema";
+
+const FIELD_LIMITS: Record<string, MangoTextLimitKey> = {
+  title: "title",
+  latin: "latin",
+  hook: "hook",
+  overview: "overview",
+  culinary: "culinary",
+  taste: "taste",
+  cutNote: "cutNote",
+  seedNote: "seedNote",
+  juice: "juice",
+  preserve: "preserve",
+  prep: "prep",
+  pairings: "pairings",
+  warning: "warning",
+  origin: "origin",
+  garden: "garden",
+  usda: "usda",
+  growth: "growth",
+  use: "use",
+  raw: "raw",
+  caption: "caption",
+  credit: "credit",
+  cultivarName: "cultivarName",
+};
 
 export function loadMangoPilot(
   jsonPath = resolve(process.cwd(), MANGO_PILOT_JSON),
@@ -34,8 +67,73 @@ export function loadMangoPilot(
   return payload;
 }
 
+function pushOverflow(
+  overflows: MangoTextOverflow[],
+  page: MangoTextOverflow["page"],
+  field: string,
+  text: string | null | undefined,
+  limit: number,
+) {
+  const value = text?.replace(/\s+/g, " ").trim() ?? "";
+  if (!value) return;
+  if (value.includes("...")) {
+    overflows.push({ page, field, length: value.length, limit, text: value });
+    return;
+  }
+  if (value.length > limit) {
+    overflows.push({ page, field, length: value.length, limit, text: value });
+  }
+}
+
+function checkAsset(
+  overflows: MangoTextOverflow[],
+  asset: MangoSlotAsset | null,
+  label: string,
+) {
+  if (!asset) return;
+  pushOverflow(overflows, "slot", `${label}.caption`, asset.caption, MANGO_TEXT_LIMITS.caption);
+  pushOverflow(overflows, "slot", `${label}.alt`, asset.alt, MANGO_TEXT_LIMITS.caption);
+  pushOverflow(
+    overflows,
+    "slot",
+    `${label}.attribution`,
+    asset.attribution,
+    MANGO_TEXT_LIMITS.credit,
+  );
+}
+
+export function checkMangoTextLengths(pilot: MangoPilotExport): MangoLengthCheck {
+  const overflows: MangoTextOverflow[] = [];
+  for (const page of pilot.pages) {
+    pushOverflow(overflows, page.role, "title", page.title, MANGO_TEXT_LIMITS.title);
+    for (const [field, value] of Object.entries(page.text)) {
+      const key = FIELD_LIMITS[field];
+      const limit = key ? MANGO_TEXT_LIMITS[key] : MANGO_TEXT_LIMITS.overview;
+      pushOverflow(overflows, page.role, field, value, limit);
+    }
+  }
+  checkAsset(overflows, pilot.slots.hero_fruit, "hero_fruit");
+  checkAsset(overflows, pilot.slots.cross_section, "cross_section");
+  checkAsset(overflows, pilot.slots.seed, "seed");
+  pilot.slots.culinary_3.forEach((asset, index) => {
+    checkAsset(overflows, asset, `culinary_3[${index}]`);
+  });
+  for (const thumb of pilot.slots.cultivar_thumbs) {
+    pushOverflow(
+      overflows,
+      "cultivar_board",
+      `${thumb.id}.name`,
+      thumb.name,
+      MANGO_TEXT_LIMITS.cultivarName,
+    );
+    checkAsset(overflows, thumb.image, thumb.id);
+  }
+  return { ok: overflows.length === 0, overflows };
+}
+
 function plannedTargets(outDir: string, pages: MangoPilotExport["pages"]) {
   return [
+    { kind: "html" as const, path: resolve(outDir, "mango-preview.html") },
     { kind: "pdf" as const, path: resolve(outDir, "mango.pdf") },
     ...pages.map((page) => ({
       kind: "webp" as const,
@@ -44,17 +142,208 @@ function plannedTargets(outDir: string, pages: MangoPilotExport["pages"]) {
   ];
 }
 
+function escapeHtml(value: string | null | undefined): string {
+  return (value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function assetMarkup(asset: MangoSlotAsset, label: string): string {
+  if (asset.status === MANGO_PENDING_BANANA || !asset.url) {
+    return `<figure class="slot pending"><div class="pending-box">${escapeHtml(label)} · ${MANGO_PENDING_BANANA}</div></figure>`;
+  }
+  return `<figure class="slot">
+      <img src="${escapeHtml(asset.url)}" alt="${escapeHtml(asset.alt ?? label)}" />
+      <figcaption>${escapeHtml(asset.caption ?? label)}</figcaption>
+    </figure>`;
+}
+
+function textBlock(label: string, value: string | null | undefined): string {
+  if (!value) return "";
+  return `<p class="copy"><span>${escapeHtml(label)}</span>${escapeHtml(value)}</p>`;
+}
+
+function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number): string {
+  const pageNo = String(index + 1).padStart(2, "0");
+  let body = "";
+  if (page.role === "hero") {
+    body = `
+      ${assetMarkup(pilot.slots.hero_fruit, "Frucht")}
+      <h1>${escapeHtml(page.text.latin ?? page.title)}</h1>
+      ${textBlock("Aroma", page.text.hook)}
+      ${textBlock("Überblick", page.text.overview)}
+      ${textBlock("Herkunft", page.text.origin)}
+      ${textBlock("Küche", page.text.culinary)}
+      <p class="meta">${escapeHtml(page.text.usda)} · ${escapeHtml(page.text.growth)} · ${escapeHtml(page.text.use)}</p>`;
+  } else if (page.role === "field_notes") {
+    body = `
+      <h1>${escapeHtml(page.title)}</h1>
+      <div class="triptych">
+        ${assetMarkup(pilot.slots.hero_fruit, "Frucht")}
+        ${assetMarkup(pilot.slots.cross_section, "Anschnitt")}
+        ${assetMarkup(pilot.slots.seed, "Samen")}
+      </div>
+      ${textBlock("Geschmack", page.text.taste)}
+      ${textBlock("Anschnitt", page.text.cutNote)}
+      ${textBlock("Samen", page.text.seedNote)}`;
+  } else if (page.role === "kitchen") {
+    body = `
+      <h1>${escapeHtml(page.title)}</h1>
+      <div class="triptych">
+        ${pilot.slots.culinary_3.map((asset, slotIndex) => assetMarkup(asset, `Küche ${slotIndex + 1}`)).join("")}
+      </div>
+      ${textBlock("Roh", page.text.raw)}
+      ${textBlock("Saft", page.text.juice)}
+      ${textBlock("Vorrat", page.text.preserve)}
+      ${textBlock("Zubereitung", page.text.prep)}
+      ${textBlock("Passt zu", page.text.pairings)}
+      ${textBlock("Hinweis", page.text.warning)}`;
+  } else if (page.role === "origin") {
+    const native = pilot.slots.origin_map.native.slice(0, 6).join(", ");
+    body = `
+      <h1>${escapeHtml(page.title)}</h1>
+      <div class="map">
+        <p class="map-kicker">Heimisch</p>
+        <p>${escapeHtml(native || page.text.origin)}</p>
+        <p class="map-kicker">Angebaut</p>
+        <p>${escapeHtml(`${pilot.slots.origin_map.cultivated.length} Regionen`)}</p>
+      </div>
+      ${textBlock("Herkunft", page.text.origin)}
+      ${textBlock("Garten", page.text.garden)}
+      ${textBlock("Klima", page.text.usda)}`;
+  } else {
+    const tiles = pilot.slots.cultivar_thumbs.slice(0, 6).map((thumb) => {
+      if (thumb.status === MANGO_PENDING_BANANA || !thumb.image?.url) {
+        return `<figure class="tile pending"><div class="pending-box">${escapeHtml(thumb.name)} · ${MANGO_PENDING_BANANA}</div><figcaption>${escapeHtml(thumb.name)}</figcaption></figure>`;
+      }
+      return `<figure class="tile">
+          <img src="${escapeHtml(thumb.image.url)}" alt="${escapeHtml(thumb.image.alt ?? thumb.name)}" />
+          <figcaption>${escapeHtml(thumb.name)}</figcaption>
+        </figure>`;
+    });
+    const pending = pilot.slots.cultivar_thumbs.filter(
+      (thumb) => thumb.status === MANGO_PENDING_BANANA,
+    ).length;
+    body = `
+      <h1>${escapeHtml(page.title)}</h1>
+      <p class="meta">${escapeHtml(page.text.latin)} · ${pending} ${MANGO_PENDING_BANANA}</p>
+      <div class="board">${tiles.join("")}</div>`;
+  }
+
+  return `<article class="sheet" data-role="${page.role}">
+    <header class="rule"><span>Fruitimap Field Guide</span><span>${pageNo}</span></header>
+    <div class="body">${body}</div>
+    <footer class="rule"><span>${escapeHtml(pilot.species.commonName)}</span><span>${escapeHtml(page.role)}</span></footer>
+  </article>`;
+}
+
+export function renderMangoPreviewHtml(pilot: MangoPilotExport): string {
+  const pages = pilot.pages.map((page, index) => renderPage(pilot, page, index)).join("\n");
+  return `<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <title>Mango Pilot · 3:4 Vorschau</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #efeae2;
+      color: #1c2220;
+      font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+    }
+    .deck { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+    .sheet {
+      width: 420px;
+      aspect-ratio: 3 / 4;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px 12px;
+      background: #fff;
+      box-shadow: 0 10px 28px rgba(28, 34, 32, 0.08);
+    }
+    .rule {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: #5b6560;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header.rule { padding-bottom: 6px; border-bottom: 1px solid #c85a32; }
+    footer.rule { margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(28, 34, 32, 0.16); }
+    .body { min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+    h1 { margin: 4px 0 0; font-size: 22px; line-height: 1.15; }
+    .copy { margin: 0; font-size: 10px; line-height: 1.32; }
+    .copy span { display: block; color: #5b6560; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .meta { margin: 0; color: #5b6560; font-size: 10px; line-height: 1.3; }
+    .slot, .tile { margin: 0; min-width: 0; }
+    .slot img, .tile img { display: block; width: 100%; height: 100%; object-fit: cover; background: #efeae2; }
+    .sheet[data-role="hero"] .slot { height: 148px; }
+    .slot { height: 120px; }
+    .triptych { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 92px; }
+    .triptych .slot { height: 92px; }
+    .triptych figcaption, .slot figcaption, .tile figcaption {
+      margin-top: 2px;
+      color: #5b6560;
+      font-size: 8px;
+      line-height: 1.2;
+    }
+    .map {
+      min-height: 120px;
+      padding: 10px;
+      background: #f6f3ee;
+      border: 1px solid rgba(28, 34, 32, 0.12);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .map p { margin: 0 0 6px; }
+    .map-kicker { color: #5b6560; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-height: 0; }
+    .tile img, .tile .pending-box { height: 88px; }
+    .pending-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      padding: 6px;
+      border: 1px dashed rgba(28, 34, 32, 0.28);
+      color: #5b6560;
+      font-size: 9px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    ${pages}
+  </div>
+</body>
+</html>
+`;
+}
+
 export async function renderMangoPdf(
   pilot: MangoPilotExport,
   outDir = resolve(process.cwd(), MANGO_PILOT_OUT),
 ): Promise<MangoRenderResult> {
   mkdirSync(outDir, { recursive: true });
+  const lengthCheck = checkMangoTextLengths(pilot);
   return {
-    ok: true,
+    ok: lengthCheck.ok,
     status: "scaffold",
     source: MANGO_PILOT_JSON,
     outDir,
+    preview: MANGO_PREVIEW_HTML,
     targets: plannedTargets(outDir, pilot.pages).filter((target) => target.kind === "pdf"),
+    lengthCheck,
     message: "PDF-Export ist vorbereitet, aber noch nicht gerendert.",
   };
 }
@@ -64,12 +353,15 @@ export async function renderMangoWebp(
   outDir = resolve(process.cwd(), MANGO_PILOT_OUT),
 ): Promise<MangoRenderResult> {
   mkdirSync(outDir, { recursive: true });
+  const lengthCheck = checkMangoTextLengths(pilot);
   return {
-    ok: true,
+    ok: lengthCheck.ok,
     status: "scaffold",
     source: MANGO_PILOT_JSON,
     outDir,
+    preview: MANGO_PREVIEW_HTML,
     targets: plannedTargets(outDir, pilot.pages).filter((target) => target.kind === "webp"),
+    lengthCheck,
     message: "WebP-Export ist vorbereitet, aber noch nicht gerendert.",
   };
 }
@@ -79,15 +371,44 @@ export async function renderMangoPilot(
   outDir = resolve(process.cwd(), MANGO_PILOT_OUT),
 ): Promise<MangoRenderResult> {
   const pilot = loadMangoPilot(jsonPath);
+  const lengthCheck = checkMangoTextLengths(pilot);
+  mkdirSync(outDir, { recursive: true });
+  if (!lengthCheck.ok) {
+    const result: MangoRenderResult = {
+      ok: false,
+      status: "scaffold",
+      source: MANGO_PILOT_JSON,
+      outDir,
+      preview: MANGO_PREVIEW_HTML,
+      targets: plannedTargets(outDir, pilot.pages),
+      lengthCheck,
+      message: `Textlängen-Check fehlgeschlagen: ${lengthCheck.overflows.length} Überschreitungen.`,
+    };
+    writeFileSync(
+      resolve(outDir, "manifest.json"),
+      `${JSON.stringify({ ...result, pages: pilot.pages.map((page) => page.role) }, null, 2)}\n`,
+      "utf8",
+    );
+    return result;
+  }
+
+  const previewPath = resolve(outDir, "mango-preview.html");
+  writeFileSync(previewPath, renderMangoPreviewHtml(pilot), "utf8");
   const pdf = await renderMangoPdf(pilot, outDir);
   const webp = await renderMangoWebp(pilot, outDir);
   const result: MangoRenderResult = {
-    ok: pdf.ok && webp.ok,
-    status: "scaffold",
+    ok: true,
+    status: "ready",
     source: MANGO_PILOT_JSON,
     outDir,
-    targets: [...pdf.targets, ...webp.targets],
-    message: "PDF- und WebP-Schnittstelle bereit; Renderer folgt.",
+    preview: MANGO_PREVIEW_HTML,
+    targets: [
+      { kind: "html", path: previewPath },
+      ...pdf.targets,
+      ...webp.targets,
+    ],
+    lengthCheck,
+    message: "3:4-Vorschau geschrieben; PDF- und WebP-Renderer folgen.",
   };
   writeFileSync(
     resolve(outDir, "manifest.json"),
@@ -99,7 +420,8 @@ export async function renderMangoPilot(
 
 async function main() {
   const result = await renderMangoPilot();
-  console.log(`${result.message} targets=${result.targets.length}`);
+  console.log(`${result.message} preview=${result.preview} overflows=${result.lengthCheck.overflows.length}`);
+  if (!result.ok) process.exitCode = 1;
 }
 
 const invokedDirectly = process.argv[1]?.includes("render-mango-pdf");

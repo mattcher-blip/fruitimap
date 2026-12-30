@@ -5,38 +5,38 @@
  *
  * Quelle: Supabase, falls URL und Key gesetzt sind. Sonst das lokale Fixture
  * scripts/fixtures/mango-pilot.source.json.
+ * Medien: scripts/fixtures/mango-media-slots.json
  * Ziel: build/book-pilot/mango.json
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import {
-  MANGO_CULTIVAR_PLACEHOLDERS,
-} from "../src/config/dk-book-spec";
 import { MANGO_SPECIES_ID } from "../src/lib/dk-cultivars";
 import {
-  MANGO_CUT_PLATE,
-  MANGO_HERO_PLATE,
-  MANGO_SEED_PLATE,
-  MANGO_TREE_PLATE,
-  mangoCultivarImage,
-} from "../src/lib/mango-media";
-import type { SpeciesMedia } from "../src/lib/species";
-import {
+  MANGO_MEDIA_SLOTS_JSON,
+  MANGO_MEDIA_SLOTS_SCHEMA,
+  MANGO_PENDING_BANANA,
   MANGO_PILOT_JSON,
   MANGO_PILOT_SCHEMA,
   MANGO_TEXT_LIMITS,
-  type MangoImageAsset,
+  type MangoCultivarThumb,
+  type MangoEditorialNote,
+  type MangoMediaSlotsFixture,
   type MangoPilotExport,
+  type MangoSlotAsset,
 } from "./mango-pilot-schema";
 
 const FIXTURE_PATH = "scripts/fixtures/mango-pilot.source.json";
+const BLOSSOM_PHOTO_ID = "30269758";
+const USDA_FALLBACK =
+  "Hinweis: USDA-Zonen fehlen. Frostempfindlich; warme, geschützte Lagen.";
+const SEED_COUNT_FALLBACK =
+  "Ein großer, flacher Steinkern; die Samenzahl fehlt im Datensatz. Der Kern ist nicht essbar.";
 const BLOSSOM_RE =
   /\b(blossom|flower|inflorescence|herbarium|blüte|bluete|rispe|blütenstand)\b/i;
 const DIRT_RE =
   /\b(dirt|soil|mud|dreck|schmutz|rotten|mold|mould|schimmel|faul)\b/i;
-const SEED_RE = /\b(seed|samen|kern|stone)\b/i;
 const FOLIAGE_AUDIT = new Set(["flower", "foliage_branch", "herbarium_sheet"]);
 
 type SourceMedia = {
@@ -153,83 +153,126 @@ function mediaText(item: SourceMedia): string {
 function rejectReason(item: SourceMedia): string | null {
   const category = item.audit_category?.trim() ?? "";
   const text = mediaText(item);
-  if (FOLIAGE_AUDIT.has(category) || BLOSSOM_RE.test(text)) return "blossom";
+  if (
+    item.url.includes(BLOSSOM_PHOTO_ID) ||
+    FOLIAGE_AUDIT.has(category) ||
+    BLOSSOM_RE.test(text)
+  ) {
+    return "blossom";
+  }
   if (DIRT_RE.test(text)) return "dirt";
   if (!/^https?:\/\//i.test(item.url)) return "unusable-url";
   return null;
 }
 
-function assetFromMedia(
-  item: SourceMedia,
-  role: MangoImageAsset["role"],
-): MangoImageAsset {
+function slotLooksForbidden(asset: MangoSlotAsset): boolean {
+  const url = asset.url ?? "";
+  const text = [asset.caption, asset.alt, url, asset.source].filter(Boolean).join(" ");
+  return (
+    url.includes(BLOSSOM_PHOTO_ID) ||
+    BLOSSOM_RE.test(text) ||
+    DIRT_RE.test(text)
+  );
+}
+
+function normalizeSlot(asset: MangoSlotAsset, label: string): MangoSlotAsset {
+  if (asset.status === MANGO_PENDING_BANANA || !asset.url) {
+    return {
+      id: asset.id || `${label}-pending`,
+      status: MANGO_PENDING_BANANA,
+      url: null,
+      caption: clampText(asset.caption, MANGO_TEXT_LIMITS.caption),
+      alt: clampText(asset.alt, MANGO_TEXT_LIMITS.caption),
+      license: null,
+      attribution: null,
+      source: null,
+      role: asset.role,
+    };
+  }
+  if (slotLooksForbidden(asset)) {
+    throw new Error(`Slot ${label} enthält ein unzulässiges Bild: ${asset.url}`);
+  }
   return {
-    id: item.id,
-    url: item.url,
-    caption: clampText(item.caption, MANGO_TEXT_LIMITS.caption),
-    alt: clampText(item.alt_text ?? item.caption, MANGO_TEXT_LIMITS.caption),
-    license: item.license ?? null,
-    attribution: clampText(item.attribution, MANGO_TEXT_LIMITS.credit),
-    source: item.source ?? item.source_name ?? null,
-    role,
+    ...asset,
+    status: "ready",
+    caption: clampText(asset.caption, MANGO_TEXT_LIMITS.caption),
+    alt: clampText(asset.alt ?? asset.caption, MANGO_TEXT_LIMITS.caption),
+    attribution: clampText(asset.attribution, MANGO_TEXT_LIMITS.credit),
   };
 }
 
-function assetFromPlate(
-  plate: SpeciesMedia,
-  role: MangoImageAsset["role"],
-): MangoImageAsset {
+function normalizeCultivar(thumb: MangoCultivarThumb): MangoCultivarThumb {
+  const name = clampText(thumb.name, MANGO_TEXT_LIMITS.cultivarName) ?? thumb.name;
+  if (thumb.status === MANGO_PENDING_BANANA || !thumb.image?.url) {
+    return { id: thumb.id, name, status: MANGO_PENDING_BANANA, image: null };
+  }
+  const image = normalizeSlot(thumb.image, `cultivar:${thumb.id}`);
+  if (image.status !== "ready" || !image.url) {
+    return { id: thumb.id, name, status: MANGO_PENDING_BANANA, image: null };
+  }
   return {
-    id: plate.id,
-    url: plate.url,
-    caption: clampText(plate.caption, MANGO_TEXT_LIMITS.caption),
-    alt: clampText(plate.alt_text ?? plate.caption, MANGO_TEXT_LIMITS.caption),
-    license: plate.license ?? null,
-    attribution: clampText(plate.attribution, MANGO_TEXT_LIMITS.credit),
-    source: plate.source ?? plate.source_name ?? null,
-    role,
+    id: thumb.id,
+    name,
+    status: "ready",
+    image,
   };
-}
-
-function pickDbFruit(media: SourceMedia[]): SourceMedia | null {
-  const fruit = media.filter((item) => {
-    if (rejectReason(item)) return false;
-    const category = item.audit_category?.trim() ?? "";
-    if (category === "cut_fruit") return false;
-    if (SEED_RE.test(mediaText(item)) && category !== "fruit_close_up") return false;
-    return (
-      category === "fruit_close_up" ||
-      category === "fruit_on_tree" ||
-      (item.fruit_score != null && item.fruit_score >= 60)
-    );
-  });
-  return (
-    [...fruit].sort((a, b) => (b.fruit_score ?? 0) - (a.fruit_score ?? 0))[0] ??
-    null
-  );
-}
-
-function pickDbCut(media: SourceMedia[]): SourceMedia | null {
-  return (
-    media.find(
-      (item) =>
-        !rejectReason(item) &&
-        item.audit_category === "cut_fruit" &&
-        (item.fruit_score == null || item.fruit_score >= 60),
-    ) ?? null
-  );
-}
-
-function pickDbSeed(media: SourceMedia[]): SourceMedia | null {
-  return (
-    media.find((item) => !rejectReason(item) && SEED_RE.test(mediaText(item))) ??
-    null
-  );
 }
 
 function readFixture(): SourceBundle {
   const file = resolve(process.cwd(), FIXTURE_PATH);
   return JSON.parse(readFileSync(file, "utf8")) as SourceBundle;
+}
+
+function readMediaSlots(): MangoMediaSlotsFixture {
+  const file = resolve(process.cwd(), MANGO_MEDIA_SLOTS_JSON);
+  if (!existsSync(file)) {
+    throw new Error(`Medien-Slots fehlen: ${MANGO_MEDIA_SLOTS_JSON}`);
+  }
+  const fixture = JSON.parse(readFileSync(file, "utf8")) as MangoMediaSlotsFixture;
+  if (fixture.schema !== MANGO_MEDIA_SLOTS_SCHEMA) {
+    throw new Error(`Unerwartetes Slot-Schema: ${fixture.schema}`);
+  }
+  if (fixture.species.id !== MANGO_SPECIES_ID) {
+    throw new Error("Medien-Slots gehören nicht zu Mangifera indica.");
+  }
+  return fixture;
+}
+
+function usdaLabel(zones: number[]): string | null {
+  if (!zones.length) return null;
+  const min = Math.min(...zones);
+  const max = Math.max(...zones);
+  return min === max ? `USDA ${min}` : `USDA ${min}–${max}`;
+}
+
+function editorialNotes(bundle: SourceBundle): {
+  usda: string;
+  seedNote: string;
+  notes: MangoEditorialNote[];
+} {
+  const zones = bundle.profile.usda_hardiness_zones;
+  const usdaFromSource = usdaLabel(zones);
+  const usda = clampText(usdaFromSource ?? USDA_FALLBACK, MANGO_TEXT_LIMITS.usda) ?? USDA_FALLBACK;
+  const seedFromSource = bundle.profile.seed_count_notes?.trim() || null;
+  const seedNote =
+    clampText(seedFromSource ?? SEED_COUNT_FALLBACK, MANGO_TEXT_LIMITS.seedNote) ??
+    SEED_COUNT_FALLBACK;
+  return {
+    usda,
+    seedNote,
+    notes: [
+      {
+        field: "usda_hardiness_zones",
+        status: usdaFromSource ? "source" : "fallback",
+        text: usda,
+      },
+      {
+        field: "seed_count_notes",
+        status: seedFromSource ? "source" : "fallback",
+        text: seedNote,
+      },
+    ],
+  };
 }
 
 async function readSupabase(sb: SupabaseClient): Promise<SourceBundle> {
@@ -328,26 +371,20 @@ async function readSupabase(sb: SupabaseClient): Promise<SourceBundle> {
 function buildExport(
   bundle: SourceBundle,
   source: "supabase" | "fixture",
+  mediaSlots: MangoMediaSlotsFixture,
 ): MangoPilotExport {
   const rejectedMedia = bundle.media.flatMap((item) => {
     const reason = rejectReason(item);
     return reason ? [{ id: item.id, url: item.url, reason }] : [];
   });
-  const usable = bundle.media.filter((item) => !rejectReason(item));
-  const dbFruit = pickDbFruit(usable);
-  const dbCut = pickDbCut(usable);
-  const dbSeed = pickDbSeed(usable);
 
-  const hero = dbFruit
-    ? assetFromMedia(dbFruit, "fruit")
-    : assetFromPlate(MANGO_HERO_PLATE, "fruit");
-  const tree = assetFromPlate(MANGO_TREE_PLATE, "fruit");
-  const cut = dbCut
-    ? assetFromMedia(dbCut, "cut")
-    : assetFromPlate(MANGO_CUT_PLATE, "cut");
-  const seed = dbSeed
-    ? assetFromMedia(dbSeed, "seed")
-    : assetFromPlate(MANGO_SEED_PLATE, "seed");
+  const hero = normalizeSlot(mediaSlots.slots.hero_fruit, "hero_fruit");
+  const cut = normalizeSlot(mediaSlots.slots.cross_section, "cross_section");
+  const seed = normalizeSlot(mediaSlots.slots.seed, "seed");
+  const culinary = mediaSlots.slots.culinary_3.map((item, index) =>
+    normalizeSlot(item, `culinary_3[${index}]`),
+  ) as MangoPilotExport["slots"]["culinary_3"];
+  const cultivarThumbs = mediaSlots.slots.cultivar_thumbs.map(normalizeCultivar);
 
   const flavor = bundle.profile.flavor_notes;
   const bestUse = bundle.profile.best_use;
@@ -361,36 +398,19 @@ function buildExport(
     native.length > 0
       ? `Heimisch in ${native.join(", ")}.`
       : firstSentence(bundle.profile.distribution);
+  const editorial = editorialNotes(bundle);
 
   const slots = {
     hero_fruit: hero,
     cross_section: cut,
     seed,
-    culinary_3: [hero, tree, cut] as MangoPilotExport["slots"]["culinary_3"],
+    culinary_3: culinary,
     origin_map: {
       native,
       cultivated,
       summary: clampText(origin, MANGO_TEXT_LIMITS.origin),
     },
-    cultivar_thumbs: MANGO_CULTIVAR_PLACEHOLDERS.map((cultivar) => {
-      const imageUrl = cultivar.imageUrl ?? mangoCultivarImage(cultivar.name);
-      return {
-        id: cultivar.id,
-        name: clampText(cultivar.name, MANGO_TEXT_LIMITS.cultivarName) ?? cultivar.name,
-        image: imageUrl
-          ? {
-              id: `${cultivar.id}-thumb`,
-              url: imageUrl,
-              caption: clampText(cultivar.name, MANGO_TEXT_LIMITS.caption),
-              alt: cultivar.name,
-              license: null,
-              attribution: null,
-              source: "Wikimedia Commons",
-              role: "cultivar" as const,
-            }
-          : null,
-      };
-    }),
+    cultivar_thumbs: cultivarThumbs,
   };
 
   const pages: MangoPilotExport["pages"] = [
@@ -404,11 +424,9 @@ function buildExport(
         overview: clampText(sentences(flavor, 2), MANGO_TEXT_LIMITS.overview),
         origin: clampText(origin, MANGO_TEXT_LIMITS.origin),
         culinary: clampText(firstSentence(bestUse), MANGO_TEXT_LIMITS.culinary),
-        growth: bundle.profile.growth_forms.join(", ") || "tree",
-        use: bundle.profile.uses.join(", ") || "human_food",
-        usda: bundle.profile.usda_hardiness_zones.length
-          ? bundle.profile.usda_hardiness_zones.join("–")
-          : null,
+        growth: clampText(bundle.profile.growth_forms.join(", ") || "tree", MANGO_TEXT_LIMITS.growth),
+        use: clampText(bundle.profile.uses.join(", ") || "human_food", MANGO_TEXT_LIMITS.use),
+        usda: editorial.usda,
       },
     },
     {
@@ -418,10 +436,7 @@ function buildExport(
       text: {
         taste: clampText(sentences(flavor, 2), MANGO_TEXT_LIMITS.taste),
         cutNote: clampText(firstSentence(bundle.profile.prep_tip), MANGO_TEXT_LIMITS.cutNote),
-        seedNote: clampText(
-          bundle.profile.seed_count_notes ?? sentenceMatch(flavor, /samen|kern|seed/i),
-          MANGO_TEXT_LIMITS.seedNote,
-        ),
+        seedNote: editorial.seedNote,
       },
     },
     {
@@ -458,6 +473,7 @@ function buildExport(
       text: {
         origin: clampText(origin, MANGO_TEXT_LIMITS.origin),
         garden: clampText(sentences(bundle.profile.care_notes, 2), MANGO_TEXT_LIMITS.garden),
+        usda: editorial.usda,
       },
     },
     {
@@ -470,7 +486,12 @@ function buildExport(
     },
   ];
 
-  const missingSlot = !hero || !cut || !seed;
+  const missingSlot =
+    hero.status !== "ready" ||
+    cut.status !== "ready" ||
+    seed.status !== "ready" ||
+    culinary.some((item) => item.status !== "ready") ||
+    cultivarThumbs.some((item) => item.status !== "ready");
   return {
     schema: MANGO_PILOT_SCHEMA,
     generatedAt: new Date().toISOString(),
@@ -479,6 +500,7 @@ function buildExport(
     limits: MANGO_TEXT_LIMITS,
     slots,
     pages,
+    editorialNotes: editorial.notes,
     rejectedMedia,
     needsMediaRefresh: Boolean(bundle.profile.needs_media_refresh) || missingSlot,
   };
@@ -507,7 +529,7 @@ async function loadSource(): Promise<{
 async function main() {
   loadEnvFiles();
   const { bundle, source } = await loadSource();
-  const payload = buildExport(bundle, source);
+  const payload = buildExport(bundle, source, readMediaSlots());
   const outFile = resolve(process.cwd(), MANGO_PILOT_JSON);
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, `${JSON.stringify(payload, null, 2)}\n`, "utf8");

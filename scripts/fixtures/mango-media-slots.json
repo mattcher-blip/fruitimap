@@ -1,0 +1,130 @@
+{
+  "schema": "fruitimap.book-pilot.mango-media-slots.v1",
+  "species": {
+    "id": "feb289da-7a00-4408-809c-0348952818ec",
+    "scientificName": "Mangifera indica",
+    "commonName": "Mango"
+  },
+  "slots": {
+    "hero_fruit": {
+      "id": "mango-harvest-inat-176944953",
+      "status": "ready",
+      "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/176944953/medium.jpg",
+      "caption": "Mangifera indica · geerntete Früchte",
+      "alt": "Geerntete Mangos",
+      "license": "CC-BY-SA",
+      "attribution": "(c) Dairon Cuevas Riveras, some rights reserved (CC BY-SA)",
+      "source": "https://www.inaturalist.org/photos/176944953",
+      "role": "fruit"
+    },
+    "cross_section": {
+      "id": "mango-cut-commons-plate",
+      "status": "ready",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Cut_mangoes_on_plate.jpg/960px-Cut_mangoes_on_plate.jpg",
+      "caption": "Mangifera indica · Anschnitt",
+      "alt": "Aufgeschnittene Mango",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Shahzaib Damn Cruze, CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Cut_mangoes_on_plate.jpg",
+      "role": "cut"
+    },
+    "seed": {
+      "id": "mango-seed-inat-35073385",
+      "status": "ready",
+      "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/35073385/medium.jpeg",
+      "caption": "Mangifera indica · Samen",
+      "alt": "Mangosamen",
+      "license": "CC-BY-SA",
+      "attribution": "(c) Lena Struwe, some rights reserved (CC BY-SA)",
+      "source": "https://www.inaturalist.org/photos/35073385",
+      "role": "seed"
+    },
+    "culinary_3": [
+      {
+        "id": "mango-harvest-inat-176944953",
+        "status": "ready",
+        "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/176944953/medium.jpg",
+        "caption": "Mangifera indica · geerntete Früchte",
+        "alt": "Geerntete Mangos",
+        "license": "CC-BY-SA",
+        "attribution": "(c) Dairon Cuevas Riveras, some rights reserved (CC BY-SA)",
+        "source": "https://www.inaturalist.org/photos/176944953",
+        "role": "fruit"
+      },
+      {
+        "id": "mango-tree-inat-290252596",
+        "status": "ready",
+        "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/290252596/medium.jpg",
+        "caption": "Mangifera indica · reife Frucht am Baum",
+        "alt": "Reife Mango am Baum",
+        "license": "CC0",
+        "attribution": "no rights reserved (CC0)",
+        "source": "https://www.inaturalist.org/photos/290252596",
+        "role": "fruit"
+      },
+      {
+        "id": "mango-cut-commons-plate",
+        "status": "ready",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Cut_mangoes_on_plate.jpg/960px-Cut_mangoes_on_plate.jpg",
+        "caption": "Mangifera indica · Anschnitt",
+        "alt": "Aufgeschnittene Mango",
+        "license": "CC-BY-SA-4.0",
+        "attribution": "Shahzaib Damn Cruze, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cut_mangoes_on_plate.jpg",
+        "role": "cut"
+      }
+    ],
+    "cultivar_thumbs": [
+      {
+        "id": "mango-alphonso",
+        "name": "Alphonso",
+        "status": "ready",
+        "image": {
+          "id": "mango-alphonso-thumb",
+          "status": "ready",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Alphonso_mango.jpg/960px-Alphonso_mango.jpg",
+          "caption": "Alphonso",
+          "alt": "Alphonso-Mango",
+          "license": "Public domain",
+          "attribution": "G patkar",
+          "source": "https://commons.wikimedia.org/wiki/File:Alphonso_mango.jpg",
+          "role": "cultivar"
+        }
+      },
+      { "id": "mango-keitt", "name": "Keitt", "status": "pending_banana", "image": null },
+      { "id": "mango-kent", "name": "Kent", "status": "pending_banana", "image": null },
+      { "id": "mango-haden", "name": "Haden", "status": "pending_banana", "image": null },
+      { "id": "mango-tommy-atkins", "name": "Tommy Atkins", "status": "pending_banana", "image": null },
+      { "id": "mango-nam-dok-mai", "name": "Nam Doc Mai", "status": "pending_banana", "image": null },
+      { "id": "mango-ataulfo", "name": "Ataulfo", "status": "pending_banana", "image": null },
+      { "id": "mango-palmer", "name": "Palmer", "status": "pending_banana", "image": null },
+      { "id": "mango-rosa", "name": "Rosa", "status": "pending_banana", "image": null },
+      { "id": "mango-carabao", "name": "Carabao (Manila)", "status": "pending_banana", "image": null },
+      { "id": "mango-kensington-pride", "name": "Kensington Pride", "status": "pending_banana", "image": null },
+      { "id": "mango-r2e2", "name": "R2E2", "status": "pending_banana", "image": null },
+      { "id": "mango-glen", "name": "Glenn", "status": "pending_banana", "image": null },
+      { "id": "mango-valencia-pride", "name": "Valencia Pride", "status": "pending_banana", "image": null },
+      { "id": "mango-edward", "name": "Edward", "status": "pending_banana", "image": null },
+      { "id": "mango-julie", "name": "Julie", "status": "pending_banana", "image": null },
+      { "id": "mango-mallika", "name": "Mallika", "status": "pending_banana", "image": null },
+      {
+        "id": "mango-dasheri",
+        "name": "Dasheri",
+        "status": "ready",
+        "image": {
+          "id": "mango-dasheri-thumb",
+          "status": "ready",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/%27Dasheri%27_mango.jpg/960px-%27Dasheri%27_mango.jpg",
+          "caption": "Dasheri",
+          "alt": "Dasheri-Mango",
+          "license": "CC-BY-SA-4.0",
+          "attribution": "Salil Kumar Mukherjee, CC BY-SA 4.0",
+          "source": "https://commons.wikimedia.org/wiki/File:%27Dasheri%27_mango.jpg",
+          "role": "cultivar"
+        }
+      },
+      { "id": "mango-langra", "name": "Langra", "status": "pending_banana", "image": null },
+      { "id": "mango-osteen", "name": "Osteen", "status": "pending_banana", "image": null }
+    ]
+  }
+}
