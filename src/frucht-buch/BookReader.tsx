@@ -1213,6 +1213,12 @@ export function BookReader({
         className={`${styles.reader} ${styles.leafReader}`}
         data-book-theme={theme}
         data-book-reader=""
+        data-mango-book={
+          current.kind === "species" &&
+          current.data.species.id === MANGO_SPECIES_ID
+            ? ""
+            : undefined
+        }
       >
         {(pending || awaitingId) && (
           <p className={styles.loadHint} role="status">

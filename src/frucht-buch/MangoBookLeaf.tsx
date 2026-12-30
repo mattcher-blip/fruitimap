@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import spec from "@/config/dk-book-spec.json";
 import {
   DK_BOOK_SPEC,
   type CultivarGridSize,
@@ -34,7 +33,7 @@ type MangoBookLeafProps = {
   onPageCount?: (count: number) => void;
 };
 
-const CONTENT_LEAVES = 3;
+const CONTENT_LEAVES = 4;
 
 function filled(value: string | null | undefined): string | null {
   const text = value?.trim();
@@ -53,6 +52,11 @@ function sentences(value: string | null, count: number): string | null {
     .slice(0, count)
     .join(" ")
     .trim();
+}
+
+function sentenceMatch(value: string | null, pattern: RegExp): string | null {
+  if (!value) return null;
+  return value.split(/(?<=[.!?。])\s+/).find((part) => pattern.test(part)) ?? null;
 }
 
 function usdaLabel(zones: number[], unknownLabel: string): string {
@@ -92,22 +96,13 @@ function plateUrl(item: SpeciesMedia | null | undefined, failed: boolean): strin
   return fruitMediaDisplayUrl(item.url, "medium") ?? item.url;
 }
 
-function DotScale({
-  label,
-  value,
-}: {
-  label: string;
-  value: number;
-}) {
+function DotScale({ label, value }: { label: string; value: number }) {
   return (
     <p className={styles.dotRow}>
       <span>{label}</span>
       <span className={styles.dotScale} aria-label={`${label} ${value} / 5`}>
         {[1, 2, 3, 4, 5].map((step) => (
-          <span
-            key={step}
-            className={step <= value ? styles.dotOn : styles.dot}
-          />
+          <span key={step} className={step <= value ? styles.dotOn : styles.dot} />
         ))}
       </span>
     </p>
@@ -117,17 +112,14 @@ function DotScale({
 function FruitPlaceholder({ label }: { label: string }) {
   return (
     <div className={styles.placeholder} role="img" aria-label={label}>
-      <svg viewBox="0 0 160 120" className={styles.placeholderArt} aria-hidden>
-        <ellipse className={styles.placeholderGlow} cx="80" cy="98" rx="34" ry="7" />
+      <svg viewBox="0 0 120 160" className={styles.placeholderArt} aria-hidden>
+        <ellipse className={styles.placeholderGlow} cx="60" cy="138" rx="28" ry="7" />
         <path
           className={styles.placeholderFruit}
-          d="M86 22c16 8 30 24 30 44 0 20-14 34-34 34S48 86 48 66c0-20 12-38 38-44Z"
+          d="M64 28c14 10 26 26 26 48 0 24-14 42-32 42S26 100 26 76c0-22 12-40 38-48Z"
         />
-        <path className={styles.placeholderVein} d="M84 30c2 22 2 40 0 62" />
-        <path
-          className={styles.placeholderLeaf}
-          d="M86 22c7-9 16-13 26-10-8 7-12 14-12 22"
-        />
+        <path className={styles.placeholderVein} d="M62 38c2 26 2 50 0 74" />
+        <path className={styles.placeholderLeaf} d="M64 28c6-10 14-14 24-11-7 8-11 15-11 23" />
       </svg>
       <p className={styles.placeholderHint}>{label}</p>
     </div>
@@ -164,7 +156,7 @@ export function MangoBookLeaf({
 }: MangoBookLeafProps) {
   const copy = bookCopy(language);
   const locale = parseBookLanguage(language);
-  const { species, family, profile, regions, media } = data;
+  const { species, profile, regions, media } = data;
   const cultivars = cultivarsForSpecies(species.id);
   const [gridSize, setGridSize] = useState<CultivarGridSize>(
     DK_BOOK_SPEC.cultivarGallery.defaultGridSize,
@@ -193,6 +185,8 @@ export function MangoBookLeaf({
   const showingCultivars = cultivarIndex >= 0;
   const photoSrc = plate && !failed ? src || plate.url : null;
   const cutSrc = plateUrl(cutPlate, false);
+  const bookPage = Math.max(meta.pageNumber, 1) + page;
+  const de = locale === "de";
 
   useEffect(() => {
     onPageCount?.(totalPages);
@@ -209,66 +203,73 @@ export function MangoBookLeaf({
   const flavor = filled(profile.flavor_notes);
   const hook = firstSentence(flavor);
   const culinary = firstSentence(filled(profile.best_use));
+  const overview = sentences(flavor, 2);
   const tasteNote = sentences(flavor, 2);
   const cutNote = firstSentence(filled(profile.prep_tip));
   const seedNote =
     filled(profile.seed_count_notes) ??
-    flavor?.split(/(?<=[.!?。])\s+/).find((part) => /samen|kern|seed/i.test(part)) ??
-    null;
+    sentenceMatch(flavor, /samen|kern|seed/i);
+  const juiceNote =
+    sentenceMatch(filled(profile.best_use), /saft|smoothie|juice/i) ?? culinary;
+  const preserveNote =
+    sentenceMatch(filled(profile.best_use), /chutney|dessert|marmel|einkochen|preserve/i) ??
+    culinary;
+  const prep = sentences(filled(profile.prep_tip), 2);
+  const pairings = sentences(filled(profile.pairings_notes), 2);
+  const warning =
+    sentenceMatch(flavor, /nicht essbar|nicht zum Verzehr|inedible|do not eat/i) ??
+    sentenceMatch(filled(profile.prep_tip), /schale|nicht essbar/i);
   const nativeNames = regions
     .filter((entry) => entry.relation === "native" && entry.region?.region_type !== "continent")
     .map((entry) => entry.region?.name_de || entry.region?.name)
     .filter((value): value is string => Boolean(value));
   const origin =
     nativeNames.length > 0
-      ? locale === "de"
+      ? de
         ? `Heimisch in ${nativeNames.join(", ")}.`
         : `Native to ${nativeNames.join(", ")}.`
       : firstSentence(filled(profile.distribution));
   const garden = sentences(filled(profile.care_notes), 2);
-  const de = locale === "de";
   const fruitPending = de ? "Fruchtfoto folgt" : "Fruit photo pending";
   const cutPending = de ? "Anschnitt folgt" : "Cross-section pending";
   const seedPending = de ? "Samen folgt" : "Seed photo pending";
+  const showFixedHead = page !== 0;
 
   return (
-    <div className={styles.leaf} data-mango-leaf="">
+    <div className={styles.stage} data-mango-leaf="">
       <article className={styles.frame} data-dk-sheet={page + 1}>
         <div className={styles.topRule}>
-          <span>Fruitimap</span>
-          <span>
-            {copy.page} {meta.pageNumber} · {page + 1}/{totalPages}
-          </span>
+          <span>{de ? "Fruitimap Field Guide" : "Fruitimap Field Guide"}</span>
+          <span>{bookPage}</span>
         </div>
-        <header className={styles.head}>
-          <h1 className={styles.title}>Mango</h1>
-          <p className={styles.latin}>{species.scientific_name}</p>
-        </header>
+
+        {showFixedHead ? (
+          <header className={styles.head}>
+            <h1 className={styles.title}>Mango</h1>
+            <p className={styles.latin}>{species.scientific_name}</p>
+          </header>
+        ) : null}
 
         <div className={styles.body}>
           {showingCultivars ? (
             <>
               <div className={styles.gridBar}>
                 <p className={styles.sectionTitle}>{de ? "Sorten" : "Cultivars"}</p>
-                {spec.leafRoles
-                  .find((role) => role.id === "cultivars-grid")
-                  ?.layout === "grid-6-or-9"
-                  ? DK_BOOK_SPEC.cultivarGallery.gridSizes.map((size) => (
-                      <button
-                        key={size}
-                        type="button"
-                        className={
-                          gridSize === size
-                            ? `${styles.gridBtn} ${styles.gridBtnOn}`
-                            : styles.gridBtn
-                        }
-                        aria-pressed={gridSize === size}
-                        onClick={() => setGridSize(size)}
-                      >
-                        {size}
-                      </button>
-                    ))
-                  : null}
+                {DK_BOOK_SPEC.cultivarGallery.gridSizes.map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    className={
+                      gridSize === size
+                        ? `${styles.gridBtn} ${styles.gridBtnOn}`
+                        : styles.gridBtn
+                    }
+                    aria-pressed={gridSize === size}
+                    onClick={() => setGridSize(size)}
+                  >
+                    {size}
+                  </button>
+                ))}
               </div>
               <div className={gridSize === 9 ? styles.grid9 : styles.grid6}>
                 {cultivarItems.map((item) => (
@@ -292,67 +293,48 @@ export function MangoBookLeaf({
 
           {!showingCultivars && page === 0 ? (
             <>
-              <div className={styles.hero}>
-                <figure className={styles.photo}>
-                  <div className={styles.photoBox}>
-                    <FruitSlot
-                      src={photoSrc}
-                      alt={plate?.alt_text || plate?.caption || species.scientific_name}
-                      placeholder={fruitPending}
-                      onError={() => {
-                        if (plate?.url && src !== plate.url) {
-                          setSrc(plate.url);
-                          return;
-                        }
-                        setFailed(true);
-                      }}
-                    />
-                  </div>
-                  {plate && fruitPlateCredit(plate) ? (
-                    <figcaption className={styles.caption}>
-                      {fruitPlateCredit(plate)}
-                    </figcaption>
-                  ) : (
-                    <figcaption className={styles.caption}>
-                      {de
-                        ? "Fruchtfoto folgt · 4:3-Platzhalter"
-                        : "Fruit photo pending · 4:3 placeholder"}
-                    </figcaption>
-                  )}
-                </figure>
-                <div className={styles.signets}>
-                  <p className={styles.signet}>
-                    <span className={styles.signetMark} aria-hidden>
-                      ⌂
-                    </span>
-                    <span>
-                      <span className={styles.signetLabel}>{copy.legendGrowth}</span>
-                      <span className={styles.signetValue}>
-                        {growthText(profile.growth_forms, copy)}
-                      </span>
-                    </span>
-                  </p>
-                  <p className={`${styles.signet} ${styles.signetUsda}`}>
-                    <span className={styles.usda}>
-                      {usdaLabel(profile.usda_hardiness_zones, copy.usdaUnknown)}
-                    </span>
-                    <span>
-                      <span className={styles.signetLabel}>{copy.legendUsda}</span>
-                    </span>
-                  </p>
-                  <p className={styles.signet}>
-                    <span className={styles.signetMark} aria-hidden>
-                      ✂
-                    </span>
-                    <span>
-                      <span className={styles.signetLabel}>{copy.legendUse}</span>
-                      <span className={styles.signetValue}>
-                        {useText(profile.uses, copy)}
-                      </span>
-                    </span>
-                  </p>
+              <figure className={styles.heroPhoto}>
+                <div className={styles.heroBox}>
+                  <FruitSlot
+                    src={photoSrc}
+                    alt={plate?.alt_text || plate?.caption || species.scientific_name}
+                    placeholder={fruitPending}
+                    onError={() => {
+                      if (plate?.url && src !== plate.url) {
+                        setSrc(plate.url);
+                        return;
+                      }
+                      setFailed(true);
+                    }}
+                  />
                 </div>
+                {plate && fruitPlateCredit(plate) ? (
+                  <figcaption className={styles.caption}>{fruitPlateCredit(plate)}</figcaption>
+                ) : (
+                  <figcaption className={styles.caption}>
+                    {de ? "Fruchtfoto folgt · 3:4-Platzhalter" : "Fruit photo pending · 3:4 placeholder"}
+                  </figcaption>
+                )}
+              </figure>
+              <div className={styles.signetBar}>
+                <p className={styles.signet}>
+                  <span className={styles.signetLabel}>{copy.legendGrowth}</span>
+                  <span className={styles.signetValue}>{growthText(profile.growth_forms, copy)}</span>
+                </p>
+                <p className={styles.signet}>
+                  <span className={styles.usda}>
+                    {usdaLabel(profile.usda_hardiness_zones, copy.usdaUnknown)}
+                  </span>
+                </p>
+                <p className={styles.signet}>
+                  <span className={styles.signetLabel}>{copy.legendUse}</span>
+                  <span className={styles.signetValue}>{useText(profile.uses, copy)}</span>
+                </p>
               </div>
+              <header className={styles.heroHead}>
+                <h1 className={styles.title}>Mango</h1>
+                <p className={styles.latin}>{species.scientific_name}</p>
+              </header>
               {hook ? <p className={styles.hook}>{hook}</p> : null}
               <div className={styles.cols}>
                 <div>
@@ -360,6 +342,7 @@ export function MangoBookLeaf({
                     {de ? "Überblick & Herkunft" : "Overview & origin"}
                   </h2>
                   {origin ? <p className={styles.prose}>{origin}</p> : null}
+                  {overview ? <p className={styles.prose}>{overview}</p> : null}
                 </div>
                 <div>
                   <h2 className={styles.colTitle}>
@@ -384,9 +367,15 @@ export function MangoBookLeaf({
                     />
                   </div>
                 </figure>
-                <div className={styles.slots}>
-                  <div>
-                    <div className={styles.slotBox}>
+                <div className={styles.callouts}>
+                  <svg className={styles.calloutLines} viewBox="0 0 80 180" aria-hidden>
+                    <path d="M4 46 C 28 46, 36 38, 58 38" />
+                    <path d="M4 128 C 28 128, 36 136, 58 136" />
+                    <circle cx="4" cy="46" r="2.2" />
+                    <circle cx="4" cy="128" r="2.2" />
+                  </svg>
+                  <div className={styles.callout}>
+                    <div className={styles.calloutCircle}>
                       <FruitSlot
                         src={cutSrc}
                         alt={de ? "Anschnitt" : "Cross-section"}
@@ -396,8 +385,8 @@ export function MangoBookLeaf({
                     <p className={styles.slotLabel}>{de ? "Anschnitt" : "Cross-section"}</p>
                     {cutNote ? <p className={styles.prose}>{cutNote}</p> : null}
                   </div>
-                  <div>
-                    <div className={styles.slotBox}>
+                  <div className={styles.callout}>
+                    <div className={styles.calloutCircle}>
                       <FruitSlot
                         src={null}
                         alt={de ? "Samen" : "Seed"}
@@ -419,6 +408,42 @@ export function MangoBookLeaf({
           ) : null}
 
           {!showingCultivars && page === 2 ? (
+            <>
+              <h2 className={styles.sectionTitle}>{de ? "Küche" : "Kitchen"}</h2>
+              <div className={styles.strip}>
+                {[
+                  { label: de ? "Roh" : "Raw", note: culinary },
+                  { label: de ? "Saft" : "Juice", note: juiceNote },
+                  { label: de ? "Einkochen" : "Preserve", note: preserveNote },
+                ].map((item) => (
+                  <figure key={item.label} className={styles.stripItem}>
+                    <div className={styles.stripBox}>
+                      <FruitSlot
+                        src={photoSrc}
+                        alt={item.label}
+                        placeholder={fruitPending}
+                      />
+                    </div>
+                    <figcaption className={styles.slotLabel}>{item.label}</figcaption>
+                    {item.note ? <p className={styles.prose}>{item.note}</p> : null}
+                  </figure>
+                ))}
+              </div>
+              <div className={styles.cols}>
+                <div>
+                  <h2 className={styles.colTitle}>{copy.preparation}</h2>
+                  {prep ? <p className={styles.prose}>{prep}</p> : null}
+                </div>
+                <div>
+                  <h2 className={styles.colTitle}>{copy.pairings}</h2>
+                  {pairings ? <p className={styles.prose}>{pairings}</p> : null}
+                </div>
+              </div>
+              {warning ? <p className={styles.warning}>{warning}</p> : null}
+            </>
+          ) : null}
+
+          {!showingCultivars && page === 3 ? (
             <div className={styles.mapLeaf}>
               <h2 className={styles.sectionTitle}>
                 {de ? "Herkunft & Anbau" : "Origin & cultivation"}
@@ -443,15 +468,11 @@ export function MangoBookLeaf({
               </div>
               <div className={styles.cols}>
                 <div>
-                  <h2 className={styles.colTitle}>
-                    {de ? "Herkunft" : "Origin story"}
-                  </h2>
+                  <h2 className={styles.colTitle}>{de ? "Herkunft" : "Origin story"}</h2>
                   {origin ? <p className={styles.prose}>{origin}</p> : null}
                 </div>
                 <div>
-                  <h2 className={styles.colTitle}>
-                    {de ? "Garten-Fakten" : "Gardening facts"}
-                  </h2>
+                  <h2 className={styles.colTitle}>{de ? "Garten-Fakten" : "Gardening facts"}</h2>
                   {garden ? <p className={styles.prose}>{garden}</p> : null}
                 </div>
               </div>
@@ -460,10 +481,8 @@ export function MangoBookLeaf({
         </div>
 
         <div className={styles.bottomRule}>
-          <span>{family.scientific_name}</span>
-          <span>
-            {page + 1} / {totalPages}
-          </span>
+          <span>Fruitimap</span>
+          <span>{bookPage}</span>
         </div>
       </article>
 

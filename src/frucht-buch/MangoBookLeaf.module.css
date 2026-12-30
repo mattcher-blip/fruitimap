@@ -1,8 +1,9 @@
-.leaf {
+.stage {
   --ink: #1c2220;
   --muted: #5b6560;
   --line: rgba(28, 34, 32, 0.16);
   --paper: #ffffff;
+  --ground: #efeae2;
   --terracotta: #c85a32;
   --leaf-green: #2f6f4e;
   --amber: #d98a1c;
@@ -16,15 +17,18 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  padding: 0.35rem 0 0.2rem;
+  background: var(--ground);
   color: var(--ink);
   font-family: var(--font-atlas), var(--font-body), "Segoe UI", sans-serif;
 }
 
-:global([data-book-theme="dark"]) .leaf {
+:global([data-book-theme="dark"]) .stage {
   --ink: #f4f6f4;
   --muted: #c5cec8;
   --line: rgba(244, 246, 244, 0.16);
   --paper: #121614;
+  --ground: #1a1e1c;
   --leaf-map-ocean: #121614;
   --leaf-map-land: #2c3832;
 }
@@ -32,22 +36,24 @@
 .frame {
   display: flex;
   flex-direction: column;
-  width: min(100%, 1160px, calc((100dvh - 11.5rem) * 4 / 3));
+  width: min(100%, 540px, calc((100dvh - 12rem) * 3 / 4));
   max-width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: calc(100dvh - 11.5rem);
+  aspect-ratio: 3 / 4;
+  max-height: calc(100dvh - 12rem);
   min-width: 0;
   overflow: hidden;
-  padding: 0.7rem 0.9rem 0.55rem;
+  padding: 0.85rem 1rem 0.7rem;
   box-sizing: border-box;
   background: var(--paper);
+  box-shadow: 0 10px 28px rgba(28, 34, 32, 0.08);
 }
 
 .topRule,
 .bottomRule {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
+  align-items: baseline;
+  gap: 0.6rem;
   min-width: 0;
   color: var(--muted);
   font-size: 0.62rem;
@@ -57,89 +63,74 @@
 }
 
 .topRule {
-  padding-bottom: 0.28rem;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.32rem;
+  border-bottom: 1px solid var(--terracotta);
 }
 
 .bottomRule {
   margin-top: auto;
-  padding-top: 0.35rem;
+  padding-top: 0.38rem;
   border-top: 1px solid var(--line);
 }
 
-.head {
-  position: relative;
-  z-index: 2;
+.head,
+.heroHead {
   min-width: 0;
-  padding: 0.38rem 0 0.28rem;
-  background: var(--paper);
+  padding: 0.42rem 0 0.28rem;
 }
 
 .title {
   margin: 0;
-  width: fit-content;
-  max-width: 100%;
-  font-size: clamp(1.7rem, 3.6vw, 2.55rem);
+  font-size: clamp(1.7rem, 4.2vw, 2.45rem);
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 0.95;
 }
 
 .latin {
-  margin: 0.12rem 0 0;
+  margin: 0.14rem 0 0;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-style: italic;
 }
 
 .body {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.42rem;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
 
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 65%) minmax(0, 35%);
-  gap: 0.7rem;
-  min-width: 0;
-  min-height: 0;
-  flex: 0 0 auto;
-}
-
-.photo,
+.heroPhoto,
 .detailPhoto {
-  display: flex;
-  flex-direction: column;
   margin: 0;
   min-width: 0;
-  min-height: 0;
 }
 
-.photoBox,
+.heroBox,
 .detailBox,
-.slotBox {
+.stripBox,
+.calloutCircle {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  min-height: 0;
   overflow: hidden;
   background: #f3f1ea;
 }
 
-.photoBox {
-  flex: 0 0 auto;
+.heroBox {
+  width: 100%;
+  height: 16.8rem;
+  margin: 0 auto;
 }
 
-.photoBox img,
+.heroBox img,
 .detailBox img,
-.slotBox img,
+.stripBox img,
+.calloutCircle img,
 .tileArt img {
   display: block;
   width: 100%;
@@ -162,7 +153,7 @@
 }
 
 .placeholderArt {
-  width: min(58%, 8.5rem);
+  width: min(52%, 6.4rem);
   height: auto;
   max-height: 72%;
 }
@@ -195,42 +186,32 @@
 }
 
 .caption {
-  margin: 0.18rem 0 0;
+  margin: 0.22rem 0 0;
   color: var(--muted);
   font-size: 0.62rem;
+  text-align: center;
 }
 
-.signets {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.signet {
+.signetBar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.4rem;
-  align-items: start;
-  margin: 0;
-  padding-bottom: 0.35rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.28rem 0;
+  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
-.signetUsda {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-}
-
-.signetMark {
-  color: var(--leaf-green);
+.signet {
+  margin: 0;
+  min-width: 0;
 }
 
 .signetLabel {
   display: block;
   color: var(--muted);
-  font-size: 0.58rem;
+  font-size: 0.56rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -238,10 +219,9 @@
 
 .signetValue {
   display: block;
-  margin-top: 0.08rem;
-  font-size: 0.8rem;
+  margin-top: 0.06rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  line-height: 1.25;
 }
 
 .usda {
@@ -249,7 +229,7 @@
   align-items: center;
   justify-content: center;
   min-width: 76px;
-  padding: 0.1rem 0.4rem;
+  padding: 0.12rem 0.42rem;
   background: var(--slate);
   color: #ffffff;
   font-size: 0.68rem;
@@ -260,65 +240,98 @@
 .hook {
   margin: 0;
   color: var(--terracotta);
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   font-style: italic;
-  line-height: 1.32;
+  line-height: 1.35;
 }
 
 .cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.8rem;
+  gap: 0.85rem;
   min-width: 0;
-  padding-top: 0.3rem;
+  padding-top: 0.28rem;
   border-top: 1px solid var(--line);
 }
 
 .colTitle,
 .sectionTitle {
-  margin: 0 0 0.18rem;
+  margin: 0 0 0.2rem;
   color: var(--leaf-green);
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .prose {
-  margin: 0;
-  font-size: 0.76rem;
+  margin: 0 0 0.28rem;
+  font-size: 0.74rem;
   line-height: 1.34;
 }
 
 .notesLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(7.5rem, 0.65fr);
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(7.2rem, 0.85fr);
+  gap: 0.45rem;
   min-width: 0;
   min-height: 0;
-  flex: 0 1 auto;
 }
 
-.slots {
+.detailBox {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.callouts {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.45rem;
   min-width: 0;
-  min-height: 0;
+}
+
+.calloutLines {
+  position: absolute;
+  left: -1.6rem;
+  top: 0.4rem;
+  width: 2.2rem;
+  height: calc(100% - 0.8rem);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.calloutLines path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.calloutLines circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+
+.calloutCircle {
+  width: 4.6rem;
+  height: 4.6rem;
+  border-radius: 50%;
+  margin: 0 auto;
 }
 
 .slotLabel {
-  margin: 0.12rem 0 0;
+  margin: 0.16rem 0 0;
   color: var(--muted);
   font-size: 0.66rem;
   font-weight: 700;
+  text-align: center;
 }
 
 .dots {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
+  gap: 0.22rem;
 }
 
 .dotRow {
@@ -327,7 +340,7 @@
   gap: 0.4rem;
   align-items: center;
   margin: 0;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -342,11 +355,34 @@
   height: 0.7rem;
   border-radius: 50%;
   border: 1.5px solid var(--terracotta);
-  background: transparent;
 }
 
 .dotOn {
   background: var(--terracotta);
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.stripItem {
+  margin: 0;
+  min-width: 0;
+}
+
+.stripBox {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+}
+
+.warning {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.35;
 }
 
 .mapLeaf {
@@ -356,28 +392,16 @@
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
-  justify-content: flex-start;
 }
 
 .mapWrap {
   min-width: 0;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-
-.mapWrap :global(figure) {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 0;
 }
 
 .mapWrap :global(svg) {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 100%;
   border: 0;
 }
 
@@ -481,126 +505,111 @@
 }
 
 .curator {
-  width: min(100%, 1160px);
-  margin-top: 0.45rem;
-  padding: 0.5rem 0.2rem 0.15rem;
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 540px);
+  margin-top: 0.55rem;
 }
 
 .curator summary {
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.85rem;
+  padding: 0.22rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+
+.curator summary::-webkit-details-marker {
+  display: none;
 }
 
 .curatorBody {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  width: 100%;
   margin-top: 0.5rem;
 }
 
 @media (max-width: 767px) {
-  .leaf {
-    width: calc(100% + 4.7rem);
-    max-width: 100vw;
-    margin-left: -2.35rem;
-    margin-right: -2.35rem;
+  .stage {
+    padding: 0.15rem 0 0.1rem;
+    background: transparent;
   }
 
   .frame {
     width: 100%;
+    max-width: 100%;
     max-height: none;
-    padding: 0.28rem 0.4rem 0.24rem;
+    padding: 0.42rem 2.45rem 0.36rem;
+    box-shadow: none;
   }
 
-  .head {
-    padding: 0.1rem 0 0.08rem;
+  .title {
+    font-size: 1.35rem;
   }
 
-  .hero {
-    grid-template-columns: minmax(0, 1fr) minmax(5.6rem, 0.78fr);
-    gap: 0.28rem;
-    align-items: start;
+  .heroBox {
+    width: 100%;
+    height: 10.4rem;
+    min-height: 0;
+    aspect-ratio: auto;
   }
 
-  .notesLayout {
-    grid-template-columns: minmax(0, 1.05fr) minmax(5.4rem, 0.95fr);
+  .head,
+  .heroHead {
+    padding: 0.22rem 0 0.12rem;
+  }
+
+  .signetBar {
+    padding: 0.16rem 0;
+  }
+
+  .body {
     gap: 0.22rem;
   }
 
   .cols {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0.32rem;
-    padding-top: 0.18rem;
-  }
-
-  .title {
-    font-size: 1.18rem;
-  }
-
-  .latin,
-  .caption,
-  .placeholderHint,
-  .slotLabel {
-    font-size: 0.5rem;
+    gap: 0.4rem;
   }
 
   .prose,
   .hook,
   .dotRow,
   .signetValue {
-    font-size: 0.54rem;
-    line-height: 1.22;
+    font-size: 0.58rem;
+    line-height: 1.25;
   }
 
-  .photoBox,
-  .detailBox {
-    width: min(100%, 7.6rem);
-    max-height: 5.7rem;
-    aspect-ratio: 4 / 3;
+  .notesLayout {
+    grid-template-columns: minmax(0, 1.05fr) minmax(5.6rem, 0.95fr);
   }
 
-  .slotBox {
+  .calloutCircle {
+    width: 3.3rem;
+    height: 3.3rem;
+  }
+
+  .strip {
+    gap: 0.22rem;
+  }
+
+  .curator {
     width: 100%;
-    max-height: 3.3rem;
-    aspect-ratio: 4 / 3;
-  }
-
-  .caption,
-  .placeholderHint {
-    display: none;
-  }
-
-  .signet {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.08rem;
-    padding-bottom: 0.12rem;
-  }
-
-  .signetMark {
-    display: none;
-  }
-
-  .usda {
-    min-width: 76px;
-    font-size: 0.54rem;
-  }
-
-  .mapWrap :global(svg) {
-    max-height: 7.4rem;
   }
 
   .tileName {
-    font-size: 0.5rem;
-  }
-
-  .grid6,
-  .grid9 {
-    gap: 0.18rem;
+    font-size: 0.52rem;
   }
 }
 

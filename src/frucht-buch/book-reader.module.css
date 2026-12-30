@@ -311,6 +311,11 @@
     padding-right: 2.35rem;
   }
 
+  .leafReader[data-mango-book] {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
   .slot,
   .emptyLeaf {
     flex-basis: 100%;
@@ -514,6 +519,11 @@
   .leafReader {
     padding-left: 2.35rem;
     padding-right: 2.35rem;
+  }
+
+  .leafReader[data-mango-book] {
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .track {
