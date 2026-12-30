@@ -75,7 +75,7 @@ function safetyLine(data: SpeciesSteckbrief, sampleNote?: string | null): string
       text.split(/(?<=[.!?。])\s+/).find((part) => REAL_SAFETY_PATTERN.test(part)) ?? text;
     const compact = sentence.trim();
     if (!compact || PLACEHOLDER_SAFETY_PATTERN.test(compact)) continue;
-    return compact.length > 140 ? `${compact.slice(0, 137).trim()}…` : compact;
+    return compact;
   }
   return null;
 }

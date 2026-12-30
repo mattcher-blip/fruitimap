@@ -20,6 +20,10 @@
   box-sizing: border-box;
 }
 
+.header:has(+ * [data-book-reader]) .inner {
+  max-width: 100%;
+}
+
 .brandRow {
   display: flex;
   flex: 1;

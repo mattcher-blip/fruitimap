@@ -15,7 +15,7 @@
   box-sizing: border-box;
   min-height: calc(100dvh - 8.5rem - var(--fruit-bottom-chrome, 8rem));
   padding: 0.35rem 2.7rem calc(env(safe-area-inset-bottom, 0px) + 84px);
-  overflow-x: clip;
+  overflow: visible;
   touch-action: pan-y;
   background: #ffffff;
   color: var(--book-ink);
@@ -45,7 +45,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  width: min(100%, 44rem);
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   margin: 0 auto;
@@ -130,7 +130,7 @@
 }
 
 .emptyLeaf {
-  width: min(100%, 44rem);
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   margin: 0.35rem auto 1.25rem;
@@ -319,7 +319,7 @@
 }
 
 .stage {
-  overflow: hidden;
+  overflow: visible;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -351,8 +351,8 @@
 }
 
 .slot {
-  flex: 0 0 min(100%, 44rem);
-  width: min(100%, 44rem);
+  flex: 0 0 100%;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -377,14 +377,14 @@
 
 @media (min-width: 1180px) {
   .reader {
-    max-width: 48rem;
+    max-width: 100%;
     margin-inline: auto;
   }
 }
 
 .error {
   margin: 0 auto;
-  width: min(100%, 44rem);
+  width: 100%;
   font-size: 0.85rem;
   color: #be123c;
 }
@@ -395,7 +395,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.45rem;
-  width: min(100%, 44rem);
+  width: 100%;
   min-width: 0;
   margin: 0 auto;
   padding: 0.45rem 0.65rem;
@@ -520,7 +520,7 @@
     width: 100%;
     max-width: 100%;
     gap: 0;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .slot,

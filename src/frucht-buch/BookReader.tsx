@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -57,9 +58,7 @@ import type { SpeciesSteckbrief } from "@/lib/species";
 import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
 import { useCatalogSessionOptional } from "@/components/CatalogSession";
-import { ArtSteckbrief } from "./ArtSteckbrief";
-import { MusterLeaf } from "./MusterLeaf";
-import { isMusterSpecies, MUSTER_PAGE_COUNT } from "@/lib/muster-pages";
+import { DkBookLeaf } from "./DkBookLeaf";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
 import { BookSortSelect } from "./BookSortSelect";
@@ -218,6 +217,7 @@ function BookLeafView({
   filters,
   language,
   sheet = 0,
+  onPageCount,
 }: {
   bundle: LeafBundle;
   interactive: boolean;
@@ -227,6 +227,7 @@ function BookLeafView({
   filters: SearchState["filters"];
   language: string;
   sheet?: number;
+  onPageCount?: (count: number) => void;
 }) {
   if (bundle.kind === "outlook") {
     return (
@@ -255,27 +256,14 @@ function BookLeafView({
       </article>
     );
   }
-  if (isMusterSpecies(bundle.data.species.id)) {
-    return (
-      <MusterLeaf
-        data={bundle.data}
-        meta={bundle.meta}
-        sheet={sheet}
-        interactive={interactive}
-        language={language}
-      />
-    );
-  }
   return (
-    <ArtSteckbrief
+    <DkBookLeaf
       data={bundle.data}
       meta={bundle.meta}
+      sheet={sheet}
       interactive={interactive}
-      onPrev={onPrev}
-      onNext={onNext}
-      sort={sort}
-      filters={filters}
       language={language}
+      onPageCount={onPageCount}
     />
   );
 }
@@ -320,6 +308,8 @@ export function BookReader({
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState(0);
   const sheetRef = useRef(0);
+  const [leafPages, setLeafPages] = useState(1);
+  const leafPagesRef = useRef(1);
   const mediaRefreshToastTimer = useRef<number | null>(null);
   const mediaRefreshInFlight = useRef(false);
   const currentRef = useRef<LeafBundle>(startLeaf);
@@ -518,9 +508,11 @@ export function BookReader({
     showLeafRef.current = showLeaf;
   }, [current, showLeaf]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     sheetRef.current = 0;
     setSheet(0);
+    leafPagesRef.current = 1;
+    setLeafPages(1);
   }, [current.id]);
 
   const rememberStreamIds = useCallback((ids: string[]) => {
@@ -993,12 +985,22 @@ export function BookReader({
     return direction < 0 ? current.meta.prevId : current.meta.nextId;
   }
 
-  function musterActive(): boolean {
-    return current.kind === "species" && isMusterSpecies(current.id);
+  function speciesLeafActive(): boolean {
+    return current.kind === "species" && !current.data.profile.excluded;
   }
 
+  const onLeafPageCount = useCallback((count: number) => {
+    const nextCount = Math.max(1, count);
+    leafPagesRef.current = nextCount;
+    setLeafPages(nextCount);
+    if (sheetRef.current > nextCount - 1) {
+      sheetRef.current = nextCount - 1;
+      setSheet(nextCount - 1);
+    }
+  }, []);
+
   function goPrev() {
-    if (musterActive() && sheetRef.current > 0) {
+    if (speciesLeafActive() && sheetRef.current > 0) {
       const nextSheet = sheetRef.current - 1;
       sheetRef.current = nextSheet;
       setSheet(nextSheet);
@@ -1013,7 +1015,7 @@ export function BookReader({
   }
 
   function goNext() {
-    if (musterActive() && sheetRef.current < MUSTER_PAGE_COUNT - 1) {
+    if (speciesLeafActive() && sheetRef.current < leafPagesRef.current - 1) {
       const nextSheet = sheetRef.current + 1;
       sheetRef.current = nextSheet;
       setSheet(nextSheet);
@@ -1364,7 +1366,7 @@ export function BookReader({
               className={`${styles.edgeNav} ${styles.edgePrev}`}
               onClick={goPrev}
               disabled={
-                !(musterActive() && sheet > 0) && !neighborId(-1) && !onLeaveToCover
+                !(speciesLeafActive() && sheet > 0) && !neighborId(-1) && !onLeaveToCover
               }
               aria-label={copy.prevPage}
             >
@@ -1375,7 +1377,7 @@ export function BookReader({
               className={`${styles.edgeNav} ${styles.edgeNext}`}
               onClick={goNext}
               disabled={
-                !(musterActive() && sheet < MUSTER_PAGE_COUNT - 1) && !neighborId(1)
+                !(speciesLeafActive() && sheet < leafPages - 1) && !neighborId(1)
               }
               aria-label={copy.nextPage}
             >
@@ -1440,6 +1442,7 @@ export function BookReader({
                     filters={stream.search.filters}
                     language={stream.language}
                     sheet={sheet}
+                    onPageCount={onLeafPageCount}
                   />
               </div>
             </div>
