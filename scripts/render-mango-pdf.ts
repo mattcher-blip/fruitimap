@@ -12,12 +12,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  MANGO_PENDING_BANANA,
+  MANGO_BOOK_ASSETS,
+  MANGO_PENDING_ASSET,
   MANGO_PILOT_JSON,
   MANGO_PILOT_OUT,
   MANGO_PILOT_SCHEMA,
   MANGO_PREVIEW_HTML,
   MANGO_TEXT_LIMITS,
+  MANGO_VERIFIED_ASSET,
   type MangoLengthCheck,
   type MangoPilotExport,
   type MangoPilotPage,
@@ -115,9 +117,10 @@ export function checkMangoTextLengths(pilot: MangoPilotExport): MangoLengthCheck
   checkAsset(overflows, pilot.slots.hero_fruit, "hero_fruit");
   checkAsset(overflows, pilot.slots.cross_section, "cross_section");
   checkAsset(overflows, pilot.slots.seed, "seed");
-  pilot.slots.culinary_3.forEach((asset, index) => {
-    checkAsset(overflows, asset, `culinary_3[${index}]`);
-  });
+  checkAsset(overflows, pilot.slots.culinary_raw, "culinary_raw");
+  checkAsset(overflows, pilot.slots.culinary_prep, "culinary_prep");
+  checkAsset(overflows, pilot.slots.culinary_dish, "culinary_dish");
+  checkAsset(overflows, pilot.slots.origin_map.asset, "origin_map");
   for (const thumb of pilot.slots.cultivar_thumbs) {
     pushOverflow(
       overflows,
@@ -150,12 +153,25 @@ function escapeHtml(value: string | null | undefined): string {
     .replace(/"/g, "&quot;");
 }
 
+function publicAssetFile(publicPath: string): string {
+  return resolve(process.cwd(), "public", publicPath.replace(/^\//, ""));
+}
+
+function localAssetReady(asset: MangoSlotAsset | null | undefined): boolean {
+  if (!asset?.path?.startsWith(`${MANGO_BOOK_ASSETS}/`)) return false;
+  return existsSync(publicAssetFile(asset.path));
+}
+
+function previewSrc(publicPath: string): string {
+  return `../../../public${publicPath}`;
+}
+
 function assetMarkup(asset: MangoSlotAsset, label: string): string {
-  if (asset.status === MANGO_PENDING_BANANA || !asset.url) {
+  if (!localAssetReady(asset) || asset.status !== MANGO_VERIFIED_ASSET) {
     return `<figure class="slot pending"><div class="pending-box" aria-hidden="true"></div><figcaption>${escapeHtml(label)}</figcaption></figure>`;
   }
   return `<figure class="slot">
-      <img src="${escapeHtml(asset.url)}" alt="${escapeHtml(asset.alt ?? label)}" />
+      <img src="${escapeHtml(previewSrc(asset.path))}" alt="${escapeHtml(asset.alt ?? label)}" />
       <figcaption>${escapeHtml(asset.caption ?? label)}</figcaption>
     </figure>`;
 }
@@ -209,7 +225,9 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
     body = `
       <h1>${escapeHtml(page.title)}</h1>
       <div class="triptych">
-        ${pilot.slots.culinary_3.map((asset, slotIndex) => assetMarkup(asset, `Küche ${slotIndex + 1}`)).join("")}
+        ${assetMarkup(pilot.slots.culinary_raw, "Roh")}
+        ${assetMarkup(pilot.slots.culinary_prep, "Zubereitung")}
+        ${assetMarkup(pilot.slots.culinary_dish, "Gericht")}
       </div>
       <div class="notes">
         ${textBlock("Roh", page.text.raw)}
@@ -223,7 +241,11 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
     const native = pilot.slots.origin_map.native.slice(0, 6).join(", ");
     body = `
       <h1>${escapeHtml(page.title)}</h1>
-      ${worldMapPlaceholder()}
+      ${
+        localAssetReady(pilot.slots.origin_map.asset)
+          ? `<figure class="map-frame"><img src="${escapeHtml(previewSrc(pilot.slots.origin_map.asset.path))}" alt="${escapeHtml(pilot.slots.origin_map.asset.alt ?? "Weltkarte")}" /><figcaption>Weltkarte</figcaption></figure>`
+          : worldMapPlaceholder()
+      }
       <div class="map">
         <p class="map-kicker">Heimisch</p>
         <p>${escapeHtml(native || page.text.origin)}</p>
@@ -234,11 +256,11 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
       ${textBlock("Klima", page.text.usda)}`;
   } else {
     const tiles = pilot.slots.cultivar_thumbs.slice(0, 6).map((thumb) => {
-      if (thumb.status === MANGO_PENDING_BANANA || !thumb.image?.url) {
+      if (!thumb.image || !localAssetReady(thumb.image) || thumb.status !== MANGO_VERIFIED_ASSET) {
         return `<figure class="tile pending"><div class="pending-box" aria-hidden="true"></div><figcaption>${escapeHtml(thumb.name)}</figcaption></figure>`;
       }
       return `<figure class="tile">
-          <img src="${escapeHtml(thumb.image.url)}" alt="${escapeHtml(thumb.image.alt ?? thumb.name)}" />
+          <img src="${escapeHtml(previewSrc(thumb.image.path))}" alt="${escapeHtml(thumb.image.alt ?? thumb.name)}" />
           <figcaption>${escapeHtml(thumb.name)}</figcaption>
         </figure>`;
     });
@@ -318,7 +340,7 @@ export function renderMangoPreviewHtml(pilot: MangoPilotExport): string {
       line-height: 1.25;
     }
     .map-frame { display: grid; gap: 4px; }
-    .map-frame svg { display: block; width: 100%; height: 118px; }
+    .map-frame svg, .map-frame img { display: block; width: 100%; height: 118px; object-fit: contain; background: #f4f7f5; }
     .map {
       padding: 8px 10px;
       background: #f6f3ee;
@@ -434,8 +456,20 @@ export async function renderMangoPilot(
         ...result,
         pages: pilot.pages.map((page) => page.role),
         mediaStatus: {
+          pendingAssets: [
+            pilot.slots.hero_fruit,
+            pilot.slots.cross_section,
+            pilot.slots.seed,
+            pilot.slots.culinary_raw,
+            pilot.slots.culinary_prep,
+            pilot.slots.culinary_dish,
+            pilot.slots.origin_map.asset,
+            ...pilot.slots.cultivar_thumbs.flatMap((thumb) => (thumb.image ? [thumb.image] : [])),
+          ]
+            .filter((asset) => asset.status === MANGO_PENDING_ASSET || !localAssetReady(asset))
+            .map((asset) => asset.path),
           pendingCultivars: pilot.slots.cultivar_thumbs
-            .filter((thumb) => thumb.status === MANGO_PENDING_BANANA)
+            .filter((thumb) => thumb.status === MANGO_PENDING_ASSET)
             .map((thumb) => thumb.id),
         },
       },

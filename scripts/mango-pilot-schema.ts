@@ -1,11 +1,13 @@
 export const MANGO_PILOT_SCHEMA = "fruitimap.book-pilot.mango.v1" as const;
-export const MANGO_MEDIA_SLOTS_SCHEMA = "fruitimap.book-pilot.mango-media-slots.v1" as const;
-export const MANGO_PENDING_BANANA = "pending_banana" as const;
+export const MANGO_MEDIA_SLOTS_SCHEMA = "fruitimap.book-pilot.mango-media-slots.v2" as const;
+export const MANGO_PENDING_ASSET = "pending_asset" as const;
+export const MANGO_VERIFIED_ASSET = "verified" as const;
 
 export const MANGO_PILOT_JSON = "build/book-pilot/mango.json";
 export const MANGO_PILOT_OUT = "build/book-pilot/out";
 export const MANGO_MEDIA_SLOTS_JSON = "scripts/fixtures/mango-media-slots.json";
 export const MANGO_PREVIEW_HTML = "build/book-pilot/out/mango-preview.html";
+export const MANGO_BOOK_ASSETS = "/book-assets/mango";
 
 export const MANGO_TEXT_LIMITS = {
   title: 24,
@@ -53,54 +55,52 @@ export type MangoMediaSlotName =
   | "hero_fruit"
   | "cross_section"
   | "seed"
-  | "culinary_3"
+  | "culinary_raw"
+  | "culinary_prep"
+  | "culinary_dish"
+  | "origin_map"
   | "cultivar_thumbs";
 
-export type MangoSlotStatus = "ready" | typeof MANGO_PENDING_BANANA;
+export type MangoSlotStatus =
+  | typeof MANGO_VERIFIED_ASSET
+  | typeof MANGO_PENDING_ASSET;
 
-export type MangoImageAsset = {
+export type MangoImageRole = "fruit" | "cut" | "seed" | "cultivar" | "culinary" | "map";
+
+export type MangoSlotAsset = {
   id: string;
-  url: string;
+  status: MangoSlotStatus;
+  path: string;
+  url: string | null;
   caption: string | null;
   alt: string | null;
   license: string | null;
   attribution: string | null;
   source: string | null;
-  role: "fruit" | "cut" | "seed" | "cultivar";
-  status: MangoSlotStatus;
+  role: MangoImageRole;
 };
-
-export type MangoPendingAsset = {
-  id: string;
-  status: typeof MANGO_PENDING_BANANA;
-  url: null;
-  caption: string | null;
-  alt: string | null;
-  license: null;
-  attribution: null;
-  source: null;
-  role: "fruit" | "cut" | "seed" | "cultivar";
-};
-
-export type MangoSlotAsset = MangoImageAsset | MangoPendingAsset;
 
 export type MangoOriginMapSlot = {
   native: string[];
   cultivated: string[];
   summary: string | null;
+  asset: MangoSlotAsset;
 };
 
 export type MangoCultivarThumb = {
   id: string;
   name: string;
   status: MangoSlotStatus;
-  image: MangoImageAsset | null;
+  image: MangoSlotAsset | null;
 };
 
 export type MangoPilotSlots = {
   hero_fruit: MangoSlotAsset;
   cross_section: MangoSlotAsset;
   seed: MangoSlotAsset;
+  culinary_raw: MangoSlotAsset;
+  culinary_prep: MangoSlotAsset;
+  culinary_dish: MangoSlotAsset;
   culinary_3: [MangoSlotAsset, MangoSlotAsset, MangoSlotAsset];
   origin_map: MangoOriginMapSlot;
   cultivar_thumbs: MangoCultivarThumb[];
@@ -117,7 +117,10 @@ export type MangoMediaSlotsFixture = {
     hero_fruit: MangoSlotAsset;
     cross_section: MangoSlotAsset;
     seed: MangoSlotAsset;
-    culinary_3: [MangoSlotAsset, MangoSlotAsset, MangoSlotAsset];
+    culinary_raw: MangoSlotAsset;
+    culinary_prep: MangoSlotAsset;
+    culinary_dish: MangoSlotAsset;
+    origin_map: MangoSlotAsset;
     cultivar_thumbs: MangoCultivarThumb[];
   };
 };

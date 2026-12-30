@@ -14,12 +14,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { MANGO_SPECIES_ID } from "../src/lib/dk-cultivars";
 import {
+  MANGO_BOOK_ASSETS,
   MANGO_MEDIA_SLOTS_JSON,
   MANGO_MEDIA_SLOTS_SCHEMA,
-  MANGO_PENDING_BANANA,
+  MANGO_PENDING_ASSET,
   MANGO_PILOT_JSON,
   MANGO_PILOT_SCHEMA,
   MANGO_TEXT_LIMITS,
+  MANGO_VERIFIED_ASSET,
   type MangoCultivarThumb,
   type MangoEditorialNote,
   type MangoMediaSlotsFixture,
@@ -190,8 +192,8 @@ function rejectReason(item: SourceMedia): string | null {
 }
 
 function slotLooksForbidden(asset: MangoSlotAsset): boolean {
-  const url = asset.url ?? "";
-  const text = [asset.caption, asset.alt, url, asset.source].filter(Boolean).join(" ");
+  const url = `${asset.path} ${asset.url ?? ""} ${asset.source ?? ""}`;
+  const text = [asset.caption, asset.alt, url].filter(Boolean).join(" ");
   return (
     url.includes(BLOSSOM_PHOTO_ID) ||
     BLOSSOM_RE.test(text) ||
@@ -199,26 +201,27 @@ function slotLooksForbidden(asset: MangoSlotAsset): boolean {
   );
 }
 
+function publicAssetFile(publicPath: string): string {
+  return resolve(process.cwd(), "public", publicPath.replace(/^\//, ""));
+}
+
+function localAssetReady(asset: MangoSlotAsset): boolean {
+  return Boolean(asset.path?.startsWith(`${MANGO_BOOK_ASSETS}/`)) &&
+    existsSync(publicAssetFile(asset.path));
+}
+
 function normalizeSlot(asset: MangoSlotAsset, label: string): MangoSlotAsset {
-  if (asset.status === MANGO_PENDING_BANANA || !asset.url) {
-    return {
-      id: asset.id || `${label}-pending`,
-      status: MANGO_PENDING_BANANA,
-      url: null,
-      caption: clampText(asset.caption, MANGO_TEXT_LIMITS.caption),
-      alt: clampText(asset.alt, MANGO_TEXT_LIMITS.caption),
-      license: null,
-      attribution: null,
-      source: null,
-      role: asset.role,
-    };
+  if (!asset.path?.startsWith(`${MANGO_BOOK_ASSETS}/`)) {
+    throw new Error(`Slot ${label} braucht einen lokalen Pfad unter ${MANGO_BOOK_ASSETS}/.`);
   }
   if (slotLooksForbidden(asset)) {
-    throw new Error(`Slot ${label} enthält ein unzulässiges Bild: ${asset.url}`);
+    throw new Error(`Slot ${label} enthält ein unzulässiges Bild: ${asset.path}`);
   }
+  const ready = localAssetReady(asset);
   return {
     ...asset,
-    status: "ready",
+    status: ready ? MANGO_VERIFIED_ASSET : MANGO_PENDING_ASSET,
+    url: ready ? asset.path : null,
     caption: clampText(asset.caption, MANGO_TEXT_LIMITS.caption),
     alt: clampText(asset.alt ?? asset.caption, MANGO_TEXT_LIMITS.caption),
     attribution: clampText(asset.attribution, MANGO_TEXT_LIMITS.credit),
@@ -227,17 +230,26 @@ function normalizeSlot(asset: MangoSlotAsset, label: string): MangoSlotAsset {
 
 function normalizeCultivar(thumb: MangoCultivarThumb): MangoCultivarThumb {
   const name = clampText(thumb.name, MANGO_TEXT_LIMITS.cultivarName) ?? thumb.name;
-  if (thumb.status === MANGO_PENDING_BANANA || !thumb.image?.url) {
-    return { id: thumb.id, name, status: MANGO_PENDING_BANANA, image: null };
-  }
-  const image = normalizeSlot(thumb.image, `cultivar:${thumb.id}`);
-  if (image.status !== "ready" || !image.url) {
-    return { id: thumb.id, name, status: MANGO_PENDING_BANANA, image: null };
-  }
+  const fallbackPath = `${MANGO_BOOK_ASSETS}/cultivar_${thumb.id.replace(/^mango-/, "")}.webp`;
+  const image = normalizeSlot(
+    thumb.image ?? {
+      id: `${thumb.id}-thumb`,
+      status: MANGO_PENDING_ASSET,
+      path: fallbackPath,
+      url: null,
+      caption: name,
+      alt: name,
+      license: null,
+      attribution: null,
+      source: null,
+      role: "cultivar",
+    },
+    `cultivar:${thumb.id}`,
+  );
   return {
     id: thumb.id,
     name,
-    status: "ready",
+    status: image.status,
     image,
   };
 }
@@ -405,9 +417,11 @@ function buildExport(
   const hero = normalizeSlot(mediaSlots.slots.hero_fruit, "hero_fruit");
   const cut = normalizeSlot(mediaSlots.slots.cross_section, "cross_section");
   const seed = normalizeSlot(mediaSlots.slots.seed, "seed");
-  const culinary = mediaSlots.slots.culinary_3.map((item, index) =>
-    normalizeSlot(item, `culinary_3[${index}]`),
-  ) as MangoPilotExport["slots"]["culinary_3"];
+  const culinaryRaw = normalizeSlot(mediaSlots.slots.culinary_raw, "culinary_raw");
+  const culinaryPrep = normalizeSlot(mediaSlots.slots.culinary_prep, "culinary_prep");
+  const culinaryDish = normalizeSlot(mediaSlots.slots.culinary_dish, "culinary_dish");
+  const culinary = [culinaryRaw, culinaryPrep, culinaryDish] as MangoPilotExport["slots"]["culinary_3"];
+  const originMapAsset = normalizeSlot(mediaSlots.slots.origin_map, "origin_map");
   const cultivarThumbs = mediaSlots.slots.cultivar_thumbs.map(normalizeCultivar);
 
   const flavor = bundle.profile.flavor_notes;
@@ -428,11 +442,15 @@ function buildExport(
     hero_fruit: hero,
     cross_section: cut,
     seed,
+    culinary_raw: culinaryRaw,
+    culinary_prep: culinaryPrep,
+    culinary_dish: culinaryDish,
     culinary_3: culinary,
     origin_map: {
       native,
       cultivated,
       summary: clampText(origin, MANGO_TEXT_LIMITS.origin),
+      asset: originMapAsset,
     },
     cultivar_thumbs: cultivarThumbs,
   };
@@ -517,11 +535,12 @@ function buildExport(
   ];
 
   const missingSlot =
-    hero.status !== "ready" ||
-    cut.status !== "ready" ||
-    seed.status !== "ready" ||
-    culinary.some((item) => item.status !== "ready") ||
-    cultivarThumbs.some((item) => item.status !== "ready");
+    hero.status !== MANGO_VERIFIED_ASSET ||
+    cut.status !== MANGO_VERIFIED_ASSET ||
+    seed.status !== MANGO_VERIFIED_ASSET ||
+    culinary.some((item) => item.status !== MANGO_VERIFIED_ASSET) ||
+    originMapAsset.status !== MANGO_VERIFIED_ASSET ||
+    cultivarThumbs.some((item) => item.status !== MANGO_VERIFIED_ASSET);
   return {
     schema: MANGO_PILOT_SCHEMA,
     generatedAt: new Date().toISOString(),
