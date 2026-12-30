@@ -12,7 +12,9 @@
     "enrich-vernaculars": "tsx scripts/enrich-vernacular-names.ts",
     "audit-media": "tsx scripts/audit-fruit-media.ts",
     "refetch-fruit": "tsx scripts/refetch-fruit-only.ts",
-    "promote-fruit": "tsx scripts/promote-fruit-candidates.ts"
+    "promote-fruit": "tsx scripts/promote-fruit-candidates.ts",
+    "export-mango-pilot": "tsx scripts/export-mango-pilot.ts",
+    "render-mango-pdf": "tsx scripts/render-mango-pdf.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
