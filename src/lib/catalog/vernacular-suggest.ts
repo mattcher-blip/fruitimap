@@ -66,6 +66,27 @@ function keepBest(map: Map<string, RankedHit>, hit: RankedHit) {
   if (!previous || betterHit(hit, previous)) map.set(hit.species_id, hit);
 }
 
+async function dropExcludedSuggestHits(
+  sb: SupabaseClient,
+  hits: VernacularSuggestHit[],
+): Promise<VernacularSuggestHit[]> {
+  const ids = [
+    ...new Set(
+      hits.filter((hit) => hit.kind !== "genus").map((hit) => hit.species_id),
+    ),
+  ];
+  if (ids.length === 0) return hits;
+  const { data, error } = await sb
+    .from("species_profiles")
+    .select("species_id")
+    .in("species_id", ids)
+    .eq("excluded", true);
+  if (error) return hits;
+  const excluded = new Set((data ?? []).map((row) => row.species_id as string));
+  if (excluded.size === 0) return hits;
+  return hits.filter((hit) => hit.kind === "genus" || !excluded.has(hit.species_id));
+}
+
 async function attachPhotos(
   sb: SupabaseClient,
   hits: VernacularSuggestHit[],
@@ -477,7 +498,10 @@ export async function suggestVernacularNames(
 
   try {
     const fetchLimit = Math.max(limit, 10);
-    const hits = await suggestRanked(sb, query, fetchLimit, locale, languageCodes);
+    const hits = await dropExcludedSuggestHits(
+      sb,
+      await suggestRanked(sb, query, fetchLimit, locale, languageCodes),
+    );
     return {
       query,
       items: hits.slice(0, fetchLimit),
@@ -702,9 +726,22 @@ export async function rankedCatalogSpeciesIds(
     }
   }
 
-  return [...ranked.values()]
+  const ids = [...ranked.values()]
     .sort(
       (a, b) => a.rank - b.rank || a.scientific.localeCompare(b.scientific, "en"),
     )
     .map((row) => row.id);
+  if (ids.length === 0) return ids;
+  const excluded = new Set<string>();
+  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
+    const chunk = ids.slice(i, i + ID_IN_CHUNK);
+    const { data, error } = await sb
+      .from("species_profiles")
+      .select("species_id")
+      .in("species_id", chunk)
+      .eq("excluded", true);
+    if (error) return ids;
+    for (const row of data ?? []) excluded.add(row.species_id as string);
+  }
+  return excluded.size === 0 ? ids : ids.filter((id) => !excluded.has(id));
 }

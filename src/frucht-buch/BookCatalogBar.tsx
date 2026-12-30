@@ -257,6 +257,20 @@ export function BookCatalogBar({
         <button
           type="button"
           className={
+            search.coreOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
+          }
+          aria-pressed={Boolean(search.coreOnly)}
+          onClick={() =>
+            patch({
+              coreOnly: !search.coreOnly,
+            })
+          }
+        >
+          {copy.coreOnly}
+        </button>
+        <button
+          type="button"
+          className={
             search.traitMode !== "strict"
               ? `${styles.chip} ${styles.chipActive}`
               : styles.chip

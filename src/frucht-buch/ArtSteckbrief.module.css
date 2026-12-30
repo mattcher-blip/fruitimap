@@ -84,13 +84,49 @@
   overflow-wrap: anywhere;
 }
 
+.heroRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.4rem 0.55rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.heroPhoto {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hookLine {
+  margin: 0.15rem 0 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--leaf-muted);
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
 .leafHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.4rem 0.55rem;
+  padding: 0.15rem 0 0.45rem;
+  border-bottom: 2px solid var(--lex-blue);
+}
+
+.headMain {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.28rem;
-  padding: 0.15rem 0.7rem 0.45rem 0;
-  border-bottom: 2px solid var(--lex-blue);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .headTop {
@@ -99,6 +135,116 @@
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
+}
+
+.traitCluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.22rem;
+  min-width: 0;
+  max-width: 6.6rem;
+}
+
+.traitRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.16rem;
+  max-width: 100%;
+}
+
+.traitIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.42rem;
+  height: 1.42rem;
+  border: 1px solid currentColor;
+  border-radius: 0.22rem;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.traitGreen {
+  color: #2a7b5a;
+}
+
+.traitRed {
+  color: #e03c24;
+}
+
+.traitAmber {
+  color: #e59a1a;
+}
+
+.traitBlue {
+  color: #3b6ea5;
+}
+
+.usdaChip {
+  margin: 0;
+  max-width: 100%;
+  padding: 0.08rem 0.28rem;
+  border: 1px solid #3b6ea5;
+  border-radius: 0.2rem;
+  background: #3b6ea5;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding-top: 0.15rem;
+  box-sizing: border-box;
+}
+
+.legendTitle {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lex-blue);
+}
+
+.legendGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  min-width: 0;
+}
+
+.legendItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.22rem 0.28rem;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--leaf-muted);
+}
+
+:global([data-book-theme="dark"]) .traitIcon {
+  background: #121614;
+}
+
+:global(html[lang="ja"]) .legendTitle {
+  text-transform: none;
+  letter-spacing: 0.02em;
 }
 
 .pageKicker,
@@ -956,6 +1102,7 @@
 
   .usdaScale {
     overflow-x: auto;
+    touch-action: pan-x pan-y;
   }
 
   .leafFoot {

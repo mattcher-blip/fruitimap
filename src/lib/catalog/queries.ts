@@ -141,6 +141,7 @@ type ProfileJoinRow = {
   data_tier?: number | null;
   review_status?: string | null;
   needs_media_refresh?: boolean | null;
+  excluded?: boolean | null;
   fresh_rating?: number | null;
   processed_rating?: number | null;
   species: {
@@ -212,6 +213,7 @@ const PROFILE_SELECT = `
   data_tier,
   review_status,
   needs_media_refresh,
+  excluded,
   species!inner (
     id,
     scientific_name,
@@ -300,9 +302,16 @@ function applyDemoFilters(
   const f = search.filters;
 
   return items.filter((item) => {
-    if (search.hideExcluded !== false && item.profile.excluded) return false;
+    if (item.profile.excluded) return false;
     if (search.reviewOnly && item.profile.review_status !== "reviewed") return false;
     if (search.mediaRefreshOnly && !item.profile.needs_media_refresh) return false;
+    if (search.coreOnly) {
+      const plate = plateFields(item.media);
+      const flavor = item.profile.flavor_notes?.trim() ?? "";
+      if (!plate.hasPhoto || !flavor || PLACEHOLDER_FLAVOR.test(flavor)) {
+        return false;
+      }
+    }
     if (search.speciesIds) {
       if (!search.speciesIds.includes(item.species.id)) return false;
     }
@@ -565,6 +574,26 @@ async function probeExcludedColumn(sb: SupabaseClient): Promise<boolean> {
   return excludedColumnAvailable;
 }
 
+async function visibleRelatedSpecies(
+  sb: SupabaseClient,
+  related: { id: string; scientific_name: string }[],
+): Promise<{ id: string; scientific_name: string }[]> {
+  if (related.length === 0) return related;
+  const available = await probeExcludedColumn(sb);
+  if (!available) return related;
+  const { data, error } = await sb
+    .from("species_profiles")
+    .select("species_id")
+    .in(
+      "species_id",
+      related.map((item) => item.id),
+    )
+    .eq("excluded", false);
+  if (error) return related;
+  const visible = new Set((data ?? []).map((row) => row.species_id as string));
+  return related.filter((item) => visible.has(item.id));
+}
+
 export async function setSpeciesExcluded(
   speciesId: string,
   excluded: boolean,
@@ -574,13 +603,16 @@ export async function setSpeciesExcluded(
   if (!sb) {
     throw new Error("Ausblenden braucht die Live-Datenbank");
   }
+  if (!excluded) {
+    throw new Error("Nur Ausblenden ist erlaubt");
+  }
   const available = await probeExcludedColumn(sb);
   if (!available) {
     throw new Error("Ausblenden ist noch nicht verfügbar");
   }
   const { data, error } = await sb
     .from("species_profiles")
-    .update({ excluded })
+    .update({ excluded: true })
     .eq("species_id", speciesId)
     .select("species_id")
     .maybeSingle();
@@ -628,13 +660,26 @@ export async function setSpeciesNeedsMediaRefresh(
   bookStreamCache.clear();
 }
 
-function applyCurationFilter<
-  T extends {
-    eq: (col: string, val: string | boolean) => T;
-  },
->(query: T, search: SearchState): T {
+const PLACEHOLDER_FLAVOR =
+  /wenig bekannt|keine spezifischen|nicht dokumentiert|unklar|kaum beschrieben|wenig erforscht/i;
+
+const PLACEHOLDER_FLAVOR_PATTERNS = [
+  "%wenig bekannt%",
+  "%keine spezifischen%",
+  "%nicht dokumentiert%",
+  "%unklar%",
+  "%kaum beschrieben%",
+  "%wenig erforscht%",
+];
+
+function applyCurationFilter(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
+  search: SearchState,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any {
   let next = query;
-  if (search.hideExcluded !== false && excludedColumnAvailable) {
+  if (excludedColumnAvailable) {
     next = next.eq("excluded", false);
   }
   if (search.reviewOnly && tierColumnsAvailable !== false) {
@@ -642,6 +687,13 @@ function applyCurationFilter<
   }
   if (search.mediaRefreshOnly && mediaRefreshColumnAvailable) {
     next = next.eq("needs_media_refresh", true);
+  }
+  if (search.coreOnly && enrichmentColumnsAvailable !== false) {
+    next = next.not("flavor_notes", "is", null);
+    next = next.neq("flavor_notes", "");
+    for (const pattern of PLACEHOLDER_FLAVOR_PATTERNS) {
+      next = next.not("flavor_notes", "ilike", pattern);
+    }
   }
   return next;
 }
@@ -1107,10 +1159,13 @@ function profileSelect(photoJoin: boolean): string {
         ? PROFILE_SELECT_CORE_BASE
         : PROFILE_SELECT_CORE,
   );
-  const selected =
+  let selected =
     mediaRefreshColumnAvailable === false
       ? base.replace("  needs_media_refresh,\n", "")
       : base;
+  if (excludedColumnAvailable === false) {
+    selected = selected.replace("  excluded,\n", "");
+  }
   if (!photoJoin) return selected;
   if (withMedia) {
     return selected.replace("    species_media (", "    species_media!inner (");
@@ -1380,9 +1435,11 @@ async function scopedSpeciesIds(
   sb: SupabaseClient,
   scope: FoodScope,
 ): Promise<string[]> {
+  await probeExcludedColumn(sb);
   const rows = await fetchAllRows<{ species_id: string }>((from, to) => {
     let query = sb.from("species_profiles").select("species_id");
     query = applyScopeFilter(query, scope);
+    if (excludedColumnAvailable) query = query.eq("excluded", false);
     return query.order("species_id").range(from, to);
   });
   return rows.map((row) => row.species_id);
@@ -1511,6 +1568,7 @@ async function countScoped(
 ): Promise<number> {
   let query = sb.from("species_profiles").select("species_id", { count: "exact", head: true });
   query = applyScopeFilter(query, scope);
+  if (excludedColumnAvailable) query = query.eq("excluded", false);
   if (refine) query = refine(query);
   const { count, error } = await query;
   if (error) throw new Error(error.message);
@@ -1530,7 +1588,9 @@ export async function getTraitCoverage(
     return cached.value;
   }
   if (!sb) {
-    const scoped = listSteckbriefe().filter((i) => matchesDemoScope(i, scope));
+    const scoped = listSteckbriefe().filter(
+      (i) => matchesDemoScope(i, scope) && !i.profile.excluded,
+    );
     return {
       total: scoped.length,
       withColor: scoped.filter((i) => i.profile.colors.length > 0).length,
@@ -1547,6 +1607,7 @@ export async function getTraitCoverage(
     };
   }
 
+  await probeExcludedColumn(sb);
   const [total, withColor, withTaste, withUsda, withShelfLife] = await Promise.all([
     countScoped(sb, scope),
     countScoped(sb, scope, (q) => q.neq("colors", "{}")),
@@ -1747,13 +1808,17 @@ export async function getScopeCounts(
   }
 
   const resolved = getServerEnvResolution();
-  const [allRes, fruitRes] = await Promise.all([
-    sb.from("species_profiles").select("species_id", { count: "exact", head: true }),
-    sb
-      .from("species_profiles")
-      .select("species_id", { count: "exact", head: true })
-      .overlaps("used_parts", [...FRUIT_USED_PARTS]),
-  ]);
+  const hideExcluded = await probeExcludedColumn(sb);
+  let allQuery = sb.from("species_profiles").select("species_id", { count: "exact", head: true });
+  let fruitQuery = sb
+    .from("species_profiles")
+    .select("species_id", { count: "exact", head: true })
+    .overlaps("used_parts", [...FRUIT_USED_PARTS]);
+  if (hideExcluded) {
+    allQuery = allQuery.eq("excluded", false);
+    fruitQuery = fruitQuery.eq("excluded", false);
+  }
+  const [allRes, fruitRes] = await Promise.all([allQuery, fruitQuery]);
 
   if (allRes.error || fruitRes.error) {
     const message = [allRes.error?.message, fruitRes.error?.message]
@@ -1884,6 +1949,12 @@ export async function searchCatalog(
       params.scope,
       constrainedIds,
     );
+  } else if (params.search.coreOnly) {
+    constrainedIds = await speciesIdsWithPhotoInScope(
+      sb,
+      params.scope,
+      constrainedIds,
+    );
   }
   if (constrainedIds && constrainedIds.length === 0) {
     return {
@@ -1905,6 +1976,10 @@ export async function searchCatalog(
   }
   await probeExcludedColumn(sb);
   await probeMediaRefreshColumn(sb);
+  if (params.search.coreOnly && enrichmentColumnsAvailable === null) {
+    const probe = await sb.from("species_profiles").select("flavor_notes").limit(1);
+    enrichmentColumnsAvailable = !probe.error;
+  }
   if (mediaEmbedAvailable === null) {
     const probe = await sb
       .from("species")
@@ -2427,8 +2502,9 @@ async function openCatalogQuery(
       constrainedIds,
     );
   } else if (
-    params.search.photoOnly &&
-    traitModeOf(params.search.traitMode) === "strict"
+    params.search.coreOnly ||
+    (params.search.photoOnly &&
+      traitModeOf(params.search.traitMode) === "strict")
   ) {
     constrainedIds = await speciesIdsWithPhotoInScope(
       sb,
@@ -2478,6 +2554,10 @@ async function openCatalogQuery(
   }
   await probeExcludedColumn(sb);
   await probeMediaRefreshColumn(sb);
+  if (params.search.coreOnly && enrichmentColumnsAvailable === null) {
+    const probe = await sb.from("species_profiles").select("flavor_notes").limit(1);
+    enrichmentColumnsAvailable = !probe.error;
+  }
   const strictPhoto =
     Boolean(params.search.photoOnly) &&
     !params.search.photoOpen &&
@@ -2788,6 +2868,7 @@ export async function getSteckbriefLive(
     cultureColumnsAvailable = !probe.error;
   }
   await probeMediaRefreshColumn(sb);
+  await probeExcludedColumn(sb);
   const { data: profileRow, error } = await sb
     .from("species_profiles")
     .select(profileSelect(false))
@@ -2809,6 +2890,10 @@ export async function getSteckbriefLive(
     }
     if (mediaRefreshColumnAvailable !== false && /needs_media_refresh/i.test(error.message)) {
       mediaRefreshColumnAvailable = false;
+      return getSteckbriefLive(speciesId, sb, language);
+    }
+    if (excludedColumnAvailable !== false && /\bexcluded\b/i.test(error.message)) {
+      excludedColumnAvailable = false;
       return getSteckbriefLive(speciesId, sb, language);
     }
     throw new Error(`Steckbrief-Laden fehlgeschlagen: ${error.message}`);
@@ -3052,6 +3137,7 @@ export async function getSteckbriefLive(
       care_notes: row.care_notes ?? enrichment?.care_notes ?? null,
       data_tier: resolveDataTier(sp.scientific_name, row.data_tier),
       needs_media_refresh: Boolean(row.needs_media_refresh),
+      excluded: Boolean(row.excluded),
       review_status: resolveReviewStatus(
         {
           colors: row.colors ?? [],
@@ -3065,10 +3151,13 @@ export async function getSteckbriefLive(
     },
     regions,
     media,
-    related: (relatedRes.data ?? []).map((r) => ({
-      id: r.id,
-      scientific_name: r.scientific_name,
-    })),
+    related: await visibleRelatedSpecies(
+      sb,
+      (relatedRes.data ?? []).map((r) => ({
+        id: r.id,
+        scientific_name: r.scientific_name,
+      })),
+    ),
   };
 
   if (language !== "de") {
@@ -3106,7 +3195,7 @@ function streamParamsFromLeaf(
     ...fallback,
     ...stream,
     scope: stream.scope ?? fallback.scope,
-    search: stream.search ?? fallback.search,
+    search: { ...(stream.search ?? fallback.search), hideExcluded: true },
     language: stream.language ?? stream.locale ?? fallback.language,
     locale: stream.locale ?? stream.language ?? fallback.locale,
   };
@@ -3305,7 +3394,7 @@ export async function searchSpots(
     client,
   );
 
-  const speciesIds = params.speciesId
+  let speciesIds = params.speciesId
     ? [params.speciesId]
     : catalog.items.map((i) => i.id);
 
@@ -3316,11 +3405,28 @@ export async function searchSpots(
   const byId = new Map(catalog.items.map((i) => [i.id, i]));
   const sb = client ?? getSupabaseServerClient();
 
+  if (sb) {
+    const available = await probeExcludedColumn(sb);
+    if (available) {
+      const { data } = await sb
+        .from("species_profiles")
+        .select("species_id")
+        .in("species_id", speciesIds)
+        .eq("excluded", false);
+      const visible = new Set((data ?? []).map((row) => row.species_id as string));
+      speciesIds = speciesIds.filter((id) => visible.has(id));
+    }
+    if (speciesIds.length === 0) {
+      return { spots: [], total: 0, scope: params.scope, source: catalog.source };
+    }
+  }
+
   if (!sb) {
     const demoSpots: CatalogSpot[] = [];
     for (const id of speciesIds) {
       const item = getSteckbriefById(id);
       if (!item) continue;
+      if (item.profile.excluded) continue;
       if (!matchesDemoScope(item, params.scope)) continue;
       for (const sr of item.regions) {
         const regionName = sr.region?.name ?? "Region";

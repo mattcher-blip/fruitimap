@@ -44,9 +44,10 @@ export async function GET(request: Request) {
               speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
               traitMode:
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
-              hideExcluded: url.searchParams.get("hideExcluded") !== "0",
+              hideExcluded: true,
               reviewOnly: url.searchParams.get("reviewOnly") === "1",
               mediaRefreshOnly: url.searchParams.get("mediaRefreshOnly") === "1",
+              coreOnly: url.searchParams.get("coreOnly") === "1",
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -60,6 +61,7 @@ export async function GET(request: Request) {
               hideExcluded: true,
               reviewOnly: false,
               mediaRefreshOnly: false,
+              coreOnly: false,
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -90,6 +92,7 @@ export async function POST(request: Request) {
       hideExcluded?: boolean;
       reviewOnly?: boolean;
       mediaRefreshOnly?: boolean;
+      coreOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -108,9 +111,10 @@ export async function POST(request: Request) {
           fruitLikely: Boolean(body.fruitLikely),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
-          hideExcluded: body.hideExcluded !== false,
+          hideExcluded: true,
           reviewOnly: Boolean(body.reviewOnly),
           mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
+          coreOnly: Boolean(body.coreOnly),
         },
         sort: parseBookSort(body.sort),
         language: parseBookLanguage(body.language),

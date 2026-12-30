@@ -438,18 +438,19 @@ function BookNavMenu({ onClose }: { onClose: () => void }) {
             <label className={styles.menuCheck}>
               <input
                 type="checkbox"
-                checked={session.stream.search.hideExcluded !== false}
+                checked={Boolean(session.stream.search.coreOnly)}
                 onChange={(event) =>
                   session.setStream((prev) => ({
                     ...prev,
                     search: {
                       ...prev.search,
-                      hideExcluded: event.target.checked,
+                      hideExcluded: true,
+                      coreOnly: event.target.checked,
                     },
                   }))
                 }
               />
-              Ausgeblendete Arten verstecken
+              Nur Kern-Auswahl / ohne Platzhalter
             </label>
             <label className={styles.menuCheck}>
               <input

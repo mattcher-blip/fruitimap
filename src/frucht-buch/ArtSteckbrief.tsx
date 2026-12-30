@@ -8,16 +8,10 @@ import { bookCopy } from "@/lib/book-copy";
 import {
   parseBookLanguage,
   pickVernacularName,
-  vernacularNamesForFallback,
   type BookSortMode,
 } from "@/lib/book-sort";
 import type { FilterValues } from "@/lib/filters";
-import {
-  missingTraits,
-  resolveDataTier,
-  resolveReviewStatus,
-} from "@/lib/data-tiers";
-import { fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
+import { resolveReviewStatus } from "@/lib/data-tiers";
 import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
@@ -198,6 +192,312 @@ function SectionSignet({ name }: { name: SectionSignetName }) {
   );
 }
 
+type GrowthSignet = "tree" | "shrub" | "climber" | "herb" | "fruit";
+type UseSignet = "food" | "juice" | "cook" | "tea";
+
+function usdaHint(zones: number[], unknownLabel: string): string {
+  if (!zones.length) return unknownLabel;
+  const min = Math.min(...zones);
+  const max = Math.max(...zones);
+  return min === max ? `USDA ${min}` : `USDA ${min}–${max}`;
+}
+
+function growthSignets(forms: string[]): GrowthSignet[] {
+  const mapped: GrowthSignet[] = [];
+  for (const form of forms) {
+    if (form === "tree" || form === "shrub" || form === "climber") mapped.push(form);
+    else if (form === "creeper" || form === "herb") mapped.push("herb");
+  }
+  return mapped.length ? [...new Set(mapped)] : ["fruit"];
+}
+
+function useSignets(uses: string[]): UseSignet[] {
+  const found = new Set<UseSignet>();
+  for (const raw of uses) {
+    const use = raw.trim().toLowerCase();
+    if (!use) continue;
+    if (
+      use.includes("saft") ||
+      use.includes("juice") ||
+      use.includes("most") ||
+      use === "sap"
+    ) {
+      found.add("juice");
+      continue;
+    }
+    if (
+      use.includes("koch") ||
+      use.includes("cook") ||
+      use.includes("marmel") ||
+      use.includes("kompott") ||
+      use.includes("backen") ||
+      use.includes("jam") ||
+      use.includes("konfit")
+    ) {
+      found.add("cook");
+      continue;
+    }
+    if (
+      use.includes("tee") ||
+      use.includes("tea") ||
+      use.includes("trock") ||
+      use.includes("dry") ||
+      use.includes("dörr")
+    ) {
+      found.add("tea");
+      continue;
+    }
+    if (
+      use.includes("food") ||
+      use.includes("nahrung") ||
+      use.includes("frisch") ||
+      use.includes("fresh") ||
+      use.includes("essen") ||
+      use === "human_food"
+    ) {
+      found.add("food");
+      continue;
+    }
+    found.add("tea");
+  }
+  return found.size ? [...found] : ["tea"];
+}
+
+function GrowthGlyph({ kind }: { kind: GrowthSignet }) {
+  const common = {
+    viewBox: "0 0 24 24",
+    width: 16,
+    height: 16,
+    "aria-hidden": true as const,
+  };
+  if (kind === "tree") {
+    return (
+      <svg {...common}>
+        <path d="M12 3.4 7.2 11h2.3L6.4 16.2h11.2L14.5 11h2.3L12 3.4Z" fill="currentColor" />
+        <path d="M11.1 16.2h1.8V21h-1.8z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (kind === "shrub") {
+    return (
+      <svg {...common}>
+        <circle cx="8.2" cy="12.4" r="3.4" fill="currentColor" />
+        <circle cx="15.6" cy="11.6" r="3.8" fill="currentColor" />
+        <circle cx="12" cy="8.6" r="3.2" fill="currentColor" />
+        <path d="M11.2 14.8h1.6V21h-1.6z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (kind === "climber") {
+    return (
+      <svg {...common}>
+        <path
+          d="M7 20c0-6 3.2-7.2 5-9.2S14 6.2 17.2 4.4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <path d="M14.8 7.2c1.6.2 2.8 1.4 3 3" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (kind === "herb") {
+    return (
+      <svg {...common}>
+        <path d="M12 20V9.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M12 12.4c-3.4-.2-5.4-2.4-5.8-5.6 3.4.3 5.4 2.2 5.8 5.6Z" fill="currentColor" />
+        <path d="M12 11.2c3.2-.4 5.3-2.4 5.8-5.4-3.3.4-5.3 2.2-5.8 5.4Z" fill="currentColor" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="13.4" r="5.4" fill="currentColor" />
+      <path d="M12 8.2c.4-2 1.8-3.2 3.6-3.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function UseGlyph({ kind }: { kind: UseSignet }) {
+  const common = {
+    viewBox: "0 0 24 24",
+    width: 16,
+    height: 16,
+    "aria-hidden": true as const,
+  };
+  if (kind === "food") {
+    return (
+      <svg {...common}>
+        <path d="M7 4.4v6.2c0 1.4.8 2.4 2 2.8V20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M7 4.4v4.4M9.2 4.4v4.4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M16.6 4.4c0 4.8-2 6.2-2 8.4V20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === "juice") {
+    return (
+      <svg {...common}>
+        <path d="M8 4.6h8l-1.1 14.2H9.1L8 4.6Z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M9.2 10.2h5.6" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      </svg>
+    );
+  }
+  if (kind === "cook") {
+    return (
+      <svg {...common}>
+        <path d="M5.4 11.2h13.2v2.2c0 3.2-2.4 5.4-6.6 5.4s-6.6-2.2-6.6-5.4v-2.2Z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M8.2 8.4c.4-1.6 1.4-2.6 1.4-2.6M12 7.6c.4-1.6 1.4-2.6 1.4-2.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M6.4 9.2h9.2v5.2c0 2.2-1.8 3.8-4.6 3.8s-4.6-1.6-4.6-3.8V9.2Z" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M15.6 10.4h2.2c1.2 0 2 1 2 2.2s-.8 2.2-2 2.2h-2.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+function TraitCluster({
+  forms,
+  zones,
+  uses,
+  copy,
+}: {
+  forms: string[];
+  zones: number[];
+  uses: string[];
+  copy: ReturnType<typeof bookCopy>;
+}) {
+  const growth = growthSignets(forms);
+  const usage = useSignets(uses);
+  const growthLabel = growth
+    .map((kind) =>
+      kind === "fruit"
+        ? copy.growthFruit
+        : kind === "herb"
+          ? copy.growthHerb
+          : copy.growthLabels[kind] ?? kind,
+    )
+    .join(", ");
+  const useLabel = usage
+    .map((kind) =>
+      kind === "food"
+        ? copy.useFood
+        : kind === "juice"
+          ? copy.useJuice
+          : kind === "cook"
+            ? copy.useCook
+            : copy.useTeaOther,
+    )
+    .join(", ");
+  return (
+    <div className={styles.traitCluster} aria-label={`${growthLabel} · ${usdaHint(zones, copy.usdaUnknown)} · ${useLabel}`}>
+      <div className={styles.traitRow}>
+        {growth.map((kind) => (
+          <span
+            key={kind}
+            className={`${styles.traitIcon} ${
+              kind === "fruit" ? styles.traitAmber : styles.traitGreen
+            }`}
+            title={
+              kind === "fruit"
+                ? copy.growthFruit
+                : kind === "herb"
+                  ? copy.growthHerb
+                  : copy.growthLabels[kind] ?? kind
+            }
+          >
+            <GrowthGlyph kind={kind} />
+          </span>
+        ))}
+      </div>
+      <p className={styles.usdaChip}>{usdaHint(zones, copy.usdaUnknown)}</p>
+      <div className={styles.traitRow}>
+        {usage.map((kind) => (
+          <span
+            key={kind}
+            className={`${styles.traitIcon} ${
+              kind === "food"
+                ? styles.traitGreen
+                : kind === "juice"
+                  ? styles.traitRed
+                  : kind === "cook"
+                    ? styles.traitAmber
+                    : styles.traitBlue
+            }`}
+            title={
+              kind === "food"
+                ? copy.useFood
+                : kind === "juice"
+                  ? copy.useJuice
+                  : kind === "cook"
+                    ? copy.useCook
+                    : copy.useTeaOther
+            }
+          >
+            <UseGlyph kind={kind} />
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SymbolLegend({ copy }: { copy: ReturnType<typeof bookCopy> }) {
+  return (
+    <aside className={styles.legend} aria-label={copy.legendTitle}>
+      <p className={styles.legendTitle}>{copy.legendTitle}</p>
+      <div className={styles.legendGrid}>
+        <p className={styles.legendItem}>
+          <span className={`${styles.traitIcon} ${styles.traitGreen}`}>
+            <GrowthGlyph kind="tree" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitGreen}`}>
+            <GrowthGlyph kind="shrub" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitGreen}`}>
+            <GrowthGlyph kind="climber" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitGreen}`}>
+            <GrowthGlyph kind="herb" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitAmber}`}>
+            <GrowthGlyph kind="fruit" />
+          </span>
+          <span>{copy.legendGrowth}</span>
+        </p>
+        <p className={styles.legendItem}>
+          <span className={styles.usdaChip}>USDA 9–11</span>
+          <span>{copy.legendUsda}</span>
+        </p>
+        <p className={styles.legendItem}>
+          <span className={`${styles.traitIcon} ${styles.traitGreen}`}>
+            <UseGlyph kind="food" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitRed}`}>
+            <UseGlyph kind="juice" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitAmber}`}>
+            <UseGlyph kind="cook" />
+          </span>
+          <span className={`${styles.traitIcon} ${styles.traitBlue}`}>
+            <UseGlyph kind="tea" />
+          </span>
+          <span>{copy.legendUse}</span>
+        </p>
+        <p className={styles.legendItem}>
+          <span className={`${styles.ampelBadge} ${styles.ampelGreen}`}>{copy.ampelEdible}</span>
+          <span className={`${styles.ampelBadge} ${styles.ampelAmber}`}>{copy.ampelCheck}</span>
+          <span className={`${styles.ampelBadge} ${styles.ampelRed}`}>{copy.ampelWarn}</span>
+          <span>{copy.legendAmpel}</span>
+        </p>
+      </div>
+    </aside>
+  );
+}
+
 function StatusAmpel({
   items,
 }: {
@@ -284,7 +584,7 @@ export function ArtSteckbrief({
 }: ArtSteckbriefProps) {
   const readerNav = useBookReaderNav();
   const copy = bookCopy(language);
-  const { species, family, genus, profile, vernacular_names, synonyms, regions, related, media } =
+  const { species, family, genus, profile, vernacular_names, regions, related, media } =
     data;
 
   function jumpRelated(event: MouseEvent<HTMLAnchorElement>, speciesId: string) {
@@ -308,13 +608,9 @@ export function ArtSteckbrief({
       }),
       pillLanguage,
     ) || undefined;
-  const displayNames = vernacularNamesForFallback(vernacular_names, language);
 
   const usda = new Set(profile.usda_hardiness_zones);
-  const hasPhoto = Boolean(pickFruitPlate(media));
-  const dataTier = resolveDataTier(species.scientific_name, profile.data_tier);
   const reviewStatus = resolveReviewStatus(profile, profile.review_status);
-  const gaps = missingTraits(profile, hasPhoto);
   const countries = regions
     .filter(
       (r) =>
@@ -333,8 +629,6 @@ export function ArtSteckbrief({
   const pairingsNotes = filledText(profile.pairings_notes);
   const pollinationNotes = filledText(profile.pollination_notes);
   const careNotes = filledText(profile.care_notes);
-  const description = filledText(species.description);
-  const sampleDescription = filledText(sample?.description);
   const whereToFind = filledText(profile.where_to_find);
   const distribution = filledText(sample?.origin ?? profile.distribution);
   const fruitSize =
@@ -371,21 +665,21 @@ export function ArtSteckbrief({
     copy.daysUnit,
   );
 
-  const showTaste = Boolean(
-    tasteLabels.length || tastingNote || uniqueFeature || flavorNotes || bestUse || prepTip,
-  );
-  const mediaSources = media
-    .map((item) =>
-      [item.source_name ?? item.source, fruitPlateCredit(item)]
-        .filter(Boolean)
-        .join(" · "),
-    )
-    .filter(Boolean);
   const showFruit = Boolean(
     profile.colors.length || fruitSizeDetail || seedInfo || shelfLife,
   );
+  const showTaste = Boolean(
+    tasteLabels.length ||
+      tastingNote ||
+      uniqueFeature ||
+      flavorNotes ||
+      bestUse ||
+      prepTip ||
+      showFruit,
+  );
   const showUse = Boolean(usesLabel || usedParts || shelfLife || storageNotes || warnings.length);
   const showKitchen = Boolean(pairingsNotes || related.length || recipes.length);
+  const showUseKitchen = Boolean(showUse || showKitchen || warnings.length);
   const showHarvest = Boolean(
     profile.years_to_fruit != null ||
       profile.self_fertile != null ||
@@ -397,69 +691,72 @@ export function ArtSteckbrief({
   const showCare = Boolean(
     careNotes || growthLabel || plantHeight || profile.usda_hardiness_zones.length,
   );
+  const showHolding = Boolean(showHarvest || showCare);
   const showDistribution = Boolean(
     regions.length || distribution || whereToFind || countries.length,
   );
-  const plateCallout =
+  const hookLine =
+    flavorNotes ||
     uniqueFeature ||
-    fruitSizeDetail ||
-    (profile.colors.length ? profile.colors.join(", ") : null) ||
-    growthLabel ||
-    usedParts;
-  const showBotany = Boolean(
-    synonyms.length ||
-      displayNames.length ||
-      description ||
-      sampleDescription ||
-      family.scientific_name ||
-      genus.scientific_name ||
-      !sample,
-  );
-
+    bestUse ||
+    tastingNote ||
+    (tasteLabels.length ? tasteLabels.join(", ") : null);
   return (
     <article key={species.id} className={styles.leaf}>
-      <header className={styles.leafHead}>
-        <div className={styles.headTop}>
-          <BookPageKicker meta={meta} language={language} />
+      <div className={styles.heroRow}>
+        <div className={styles.heroPhoto}>
+          <FruitPlate
+            media={media}
+            scientificName={species.scientific_name}
+            family={family.scientific_name}
+            genus={genus.scientific_name}
+            priority={interactive}
+            fruitLikelyLabel={copy.fruitLikely}
+            fruitWeakLabel={copy.fruitPhotoWeak}
+          />
         </div>
-        <p className={styles.kicker}>
-          {family.scientific_name}
-          {language === "de" && family.name_de ? ` · ${family.name_de}` : ""}
-          {" · "}
-          {genus.scientific_name}
-        </p>
-        {preferredName ? (
-          <p className={styles.dimensionBadge}>{preferredName}</p>
-        ) : null}
-        <h1 className={styles.title}>{species.scientific_name}</h1>
-        {species.authorship && <p className={styles.author}>{species.authorship}</p>}
-        <StatusAmpel
-          items={[
-            warnings.length
-              ? { tone: "red", label: copy.ampelWarn }
-              : reviewStatus === "needs_review"
-                ? { tone: "amber", label: copy.ampelCheck }
-                : { tone: "green", label: copy.ampelEdible },
-            reviewStatus === "needs_review"
-              ? { tone: "amber", label: copy.reviewNeeded }
-              : { tone: "green", label: copy.traitsChecked },
-            ...(profile.needs_media_refresh
-              ? [{ tone: "amber" as const, label: copy.mediaRefreshSpecies }]
-              : []),
-          ]}
+        <TraitCluster
+          forms={profile.growth_forms}
+          zones={profile.usda_hardiness_zones}
+          uses={profile.uses}
+          copy={copy}
         />
-      </header>
+      </div>
 
-      <FruitPlate
-        media={media}
-        scientificName={species.scientific_name}
-        family={family.scientific_name}
-        genus={genus.scientific_name}
-        callout={plateCallout}
-        priority={interactive}
-        fruitLikelyLabel={copy.fruitLikely}
-        fruitWeakLabel={copy.fruitPhotoWeak}
-      />
+      <header className={styles.leafHead}>
+        <div className={styles.headMain}>
+          <div className={styles.headTop}>
+            <BookPageKicker meta={meta} language={language} />
+          </div>
+          <p className={styles.kicker}>
+            {family.scientific_name}
+            {language === "de" && family.name_de ? ` · ${family.name_de}` : ""}
+            {" · "}
+            {genus.scientific_name}
+          </p>
+          {preferredName ? (
+            <p className={styles.dimensionBadge}>{preferredName}</p>
+          ) : null}
+          <h1 className={styles.title}>{species.scientific_name}</h1>
+          {species.authorship && <p className={styles.author}>{species.authorship}</p>}
+          <StatusAmpel
+            items={[
+              warnings.length
+                ? { tone: "red", label: copy.ampelWarn }
+                : reviewStatus === "needs_review"
+                  ? { tone: "amber", label: copy.ampelCheck }
+                  : { tone: "green", label: copy.ampelEdible },
+              reviewStatus === "needs_review"
+                ? { tone: "amber", label: copy.reviewNeeded }
+                : { tone: "green", label: copy.traitsChecked },
+              ...(profile.needs_media_refresh
+                ? [{ tone: "amber" as const, label: copy.mediaRefreshSpecies }]
+                : []),
+            ]}
+          />
+          {hookLine ? <p className={styles.hookLine}>{hookLine}</p> : null}
+        </div>
+      </header>
 
       {showTaste && (
         <LeafSection title={copy.tasteAroma} accent="amber" signet="taste">
@@ -471,22 +768,16 @@ export function ArtSteckbrief({
           <Fact label={copy.bestUse} value={bestUse} />
           <Fact label={copy.preparation} value={prepTip} />
           <Fact label={copy.uniqueFeature} value={uniqueFeature} />
-        </LeafSection>
-      )}
-
-      {showFruit && (
-        <LeafSection title={copy.theFruit} accent="green" signet="fruit">
           {profile.colors.length > 0 && (
             <Fact label={copy.peelColor} value={profile.colors.join(", ")} />
           )}
           <Fact label={copy.kernelsSeeds} value={seedInfo} />
           <Fact label={copy.sizeScale} value={fruitSizeDetail} />
-          <Fact label={copy.shelfLife} value={shelfLife} />
         </LeafSection>
       )}
 
-      {showUse && (
-        <LeafSection title={copy.use} accent="red" signet="use">
+      {showUseKitchen && (
+        <LeafSection title={copy.useKitchen} accent="red" signet="use">
           <Fact label={copy.kitchen} value={usesLabel} />
           <Fact label={copy.usedParts} value={usedParts} />
           <Fact label={copy.shelfLife} value={shelfLife} />
@@ -498,11 +789,6 @@ export function ArtSteckbrief({
               {warning}
             </p>
           ))}
-        </LeafSection>
-      )}
-
-      {showKitchen && (
-        <LeafSection title={copy.kitchenCorner} accent="amber" signet="kitchen">
           <Fact label={copy.pairings} value={pairingsNotes} />
           {related.map((item) => (
             <p key={item.id} className={styles.proseText}>
@@ -522,21 +808,23 @@ export function ArtSteckbrief({
               {recipe.summary}
             </p>
           ))}
-          <p className={styles.proseText}>
-            {copy.herbNote}{" "}
-            <Link href={`/frucht-pairing?species=${encodeURIComponent(species.id)}`}>
-              {copy.openPairing}
-            </Link>
-            {" · "}
-            <Link href={`/rezepte?species=${encodeURIComponent(species.id)}`}>
-              {copy.recipes}
-            </Link>
-          </p>
+          {showKitchen ? (
+            <p className={styles.proseText}>
+              {copy.herbNote}{" "}
+              <Link href={`/frucht-pairing?species=${encodeURIComponent(species.id)}`}>
+                {copy.openPairing}
+              </Link>
+              {" · "}
+              <Link href={`/rezepte?species=${encodeURIComponent(species.id)}`}>
+                {copy.recipes}
+              </Link>
+            </p>
+          ) : null}
         </LeafSection>
       )}
 
-      {showHarvest && (
-        <LeafSection title={copy.pathToHarvest} accent="green" signet="harvest">
+      {showHolding && (
+        <LeafSection title={copy.holdingGarden} accent="green" signet="care">
           {profile.years_to_fruit != null && (
             <Fact
               label={copy.yearsToFruit}
@@ -551,18 +839,6 @@ export function ArtSteckbrief({
           )}
           <Fact label={copy.pollinationNote} value={pollinationNotes} />
           <Fact label={copy.fruitingSeason} value={filledText(profile.fruiting_season)} />
-          {profile.seed_type && (
-            <Fact
-              label={copy.seedPropagation}
-              value={copy.seedTypeLabels[profile.seed_type] ?? profile.seed_type}
-            />
-          )}
-          <Fact label={copy.germination} value={germination} />
-        </LeafSection>
-      )}
-
-      {showCare && (
-        <LeafSection title={copy.treeCare} accent="green" signet="care">
           <Fact label={copy.care} value={careNotes} />
           <Fact label={copy.growthForm} value={growthLabel} />
           <Fact label={copy.height} value={plantHeight} />
@@ -658,66 +934,6 @@ export function ArtSteckbrief({
         </div>
       </details>
 
-      {showBotany && (
-        <details key={`${species.id}-botany`} className={styles.fold}>
-          <summary className={styles.foldSummaryBlue}>
-            <SectionSignet name="botany" />
-            {copy.botanyTaxonomy}
-          </summary>
-          <div className={styles.foldGrid}>
-            {!sample && (
-              <p className={styles.dataStatus} role="status">
-                {dataTier === 1 ? copy.tier1 : copy.tier2}
-                {reviewStatus === "needs_review" ? ` · ${copy.reviewNeeded}` : ` · ${copy.traitsChecked}`}
-                {gaps.length > 0
-                  ? ` · ${gaps.map((gap) => copy.missingTraitLabels[gap] ?? gap).join(" · ")}`
-                  : ""}
-              </p>
-            )}
-            <Fact label={copy.family} value={family.scientific_name} />
-            <Fact
-              label={copy.genus}
-              value={
-                genus.name_de
-                  ? `${genus.scientific_name} · ${genus.name_de}`
-                  : genus.scientific_name
-              }
-            />
-            <Fact label={copy.species} value={species.scientific_name} />
-            {species.authorship && <Fact label={copy.authors} value={species.authorship} />}
-            {species.rank && <Fact label={copy.rank} value={species.rank} />}
-            {displayNames.length > 0 && (
-              <Fact
-                label={copy.names}
-                value={displayNames.map((name) => name.name).join(", ")}
-              />
-            )}
-            {synonyms.length > 0 && (
-              <details key={`${species.id}-synonyms`} className={styles.fold}>
-                <summary>
-                  {copy.synonyms} · {synonyms.length}
-                </summary>
-                <p className={styles.foldList}>
-                  {synonyms.map((synonym) => synonym.synonym_name).join(", ")}
-                </p>
-              </details>
-            )}
-            {(description || sampleDescription) && (
-              <Fact label={copy.description} value={description ?? sampleDescription} />
-            )}
-            {profile.rarity && (
-              <Fact
-                label={copy.rarity}
-                value={copy.rarityLabels[profile.rarity] ?? profile.rarity}
-              />
-            )}
-            {mediaSources.length > 0 && (
-              <Fact label={copy.sources} value={mediaSources.join(" · ")} />
-            )}
-          </div>
-        </details>
-      )}
-
       <footer className={styles.leafFoot}>
         {meta.prevId ? (
           onPrev ? (
@@ -764,6 +980,7 @@ export function ArtSteckbrief({
         <span />
         <span />
       </div>
+      <SymbolLegend copy={copy} />
     </article>
   );
 }

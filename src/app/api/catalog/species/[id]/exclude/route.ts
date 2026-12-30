@@ -15,11 +15,11 @@ export async function POST(request: Request, context: RouteContext) {
   }
   try {
     const body = (await request.json().catch(() => null)) as { excluded?: boolean } | null;
-    if (typeof body?.excluded !== "boolean") {
-      return NextResponse.json({ error: "excluded fehlt" }, { status: 400 });
+    if (body?.excluded !== true) {
+      return NextResponse.json({ error: "Nur Ausblenden ist erlaubt" }, { status: 400 });
     }
-    await setSpeciesExcluded(speciesId, body.excluded);
-    return NextResponse.json({ speciesId, excluded: body.excluded });
+    await setSpeciesExcluded(speciesId, true);
+    return NextResponse.json({ speciesId, excluded: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Ausblenden fehlgeschlagen";
     return NextResponse.json({ error: message }, { status: 500 });

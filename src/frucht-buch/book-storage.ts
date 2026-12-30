@@ -244,9 +244,10 @@ export function readBookStreamState(): BookStreamState {
           ? parsed.search.speciesIds
           : undefined,
         traitMode: parsed.search?.traitMode === "strict" ? "strict" : "resilient",
-        hideExcluded: parsed.search?.hideExcluded !== false,
+        hideExcluded: true,
         reviewOnly: Boolean(parsed.search?.reviewOnly),
         mediaRefreshOnly: Boolean(parsed.search?.mediaRefreshOnly),
+        coreOnly: Boolean(parsed.search?.coreOnly),
       },
       bookmarkOnly: Boolean(parsed.bookmarkOnly),
       wishlistOnly: Boolean(parsed.wishlistOnly),
@@ -287,9 +288,10 @@ export function readMapFromBook(): MapFromBookPayload | null {
           ? parsed.search.speciesIds
           : undefined,
         traitMode: parsed.search.traitMode === "strict" ? "strict" : "resilient",
-        hideExcluded: parsed.search.hideExcluded !== false,
+        hideExcluded: true,
         reviewOnly: Boolean(parsed.search.reviewOnly),
         mediaRefreshOnly: Boolean(parsed.search.mediaRefreshOnly),
+        coreOnly: Boolean(parsed.search.coreOnly),
       },
     };
   } catch {

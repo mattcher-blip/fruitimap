@@ -156,7 +156,8 @@ export function CatalogSessionProvider({ children }: { children: ReactNode }) {
     if (stream.wishlistOnly) {
       speciesIds = intersectSpeciesIds(speciesIds, wishlistIds);
     }
-    return speciesIds ? { ...stream.search, speciesIds } : stream.search;
+    const next = speciesIds ? { ...stream.search, speciesIds } : stream.search;
+    return { ...next, hideExcluded: true };
   }, [stream, bookmark, wishlistIds]);
 
   const value = useMemo<CatalogSessionValue>(

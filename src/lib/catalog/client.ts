@@ -76,9 +76,10 @@ export async function fetchCatalogSearch(params: {
       fruitLikely: Boolean(params.search.fruitLikely),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
-      hideExcluded: params.search.hideExcluded !== false,
+      hideExcluded: true,
       reviewOnly: Boolean(params.search.reviewOnly),
       mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
+      coreOnly: Boolean(params.search.coreOnly),
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 24,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
@@ -172,9 +173,10 @@ export async function fetchBookMeta(params: {
       fruitLikely: Boolean(params.search.fruitLikely),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
-      hideExcluded: params.search.hideExcluded !== false,
+      hideExcluded: true,
       reviewOnly: Boolean(params.search.reviewOnly),
       mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
+      coreOnly: Boolean(params.search.coreOnly),
       sort: params.sort ?? DEFAULT_BOOK_SORT,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
@@ -199,9 +201,10 @@ export async function fetchBookStream(params: {
       fruitLikely: Boolean(params.search.fruitLikely),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
-      hideExcluded: params.search.hideExcluded !== false,
+      hideExcluded: true,
       reviewOnly: Boolean(params.search.reviewOnly),
       mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
+      coreOnly: Boolean(params.search.coreOnly),
       sort: params.sort ?? DEFAULT_BOOK_SORT,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
@@ -232,9 +235,10 @@ export async function fetchBookPage(
         fruitLikely: Boolean(stream.search.fruitLikely),
         speciesIds: stream.search.speciesIds,
         traitMode: stream.search.traitMode ?? "resilient",
-        hideExcluded: stream.search.hideExcluded !== false,
+        hideExcluded: true,
         reviewOnly: Boolean(stream.search.reviewOnly),
         mediaRefreshOnly: Boolean(stream.search.mediaRefreshOnly),
+        coreOnly: Boolean(stream.search.coreOnly),
         sort: stream.sort ?? DEFAULT_BOOK_SORT,
         language: stream.language ?? DEFAULT_BOOK_LANGUAGE,
       }),
@@ -263,11 +267,14 @@ export async function fetchSetSpeciesMediaRefresh(
 
 export async function fetchSetSpeciesExcluded(
   speciesId: string,
-  excluded: boolean,
+  excluded = true,
 ): Promise<{ speciesId: string; excluded: boolean }> {
+  if (!excluded) {
+    throw new Error("Nur Ausblenden ist erlaubt");
+  }
   return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}/exclude`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ excluded }),
+    body: JSON.stringify({ excluded: true }),
   });
 }

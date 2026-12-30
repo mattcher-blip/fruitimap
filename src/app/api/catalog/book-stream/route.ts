@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       hideExcluded?: boolean;
       reviewOnly?: boolean;
       mediaRefreshOnly?: boolean;
+      coreOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -33,9 +34,10 @@ export async function POST(request: Request) {
         fruitLikely: Boolean(body.fruitLikely),
         speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
         traitMode: body.traitMode === "strict" ? "strict" : "resilient",
-        hideExcluded: body.hideExcluded !== false,
+        hideExcluded: true,
         reviewOnly: Boolean(body.reviewOnly),
         mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
+        coreOnly: Boolean(body.coreOnly),
       },
       sort: parseBookSort(body.sort),
       language: parseBookLanguage(body.language),

@@ -238,6 +238,8 @@ export type SearchState = {
   reviewOnly?: boolean;
   /** Nur Arten mit markierter Bild-Nacharbeit. */
   mediaRefreshOnly?: boolean;
+  /** Nur buchreife Kern-Auswahl ohne Platzhalter. */
+  coreOnly?: boolean;
 };
 
 export function emptyFilterValues(): FilterValues {
@@ -252,6 +254,7 @@ export function emptySearchState(): SearchState {
     hideExcluded: true,
     reviewOnly: false,
     mediaRefreshOnly: false,
+    coreOnly: false,
   };
 }
 

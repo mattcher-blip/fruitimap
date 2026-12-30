@@ -16,7 +16,6 @@ type FruitPlateProps = {
   scientificName: string;
   family?: string | null;
   genus?: string | null;
-  callout?: string | null;
   priority?: boolean;
   fruitLikelyLabel?: string;
   fruitWeakLabel?: string;
@@ -27,7 +26,6 @@ export function FruitPlate({
   scientificName,
   family,
   genus,
-  callout,
   priority = false,
   fruitLikelyLabel = "Frucht-Foto wahrscheinlich",
   fruitWeakLabel = "Foto prüfen",
@@ -51,7 +49,6 @@ export function FruitPlate({
             genus={genus}
           />
         </div>
-        {callout ? <PlateCallout text={callout} /> : null}
       </figure>
     );
   }
@@ -79,7 +76,6 @@ export function FruitPlate({
           }}
         />
       </div>
-      {callout ? <PlateCallout text={callout} /> : null}
       <figcaption className={styles.plateCaption}>
         {credit}
         <span className={likely ? styles.plateFruitBadge : styles.plateWeakBadge}>
@@ -90,17 +86,5 @@ export function FruitPlate({
         ) : null}
       </figcaption>
     </figure>
-  );
-}
-
-function PlateCallout({ text }: { text: string }) {
-  return (
-    <p className={styles.plateCallout}>
-      <svg className={styles.plateCalloutArrow} viewBox="0 0 28 16" aria-hidden>
-        <path d="M27 8H6" />
-        <path d="M11 3.2 5.4 8 11 12.8" />
-      </svg>
-      <span>{text}</span>
-    </p>
   );
 }

@@ -16,6 +16,7 @@
   min-height: calc(100dvh - 8.5rem - var(--fruit-bottom-chrome, 8rem));
   padding: 0.35rem 2.7rem calc(env(safe-area-inset-bottom, 0px) + 84px);
   overflow-x: clip;
+  touch-action: pan-y;
   background: #ffffff;
   color: var(--book-ink);
 }
@@ -26,53 +27,17 @@
   box-sizing: border-box;
 }
 
-.fruitLoad {
-  position: relative;
-  top: 0;
-  z-index: 4;
-  width: 100%;
-  max-width: 100%;
-  height: 0.85rem;
+.loadHint {
   margin: 0;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.fruitLoadTrack {
-  display: block;
-  width: 100%;
-  height: 0.28rem;
-  margin-top: 0.28rem;
-  border-radius: 999px;
+  padding: 0;
+  border: 0;
   background: transparent;
-}
-
-.fruitLoad[data-active="true"] .fruitLoadTrack {
-  background: linear-gradient(90deg, #e03c24 0%, #e59a1a 50%, #2a7b5a 100%);
-}
-
-.fruitLoadIcon {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0.85rem;
-  height: 0.85rem;
-  fill: #e03c24;
-  stroke: #2a7b5a;
-  stroke-width: 1.2;
-  opacity: 0;
+  color: var(--book-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   pointer-events: none;
-}
-
-.fruitLoad[data-active="true"] .fruitLoadIcon {
-  opacity: 1;
-  animation: fruitLoadMove 1.15s ease-in-out infinite;
-}
-
-@keyframes fruitLoadMove {
-  0% { left: 0; fill: #e03c24; }
-  50% { left: calc(100% - 0.85rem); fill: #e59a1a; }
-  100% { left: 0; fill: #2a7b5a; }
 }
 
 .excludeToast {
@@ -296,35 +261,43 @@
 .edgeNav {
   position: fixed;
   top: 50%;
-  z-index: 40;
+  z-index: 45;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.55rem;
-  height: 3.5rem;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border: 1px solid var(--book-line);
-  border-radius: 0.45rem;
-  background: color-mix(in srgb, var(--book-surface) 88%, transparent);
-  color: var(--book-ink);
-  box-shadow: 0 8px 20px rgba(18, 16, 12, 0.12);
-  font-size: 1.45rem;
+  border: 1px solid rgba(28, 34, 32, 0.32);
+  border-radius: 0.3rem;
+  background: rgba(255, 255, 255, 0.52);
+  color: #1c2220;
+  box-shadow: none;
+  font-size: 1.15rem;
   line-height: 1;
   cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
   transform: translateY(-50%);
 }
 
 .edgeNav:disabled {
-  opacity: 0.35;
+  opacity: 0.28;
   cursor: not-allowed;
 }
 
 .edgePrev {
-  left: 0.35rem;
+  left: 2px;
 }
 
 .edgeNext {
-  right: 0.35rem;
+  right: 2px;
+}
+
+.reader[data-book-theme="dark"] .edgeNav {
+  border-color: rgba(242, 244, 241, 0.32);
+  background: rgba(18, 22, 20, 0.52);
+  color: #f2f4f1;
 }
 
 @media (max-width: 767px) {
@@ -333,8 +306,9 @@
     min-height: calc(100dvh - 5.5rem - var(--fruit-bottom-chrome, 8rem));
   }
 
-  .edgeNav {
-    display: none;
+  .leafReader {
+    padding-left: 2.35rem;
+    padding-right: 2.35rem;
   }
 
   .slot,
@@ -351,6 +325,10 @@
   box-sizing: border-box;
   touch-action: pan-y;
   cursor: grab;
+}
+
+.stage[data-swiping="x"] {
+  touch-action: none;
 }
 
 .stage:active {
@@ -399,18 +377,8 @@
 
 @media (min-width: 1180px) {
   .reader {
-    max-width: 92rem;
+    max-width: 48rem;
     margin-inline: auto;
-  }
-
-  .track[data-spread="true"] .slot {
-    flex: 1 1 0;
-    width: auto;
-    max-width: 40rem;
-  }
-
-  .track[data-spread="true"] .slotFacing {
-    display: block;
   }
 }
 
@@ -541,6 +509,11 @@
     max-width: 100%;
     padding-left: 0;
     padding-right: 0;
+  }
+
+  .leafReader {
+    padding-left: 2.35rem;
+    padding-right: 2.35rem;
   }
 
   .track {

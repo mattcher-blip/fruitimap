@@ -29,6 +29,7 @@ export async function GET(request: Request) {
           ? url.searchParams.get("ids")!.split(",").filter(Boolean)
           : undefined,
         traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
+        hideExcluded: true,
       },
       page: Number(url.searchParams.get("page") ?? "1"),
       pageSize: Number(url.searchParams.get("pageSize") ?? "80"),

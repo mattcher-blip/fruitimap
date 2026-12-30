@@ -26,7 +26,7 @@ export async function GET(request: Request, context: RouteContext) {
     }
     const meta = await getBookLeafMeta(id, result.data.profile.used_parts, undefined, {
       scope: "fruits",
-      search: { query: "", filters: {} },
+      search: { query: "", filters: {}, hideExcluded: true },
       language: locale,
       locale,
     });
