@@ -30,13 +30,8 @@ export async function GET(request: Request) {
     filters,
     photoOnly: url.searchParams.get("photo") === "1",
     photoOpen: url.searchParams.get("photo") === "open",
-    fruitLikely: url.searchParams.get("fruit") === "1",
     speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
     traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
-    hideExcluded: true,
-    reviewOnly: url.searchParams.get("reviewOnly") === "1",
-    mediaRefreshOnly: url.searchParams.get("mediaRefreshOnly") === "1",
-    coreOnly: url.searchParams.get("coreOnly") === "1",
   };
 
   const started = Date.now();
@@ -75,13 +70,8 @@ export async function POST(request: Request) {
       filters?: Record<FilterKey, FilterValue>;
       photoOnly?: boolean;
       photoOpen?: boolean;
-      fruitLikely?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
-      hideExcluded?: boolean;
-      reviewOnly?: boolean;
-      mediaRefreshOnly?: boolean;
-      coreOnly?: boolean;
       page?: number;
       pageSize?: number;
       language?: string;
@@ -97,13 +87,8 @@ export async function POST(request: Request) {
           filters: body.filters ?? {},
           photoOnly: Boolean(body.photoOnly),
           photoOpen: Boolean(body.photoOpen),
-          fruitLikely: Boolean(body.fruitLikely),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
-          hideExcluded: true,
-          reviewOnly: Boolean(body.reviewOnly),
-          mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
-          coreOnly: Boolean(body.coreOnly),
         },
         page: body.page ?? 1,
         pageSize: body.pageSize ?? 24,

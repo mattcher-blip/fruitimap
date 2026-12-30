@@ -492,7 +492,6 @@ async function findInatPhoto(name: string): Promise<MediaHit | null> {
     results?: {
       id: number;
       uri?: string;
-      tags?: string[] | null;
       photos?: {
         id: number;
         license_code?: string | null;
@@ -503,20 +502,11 @@ async function findInatPhoto(name: string): Promise<MediaHit | null> {
   };
   await sleep(inatSleepMs);
 
-  const weakTag =
-    /\b(insect|insects|caterpillar|larva|larvae|leaf|leaves|foliage)\b/i;
-  const ranked = [...(payload.results ?? [])].sort((a, b) => {
-    const aWeak = (a.tags ?? []).some((tag) => weakTag.test(tag)) ? 1 : 0;
-    const bWeak = (b.tags ?? []).some((tag) => weakTag.test(tag)) ? 1 : 0;
-    return aWeak - bWeak;
-  });
-  for (const observation of ranked) {
-    if ((observation.tags ?? []).some((tag) => weakTag.test(tag))) continue;
+  for (const observation of payload.results ?? []) {
     for (const photo of observation.photos ?? []) {
       const license = normalizeInatLicense(photo.license_code);
       const photoUrl = photo.url?.trim();
       if (!license || !photoUrl || !photo.id) continue;
-      const tagText = (observation.tags ?? []).filter(Boolean).join(" ");
       return {
         url: mediumInatUrl(photoUrl),
         source: "inaturalist",
@@ -529,7 +519,7 @@ async function findInatPhoto(name: string): Promise<MediaHit | null> {
         license,
         licenseUrl: inatLicenseUrl(license),
         attribution: photo.attribution?.trim() || "iNaturalist",
-        caption: tagText ? `${name} · ${tagText}` : name,
+        caption: name,
         needsReview: false,
       };
     }

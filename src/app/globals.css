@@ -10,11 +10,11 @@
   --surface-raised: #f7f8f6;
   --line: #d9ded9;
   --font-display: "Fraunces", "Georgia", serif;
-  --font-body: "Plus Jakarta Sans", "Segoe UI", sans-serif;
-  --font-atlas: var(--font-body);
+  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  --font-atlas: "Archivo", "Segoe UI", sans-serif;
   --font-jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
   /* Fußleiste: Bar + Abstände + Safe Area (Wrapper-Padding wie zuvor) */
-  --fruit-bottom-chrome: calc(env(safe-area-inset-bottom, 0px) + 4.85rem);
+  --fruit-bottom-chrome: calc(env(safe-area-inset-bottom, 0px) + 84px);
 }
 
 *,
@@ -39,12 +39,6 @@ main {
   min-width: 0;
   box-sizing: border-box;
   overflow-x: clip;
-}
-
-html:has([data-book-reader]),
-body:has([data-book-reader]) {
-  overflow-x: clip;
-  overflow-y: visible;
 }
 
 html,

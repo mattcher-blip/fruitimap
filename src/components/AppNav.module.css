@@ -20,17 +20,12 @@
   box-sizing: border-box;
 }
 
-.header:has(+ * [data-book-reader]) .inner {
-  max-width: 100%;
-}
-
 .brandRow {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 0.65rem 0.85rem;
   min-width: 0;
-  max-width: 100%;
 }
 
 .brand {
@@ -53,7 +48,7 @@
 }
 
 .brandText {
-  font-family: var(--font-body), "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -159,7 +154,6 @@
 .themeToggle {
   display: inline-flex;
   flex-shrink: 0;
-  min-width: 0;
   align-items: center;
   justify-content: center;
   width: 2.15rem;
@@ -189,130 +183,19 @@
 .desktopSearch,
 .desktopTools,
 .desktopFilter {
-  display: none;
+  display: contents;
 }
 
-.mobileTools {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-left: auto;
-  flex: 0 0 auto;
-  min-width: 0;
-  flex-shrink: 0;
-}
-
-.searchOverlay {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow-x: clip;
-  padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0 0.7rem;
-  background: rgba(244, 245, 243, 0.96);
-}
-
-.searchOverlayBar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding-inline: 12px;
-}
-
-.searchOverlayField {
-  flex: 1 1 0;
-  min-width: 0;
-  width: auto;
-  max-width: 100%;
-}
-
-.searchOverlayField .searchInput {
-  flex: 1 1 0;
-  min-width: 0;
-  width: auto;
-  max-width: 100%;
-  font-size: 16px;
-}
-
+.mobileTools,
+.searchOverlay,
 .menuScrim {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: rgba(15, 23, 42, 0.28);
-}
-
-.menuPanel {
-  position: absolute;
-  top: calc(3.15rem + env(safe-area-inset-top, 0px));
-  right: 0.65rem;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.55rem;
-  width: min(18rem, calc(100vw - 1.3rem));
-  max-width: calc(100vw - 1.3rem);
-  min-width: 0;
-  max-height: min(78dvh, 36rem);
-  overflow: auto;
-  padding: 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 0.85rem;
-  background: var(--surface);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
-  box-sizing: border-box;
-}
-
-.menuPanel .scanLink,
-.menuPanel .localeSelect,
-.menuPanel .themeToggle,
-.menuAction {
-  width: 100%;
-}
-
-.menuAction,
-.menuCheck {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.15rem;
-  padding: 0.35rem 0.55rem;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  border-radius: 0.7rem;
-  background: #fff;
-  color: #9a3412;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menuCheck input {
-  flex-shrink: 0;
-}
-
-.trashBtn {
-  color: #e03c24;
-}
-
-.iconBtn.mediaRefreshBtnOn {
-  color: #e59a1a;
-  background: #fff7e8;
-  border-color: rgba(229, 154, 26, 0.62);
+  display: none;
 }
 
 .iconBtn,
 .overlayClose {
   display: inline-flex;
   flex-shrink: 0;
-  min-width: 0;
   align-items: center;
   justify-content: center;
   width: 2.15rem;
@@ -347,23 +230,96 @@
     gap: 0.4rem;
   }
 
+  .desktopSearch,
+  .desktopTools,
+  .desktopFilter {
+    display: none;
+  }
+
+  .mobileTools {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
   .brandText {
     font-size: 1.05rem;
+  }
+
+  .searchOverlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: clip;
+    padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0 0.7rem;
+    background: rgba(244, 245, 243, 0.96);
+  }
+
+  .searchOverlayBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-inline: 12px;
+  }
+
+  .searchOverlayField {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .searchOverlayField .searchInput {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .menuScrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(15, 23, 42, 0.28);
+  }
+
+  .menuPanel {
+    position: absolute;
+    top: calc(3.15rem + env(safe-area-inset-top, 0px));
+    right: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+    min-width: 12.5rem;
+    padding: 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.85rem;
+    background: var(--surface);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  }
+
+  .menuPanel .scanLink,
+  .menuPanel .localeSelect,
+  .menuPanel .themeToggle {
+    width: 100%;
   }
 }
 
 @media (max-width: 420px) {
   .brandText {
     font-size: 1rem;
-  }
-
-  .mobileTools {
-    gap: 0.22rem;
-  }
-
-  .iconBtn,
-  .themeToggle {
-    width: 2rem;
-    height: 2rem;
   }
 }

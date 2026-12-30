@@ -24,12 +24,10 @@ export async function GET(request: Request) {
         filters: parseFilters(url.searchParams.get("filters")),
         photoOnly: url.searchParams.get("photo") === "1",
         photoOpen: url.searchParams.get("photo") === "open",
-        fruitLikely: url.searchParams.get("fruit") === "1",
         speciesIds: url.searchParams.get("ids")
           ? url.searchParams.get("ids")!.split(",").filter(Boolean)
           : undefined,
         traitMode: url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
-        hideExcluded: true,
       },
       page: Number(url.searchParams.get("page") ?? "1"),
       pageSize: Number(url.searchParams.get("pageSize") ?? "80"),

@@ -4,19 +4,6 @@ import { genusOutlookTitle as localizedGenusOutlookTitle } from "@/lib/book-copy
 import { parseBookLanguage } from "@/lib/book-sort";
 
 export const GENUS_OUTLOOK_PREFIX = "gattung:";
-export const BOOK_COVER_ID = "cover";
-
-export function isBookCoverId(id: string | null | undefined): boolean {
-  return id === BOOK_COVER_ID;
-}
-
-export function activeBookPages(streamIds: string[]): string[] {
-  return [BOOK_COVER_ID, ...streamIds];
-}
-
-export function bookCoverHref(language?: string | null): string {
-  return withBookLanguage("/frucht-buch", language);
-}
 
 export function genusOutlookId(genus: string): string {
   return `${GENUS_OUTLOOK_PREFIX}${genus.trim()}`;
@@ -52,7 +39,6 @@ export function withBookLanguage(
 }
 
 export function bookPageHref(id: string, language?: string | null): string {
-  if (isBookCoverId(id)) return bookCoverHref(language);
   const path = isGenusOutlookId(id)
     ? `/frucht-buch/gattung/${encodeURIComponent(genusFromOutlookId(id))}`
     : `/frucht-buch/${encodeURIComponent(id)}`;
@@ -66,7 +52,6 @@ export function leafIdFromPath(pathname: string): string | null {
     return genusOutlookId(decodeURIComponent(parts[2]));
   }
   if (parts[1] && parts.length === 2) return decodeURIComponent(parts[1]);
-  if (!parts[1]) return BOOK_COVER_ID;
   return null;
 }
 

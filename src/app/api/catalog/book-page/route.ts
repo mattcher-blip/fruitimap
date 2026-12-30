@@ -40,14 +40,9 @@ export async function GET(request: Request) {
               filters: parseFilters(url.searchParams.get("filters")) ?? {},
               photoOnly: url.searchParams.get("photo") === "1",
               photoOpen: url.searchParams.get("photo") === "open",
-              fruitLikely: url.searchParams.get("fruit") === "1",
               speciesIds: ids ? ids.split(",").filter(Boolean) : undefined,
               traitMode:
                 url.searchParams.get("traits") === "strict" ? "strict" : "resilient",
-              hideExcluded: true,
-              reviewOnly: url.searchParams.get("reviewOnly") === "1",
-              mediaRefreshOnly: url.searchParams.get("mediaRefreshOnly") === "1",
-              coreOnly: url.searchParams.get("coreOnly") === "1",
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -58,10 +53,6 @@ export async function GET(request: Request) {
               query: "",
               filters: {},
               traitMode: "resilient",
-              hideExcluded: true,
-              reviewOnly: false,
-              mediaRefreshOnly: false,
-              coreOnly: false,
             },
             sort: parseBookSort(url.searchParams.get("sort")),
             language: parseBookLanguage(url.searchParams.get("lang")),
@@ -86,13 +77,8 @@ export async function POST(request: Request) {
       filters?: Record<FilterKey, FilterValue>;
       photoOnly?: boolean;
       photoOpen?: boolean;
-      fruitLikely?: boolean;
       speciesIds?: string[];
       traitMode?: "resilient" | "strict";
-      hideExcluded?: boolean;
-      reviewOnly?: boolean;
-      mediaRefreshOnly?: boolean;
-      coreOnly?: boolean;
       sort?: string;
       language?: string;
     };
@@ -108,13 +94,8 @@ export async function POST(request: Request) {
           filters: body.filters ?? {},
           photoOnly: Boolean(body.photoOnly),
           photoOpen: Boolean(body.photoOpen),
-          fruitLikely: Boolean(body.fruitLikely),
           speciesIds: Array.isArray(body.speciesIds) ? body.speciesIds : undefined,
           traitMode: body.traitMode === "strict" ? "strict" : "resilient",
-          hideExcluded: true,
-          reviewOnly: Boolean(body.reviewOnly),
-          mediaRefreshOnly: Boolean(body.mediaRefreshOnly),
-          coreOnly: Boolean(body.coreOnly),
         },
         sort: parseBookSort(body.sort),
         language: parseBookLanguage(body.language),

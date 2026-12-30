@@ -10,30 +10,14 @@ import {
   useState,
   useTransition,
 } from "react";
+import { BookFilterButton } from "./BookFilterButton";
 import { BookThemeToggle } from "./BookThemeToggle";
 import { LanguageSwitcherGate } from "./LanguageSwitcherGate";
-import { BookSortSelect } from "@/frucht-buch/BookSortSelect";
-import {
-  BOOK_OPEN_FILTERS_KEY,
-  readBookmark,
-  readLastPage,
-  requestBookExclude,
-  requestBookFilters,
-  requestBookMediaRefresh,
-  subscribeBookMediaRefreshState,
-} from "@/frucht-buch/book-storage";
 import { VernacularSuggestField } from "./VernacularSuggestField";
 import { useCatalogSessionOptional } from "./CatalogSession";
 import { catalogViewHref } from "@/lib/catalog-view";
 import { fetchCatalogSearch } from "@/lib/catalog/client";
-import {
-  bookPageHref,
-  genusOutlookId,
-  isBookCoverId,
-  isGenusOutlookId,
-  leafIdFromPath,
-  withBookLanguage,
-} from "@/lib/book-pages";
+import { bookPageHref, genusOutlookId, isGenusOutlookId, withBookLanguage } from "@/lib/book-pages";
 import { bookSortShowsGenusOutlook, getGenusCoverage } from "@/lib/genus-coverage";
 import { useAppLocale } from "@/lib/use-app-locale";
 import type { VernacularSuggestHit } from "@/lib/catalog/types";
@@ -83,89 +67,11 @@ function FruitSignet({ className }: { className?: string }) {
   );
 }
 
-function TrashGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-      <path
-        d="M5 7h14M9.5 7V5.6A1.6 1.6 0 0 1 11.1 4h1.8A1.6 1.6 0 0 1 14.5 5.6V7M8 7l.7 12.1A1.5 1.5 0 0 0 10.2 20.5h3.6a1.5 1.5 0 0 0 1.5-1.4L16 7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function readerSpeciesId(pathname: string): string | null {
-  const id = leafIdFromPath(pathname);
-  if (!id || isBookCoverId(id) || isGenusOutlookId(id)) return null;
-  if (id === "notizblock" || id === "wunschliste") return null;
-  return id;
-}
-
 function SearchGlyph() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
       <circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <path d="M16 16.4 20.2 20.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function MediaRefreshGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-      <rect
-        x="3.2"
-        y="5.4"
-        width="13.2"
-        height="10.4"
-        rx="1.4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      />
-      <circle cx="7.1" cy="9" r="1.15" fill="currentColor" />
-      <path
-        d="M5.4 14.2 8 11.2l2.1 2.3 1.7-1.8 2.4 2.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16.1 7.2a4.4 4.4 0 0 1 4.7 3.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <path
-        d="M20.9 8.2 20.8 11l-2.6-.7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M19.8 16.6a4.4 4.4 0 0 1-4.7-3.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-      <path
-        d="M15 15.6 15.1 12.8l2.6.7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
     </svg>
   );
 }
@@ -380,188 +286,14 @@ function HeaderSearchGate(props: {
   );
 }
 
-function BookNavMenu({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const language = useAppLocale();
-  const session = useCatalogSessionOptional();
-  const bookmark = session?.bookmark ?? readBookmark();
-  const lastPage = readLastPage();
-  const onReader = Boolean(
-    pathname.startsWith("/frucht-buch/") &&
-      pathname !== "/frucht-buch/notizblock" &&
-      pathname !== "/frucht-buch/wunschliste",
-  );
-
-  function openFilters() {
-    onClose();
-    if (onReader) {
-      requestBookFilters();
-      return;
-    }
-    window.sessionStorage.setItem(BOOK_OPEN_FILTERS_KEY, "1");
-    if (pathname === "/frucht-buch") {
-      requestBookFilters();
-      return;
-    }
-    router.push(withBookLanguage("/frucht-buch", language));
-  }
-
-  function jumpSpecies(speciesId: string) {
-    onClose();
-    router.push(bookPageHref(speciesId, language));
-  }
-
-  return (
-    <div className={styles.menuScrim} onClick={onClose}>
-      <div
-        className={styles.menuPanel}
-        role="dialog"
-        aria-label="Menü"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {session ? (
-          <BookSortSelect
-            id="book-menu-sort"
-            value={session.stream.sort}
-            language={language}
-            onChange={(sort) =>
-              session.setStream((prev) => ({ ...prev, sort }))
-            }
-          />
-        ) : null}
-        <button type="button" className={styles.menuAction} onClick={openFilters}>
-          Filter
-        </button>
-        {session ? (
-          <>
-            <label className={styles.menuCheck}>
-              <input
-                type="checkbox"
-                checked={Boolean(session.stream.search.coreOnly)}
-                onChange={(event) =>
-                  session.setStream((prev) => ({
-                    ...prev,
-                    search: {
-                      ...prev.search,
-                      hideExcluded: true,
-                      coreOnly: event.target.checked,
-                    },
-                  }))
-                }
-              />
-              Nur Kern-Auswahl / ohne Platzhalter
-            </label>
-            <label className={styles.menuCheck}>
-              <input
-                type="checkbox"
-                checked={Boolean(session.stream.search.reviewOnly)}
-                onChange={(event) =>
-                  session.setStream((prev) => ({
-                    ...prev,
-                    search: {
-                      ...prev.search,
-                      reviewOnly: event.target.checked,
-                    },
-                  }))
-                }
-              />
-              Nur geprüfte Arten
-            </label>
-            <label className={styles.menuCheck}>
-              <input
-                type="checkbox"
-                checked={Boolean(session.stream.search.mediaRefreshOnly)}
-                onChange={(event) =>
-                  session.setStream((prev) => ({
-                    ...prev,
-                    search: {
-                      ...prev.search,
-                      mediaRefreshOnly: event.target.checked,
-                    },
-                  }))
-                }
-              />
-              Nur Arten mit Bild-Nacharbeit
-            </label>
-          </>
-        ) : null}
-        {lastPage ? (
-          <button
-            type="button"
-            className={styles.menuAction}
-            onClick={() => jumpSpecies(lastPage.speciesId)}
-          >
-            Zuletzt gelesen · {lastPage.scientificName}
-          </button>
-        ) : null}
-        {bookmark ? (
-          <button
-            type="button"
-            className={styles.menuAction}
-            onClick={() => jumpSpecies(bookmark.speciesId)}
-          >
-            Lesezeichen · {bookmark.scientificName}
-          </button>
-        ) : null}
-        <Link
-          href={withBookLanguage("/frucht-buch", language)}
-          className={styles.scanLink}
-          onClick={onClose}
-        >
-          Cover · Seite 1
-        </Link>
-        <Link
-          href={withBookLanguage("/frucht-buch?inhalt=1", language)}
-          className={styles.scanLink}
-          onClick={onClose}
-        >
-          Katalog
-        </Link>
-        <Link
-          href={withBookLanguage("/frucht-buch/notizblock", language)}
-          className={styles.scanLink}
-          onClick={onClose}
-        >
-          Notizblock
-        </Link>
-        <Link
-          href={withBookLanguage("/frucht-buch/wunschliste", language)}
-          className={styles.scanLink}
-          onClick={onClose}
-        >
-          Wunschliste
-        </Link>
-        <LanguageSwitcherGate />
-        <Link href="/scanner" className={styles.scanLink} onClick={onClose}>
-          Scan
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 export function AppNav() {
-  const pathname = usePathname();
-  const speciesId = readerSpeciesId(pathname);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [mediaRefreshOn, setMediaRefreshOn] = useState(false);
 
   function closeSearch() {
     setSearchOpen(false);
     scheduleHorizontalScrollReset();
   }
-
-  useEffect(() => {
-    return subscribeBookMediaRefreshState((markedId, marked) => {
-      setMediaRefreshOn(Boolean(speciesId && markedId === speciesId && marked));
-    });
-  }, [speciesId]);
-
-  useEffect(() => {
-    setMediaRefreshOn(false);
-  }, [speciesId]);
 
   useEffect(() => {
     if (!searchOpen && !menuOpen) return;
@@ -583,40 +315,19 @@ export function AppNav() {
             <FruitSignet className={styles.brandIcon} />
             <span className={styles.brandText}>Fruitimap</span>
           </Link>
+          <div className={styles.desktopSearch}>
+            <Suspense fallback={null}>
+              <HeaderSearchGate />
+            </Suspense>
+          </div>
+          <div className={styles.desktopTools}>
+            <Link href="/scanner" className={styles.scanLink}>
+              Scan
+            </Link>
+            <LanguageSwitcherGate />
+            <BookThemeToggle />
+          </div>
           <div className={styles.mobileTools}>
-            {speciesId ? (
-              <button
-                type="button"
-                className={`${styles.iconBtn} ${styles.trashBtn}`}
-                aria-label="Art ausblenden"
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (searchOpen) closeSearch();
-                  requestBookExclude(speciesId);
-                }}
-              >
-                <TrashGlyph />
-              </button>
-            ) : null}
-            {speciesId ? (
-              <button
-                type="button"
-                className={
-                  mediaRefreshOn
-                    ? `${styles.iconBtn} ${styles.mediaRefreshBtn} ${styles.mediaRefreshBtnOn}`
-                    : `${styles.iconBtn} ${styles.mediaRefreshBtn}`
-                }
-                aria-label="Bild nacharbeiten"
-                aria-pressed={mediaRefreshOn}
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (searchOpen) closeSearch();
-                  requestBookMediaRefresh(speciesId);
-                }}
-              >
-                <MediaRefreshGlyph />
-              </button>
-            ) : null}
             <button
               type="button"
               className={styles.iconBtn}
@@ -629,7 +340,9 @@ export function AppNav() {
             >
               <SearchGlyph />
             </button>
-            <BookThemeToggle />
+            <Suspense fallback={null}>
+              <BookFilterButton />
+            </Suspense>
             <button
               type="button"
               className={styles.iconBtn}
@@ -642,6 +355,11 @@ export function AppNav() {
             >
               <MenuGlyph />
             </button>
+          </div>
+          <div className={styles.desktopFilter}>
+            <Suspense fallback={null}>
+              <BookFilterButton />
+            </Suspense>
           </div>
         </div>
       </div>
@@ -667,7 +385,24 @@ export function AppNav() {
         : null}
 
       {menuOpen ? (
-        <BookNavMenu onClose={() => setMenuOpen(false)} />
+        <div className={styles.menuScrim} onClick={() => setMenuOpen(false)}>
+          <div
+            className={styles.menuPanel}
+            role="dialog"
+            aria-label="Menü"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <LanguageSwitcherGate />
+            <BookThemeToggle />
+            <Link
+              href="/scanner"
+              className={styles.scanLink}
+              onClick={() => setMenuOpen(false)}
+            >
+              Scan
+            </Link>
+          </div>
+        </div>
       ) : null}
     </header>
   );

@@ -223,8 +223,6 @@ export type SearchState = {
   photoOnly?: boolean;
   /** Nur Arten ohne freies Fruchtfoto — Nachpflege */
   photoOpen?: boolean;
-  /** Nur Arten, deren gewähltes Foto wahrscheinlich die Frucht zeigt. */
-  fruitLikely?: boolean;
   /** Einschränkung auf bestimmte Arten (Lesezeichen / Wunschliste) */
   speciesIds?: string[];
   /**
@@ -232,14 +230,6 @@ export type SearchState = {
    * strict: nur Arten mit gesetztem, passendem Tag.
    */
   traitMode?: TraitMode;
-  /** Ausgeblendete Nicht-Fruchtpflanzen (`excluded`) nicht im Strom zeigen. Default: an. */
-  hideExcluded?: boolean;
-  /** Nur Arten mit `review_status = reviewed`. */
-  reviewOnly?: boolean;
-  /** Nur Arten mit markierter Bild-Nacharbeit. */
-  mediaRefreshOnly?: boolean;
-  /** Nur buchreife Kern-Auswahl ohne Platzhalter. */
-  coreOnly?: boolean;
 };
 
 export function emptyFilterValues(): FilterValues {
@@ -247,24 +237,7 @@ export function emptyFilterValues(): FilterValues {
 }
 
 export function emptySearchState(): SearchState {
-  return {
-    query: "",
-    filters: emptyFilterValues(),
-    traitMode: "resilient",
-    hideExcluded: true,
-    reviewOnly: false,
-    mediaRefreshOnly: false,
-    coreOnly: false,
-  };
-}
-
-export function curationFromSearch(
-  search: Pick<SearchState, "hideExcluded" | "reviewOnly"> | null | undefined,
-): { hideExcluded: boolean; reviewOnly: boolean } {
-  return {
-    hideExcluded: search?.hideExcluded !== false,
-    reviewOnly: Boolean(search?.reviewOnly),
-  };
+  return { query: "", filters: emptyFilterValues(), traitMode: "resilient" };
 }
 
 export function intersectSpeciesIds(

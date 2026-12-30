@@ -5,8 +5,6 @@ import styles from "./book.module.css";
 
 type BookCoverProps = {
   speciesCount: number | null;
-  pageNumber?: number;
-  pageCount?: number | null;
   samplePending?: boolean;
   language?: string;
   onOpen: () => void;
@@ -14,10 +12,19 @@ type BookCoverProps = {
   onOpenSample: () => void;
 };
 
+function AtlasGlobe() {
+  return (
+    <div className={styles.globe} aria-hidden>
+      <span className={styles.globeGlow} />
+      <span className={styles.globeBody} />
+      <span className={styles.globeMeridian} />
+      <span className={styles.globeParallel} />
+    </div>
+  );
+}
+
 export function BookCover({
   speciesCount,
-  pageNumber = 1,
-  pageCount,
   samplePending,
   language = "de",
   onOpen,
@@ -27,45 +34,51 @@ export function BookCover({
   const copy = bookCopy(language);
   const countLabel =
     speciesCount && speciesCount > 0 ? formatBookCount(speciesCount, language) : "…";
-  const pageLabel =
-    pageCount && pageCount > 0
-      ? `${copy.page} ${formatBookCount(pageNumber, language)} / ${formatBookCount(pageCount, language)}`
-      : `${copy.page} ${formatBookCount(pageNumber, language)}`;
+  const titleLines = copy.coverTitle.split("\n");
 
   return (
     <div className={`${styles.stage} ${styles.coverStage}`}>
       <div className={styles.coverShell}>
         <article className={styles.cover} aria-label={copy.coverAria}>
-          <img
-            className={styles.coverPhoto}
-            src="/Bilder/Fruitimap-Buchcover.jpeg"
-            alt={copy.coverAria}
-            decoding="async"
-            fetchPriority="high"
-          />
+          <div className={styles.coverGrid} aria-hidden />
+          <header className={styles.coverTop}>
+            <p className={styles.coverBrand}>Fruitimap</p>
+            <p className={styles.coverMeta}>{copy.atlasMeta}</p>
+          </header>
+          <div className={styles.coverHero}>
+            <AtlasGlobe />
+            <p className={styles.kicker}>{copy.fruitLexicon}</p>
+            <h1 className={styles.title}>
+              {titleLines.map((line, index) => (
+                <span key={`${line}-${index}`}>
+                  {index > 0 ? <br /> : null}
+                  {line}
+                </span>
+              ))}
+            </h1>
+            <p className={styles.claim}>
+              {fillBookCopy(copy.coverClaim, { count: countLabel })}
+            </p>
+          </div>
+          <div className={styles.coverActions}>
+            <button type="button" className={styles.openBtn} onClick={onOpen}>
+              {copy.openBook}
+            </button>
+            <div className={styles.coverLinks}>
+              <button
+                type="button"
+                className={styles.coverLink}
+                disabled={samplePending}
+                onClick={onOpenSample}
+              >
+                {copy.abiuSample}
+              </button>
+              <button type="button" className={styles.coverLink} onClick={onSearch}>
+                {copy.search}
+              </button>
+            </div>
+          </div>
         </article>
-      </div>
-      <p className={styles.coverPageLabel}>{pageLabel}</p>
-      <p className={styles.coverClaimLine}>
-        {fillBookCopy(copy.coverClaim, { count: countLabel })}
-      </p>
-      <div className={styles.coverActionsPlain}>
-        <button type="button" className={styles.openBtn} onClick={onOpen}>
-          {copy.openBook}
-        </button>
-        <div className={styles.coverLinks}>
-          <button
-            type="button"
-            className={styles.coverLink}
-            disabled={samplePending}
-            onClick={onOpenSample}
-          >
-            {copy.abiuSample}
-          </button>
-          <button type="button" className={styles.coverLink} onClick={onSearch}>
-            {copy.search}
-          </button>
-        </div>
       </div>
     </div>
   );

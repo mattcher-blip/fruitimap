@@ -5,11 +5,11 @@ export const FLICK_MIN_DX = 24;
 export const FLICK_VELOCITY = 0.4;
 
 export function isVerticalGesture(dx: number, dy: number): boolean {
-  return Math.abs(dy) >= Math.abs(dx) && Math.abs(dy) > VERTICAL_ABORT_PX;
+  return Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > VERTICAL_ABORT_PX;
 }
 
 export function isHorizontalLock(dx: number, dy: number): boolean {
-  return Math.abs(dx) > Math.abs(dy) * 1.2 && Math.abs(dx) > VERTICAL_ABORT_PX;
+  return Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > VERTICAL_ABORT_PX;
 }
 
 export function isHorizontalSwipe(

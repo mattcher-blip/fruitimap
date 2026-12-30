@@ -229,48 +229,6 @@ export function BookCatalogBar({
         <button
           type="button"
           className={
-            search.fruitLikely ? `${styles.chip} ${styles.chipActive}` : styles.chip
-          }
-          aria-pressed={Boolean(search.fruitLikely)}
-          onClick={() =>
-            patch({
-              fruitLikely: !search.fruitLikely,
-            })
-          }
-        >
-          {copy.fruitLikely}
-        </button>
-        <button
-          type="button"
-          className={
-            search.mediaRefreshOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
-          }
-          aria-pressed={Boolean(search.mediaRefreshOnly)}
-          onClick={() =>
-            patch({
-              mediaRefreshOnly: !search.mediaRefreshOnly,
-            })
-          }
-        >
-          {copy.mediaRefreshOnly}
-        </button>
-        <button
-          type="button"
-          className={
-            search.coreOnly ? `${styles.chip} ${styles.chipActive}` : styles.chip
-          }
-          aria-pressed={Boolean(search.coreOnly)}
-          onClick={() =>
-            patch({
-              coreOnly: !search.coreOnly,
-            })
-          }
-        >
-          {copy.coreOnly}
-        </button>
-        <button
-          type="button"
-          className={
             search.traitMode !== "strict"
               ? `${styles.chip} ${styles.chipActive}`
               : styles.chip

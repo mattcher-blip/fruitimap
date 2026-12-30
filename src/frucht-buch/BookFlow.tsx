@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
-import { fetchBookMeta, fetchBookPage, fetchBookStream, fetchSteckbrief } from "@/lib/catalog/client";
+import { fetchBookMeta, fetchBookPage, fetchScopeCounts, fetchSteckbrief } from "@/lib/catalog/client";
 import { bookCopy } from "@/lib/book-copy";
-import { bookPageHref, isBookCoverId, isGenusOutlookId, withBookLanguage } from "@/lib/book-pages";
+import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import type { BookLeafMeta, GenusOutlookPayload } from "@/lib/catalog/types";
 import type { SpeciesSteckbrief } from "@/lib/species";
 import { useCatalogSession } from "@/components/CatalogSession";
-import { BOOK_OPEN_FILTERS_KEY, subscribeBookFilters } from "./book-storage";
 import { BookCover } from "./BookCover";
+import { BookFrontMatter } from "./BookFrontMatter";
 import { BookReader } from "./BookReader";
 import {
   dampedDragX,
@@ -17,8 +17,18 @@ import {
   isHorizontalSwipe,
   isVerticalGesture,
 } from "./page-swipe";
+import {
+  readLastPage,
+  type FrontPage,
+} from "./book-storage";
 import styles from "./book.module.css";
 import readerStyles from "./book-reader.module.css";
+
+function bookPageHrefFront(language: string) {
+  return withBookLanguage("/frucht-buch", language);
+}
+
+const FRONT_PAGES: FrontPage[] = ["widmung", "einleitung", "sprung"];
 
 type BookFlowProps = {
   start?: "cover" | "leaf";
@@ -43,20 +53,19 @@ export function BookFlow({
 }: BookFlowProps) {
   const router = useRouter();
   const session = useCatalogSession();
-  const [stage, setStage] = useState<"cover" | "leaf">(
+  const [stage, setStage] = useState<"cover" | FrontPage | "leaf">(
     start === "leaf" ? "leaf" : "cover",
   );
+  const [frontPage, setFrontPage] = useState<FrontPage>("widmung");
   const [leaf, setLeaf] = useState<LeafState | null>(
     initialMeta
       ? { data: initialData, outlook: initialOutlook, meta: initialMeta }
       : null,
   );
-  const [pageCount, setPageCount] = useState<number | null>(
-    initialMeta?.pageCount ?? null,
-  );
   const [speciesCount, setSpeciesCount] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastPage, setLastPage] = useState<ReturnType<typeof readLastPage>>(null);
   const startX = useRef<number | null>(null);
   const startY = useRef<number | null>(null);
   const axisLock = useRef<"x" | "y" | null>(null);
@@ -68,26 +77,12 @@ export function BookFlow({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
 
-  const refreshPageCount = useCallback(async () => {
-    try {
-      const stream = await fetchBookStream({
-        scope: session.stream.scope,
-        search: session.effectiveSearch,
-        sort: session.stream.sort,
-        language: session.stream.language,
-      });
-      setPageCount(stream.ids.length + 1);
-      setSpeciesCount(stream.ids.filter((id) => !isGenusOutlookId(id)).length);
-    } catch {
-      setPageCount(null);
-      setSpeciesCount(null);
-    }
-  }, [session.effectiveSearch, session.stream.language, session.stream.scope, session.stream.sort]);
-
   useEffect(() => {
-    if (!session.hydrated) return;
-    void refreshPageCount();
-  }, [refreshPageCount, session.hydrated]);
+    setLastPage(readLastPage());
+    fetchScopeCounts()
+      .then((counts) => setSpeciesCount(counts.fruits))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!initialMeta) return;
@@ -97,23 +92,10 @@ export function BookFlow({
       meta: initialMeta,
     });
     setStage("leaf");
-    setPageCount(initialMeta.pageCount);
   }, [initialData, initialMeta, initialOutlook]);
-
-  const goCover = useCallback(() => {
-    setStage("cover");
-    setLeaf(null);
-    const href = withBookLanguage("/frucht-buch", session.stream.language);
-    window.history.replaceState(window.history.state, "", href);
-    router.replace(href, { scroll: false });
-  }, [router, session.stream.language]);
 
   const openLeaf = useCallback(
     async (speciesId: string) => {
-      if (isBookCoverId(speciesId)) {
-        goCover();
-        return;
-      }
       setPending(true);
       setError(null);
       try {
@@ -136,7 +118,6 @@ export function BookFlow({
             nextId: meta.nextId,
           },
         });
-        setPageCount(meta.pageCount);
         setStage("leaf");
         session.setActiveSpeciesId(speciesId);
         const href = bookPageHref(speciesId, session.stream.language);
@@ -152,7 +133,7 @@ export function BookFlow({
         setPending(false);
       }
     },
-    [goCover, router, session],
+    [router, session],
   );
 
   const openPage = useCallback(
@@ -166,11 +147,6 @@ export function BookFlow({
           sort: session.stream.sort,
           language: session.stream.language,
         });
-        if (ref.kind === "cover" || isBookCoverId(ref.speciesId)) {
-          goCover();
-          setPending(false);
-          return;
-        }
         await openLeaf(ref.speciesId);
       } catch (err) {
         setError(
@@ -179,16 +155,37 @@ export function BookFlow({
         setPending(false);
       }
     },
-    [goCover, openLeaf, session],
+    [openLeaf, session],
   );
 
-  useEffect(() => {
-    return subscribeBookFilters(() => {
-      if (stage !== "cover") return;
-      window.sessionStorage.setItem(BOOK_OPEN_FILTERS_KEY, "1");
-      void openPage(2);
-    });
-  }, [openPage, stage]);
+  function goFront(next: FrontPage) {
+    setFrontPage(next);
+    setStage(next);
+    router.replace(bookPageHrefFront(session.stream.language));
+  }
+
+  function goCover() {
+    setStage("cover");
+    router.replace(bookPageHrefFront(session.stream.language));
+  }
+
+  function goNextFromFront() {
+    const index = FRONT_PAGES.indexOf(frontPage);
+    if (index < FRONT_PAGES.length - 1) {
+      goFront(FRONT_PAGES[index + 1]);
+      return;
+    }
+    void openPage(1);
+  }
+
+  function goPrevFromFront() {
+    const index = FRONT_PAGES.indexOf(frontPage);
+    if (index <= 0) {
+      goCover();
+      return;
+    }
+    goFront(FRONT_PAGES[index - 1]);
+  }
 
   function resetCoverSwipe() {
     startX.current = null;
@@ -263,7 +260,12 @@ export function BookFlow({
     setDragging(false);
     setDragX(0);
     if (!swiped) return;
-    if (dx < 0) void openPage(2);
+    if (stage === "cover") {
+      if (dx < 0) goFront("widmung");
+      return;
+    }
+    if (dx > 0) goPrevFromFront();
+    else if (dx < 0) goNextFromFront();
   }
 
   async function openLeafByName() {
@@ -272,7 +274,7 @@ export function BookFlow({
       const { fetchCatalogSearch } = await import("@/lib/catalog/client");
       const result = await fetchCatalogSearch({
         scope: "fruits",
-        search: { query: "Pouteria caimito", filters: {}, hideExcluded: true },
+        search: { query: "Pouteria caimito", filters: {} },
         page: 1,
         pageSize: 8,
         language: session.stream.language,
@@ -313,11 +315,9 @@ export function BookFlow({
         <main>
           <BookCover
             speciesCount={speciesCount}
-            pageNumber={1}
-            pageCount={pageCount}
             samplePending={pending}
             language={session.stream.language}
-            onOpen={() => void openPage(2)}
+            onOpen={() => goFront("widmung")}
             onSearch={() =>
               router.push(withBookLanguage("/frucht-buch?inhalt=1", session.stream.language))
             }
@@ -328,13 +328,42 @@ export function BookFlow({
         </main>
       )}
 
+      {stage !== "cover" && stage !== "leaf" && (
+        <main>
+          <BookFrontMatter
+            page={frontPage}
+            onPageChange={goFront}
+            bookmark={session.bookmark}
+            lastPage={lastPage}
+            speciesCount={speciesCount}
+            samplePending={pending}
+            sort={session.stream.sort}
+            language={session.stream.language}
+            scope={session.stream.scope}
+            search={session.effectiveSearch}
+            onSortChange={(sort) =>
+              session.setStream((prev) => ({ ...prev, sort }))
+            }
+            onOpenCatalog={() =>
+              router.push(withBookLanguage("/frucht-buch?inhalt=1", session.stream.language))
+            }
+            onOpenSample={() => {
+              void openLeafByName();
+            }}
+            onCloseCover={goCover}
+            onJumpToPage={(pageNumber) => void openPage(pageNumber)}
+            onJumpToSpecies={(speciesId) => void openLeaf(speciesId)}
+          />
+        </main>
+      )}
+
       {stage === "leaf" && leaf && (
         <BookReader
           initialData={leaf.data}
           initialOutlook={leaf.outlook}
           initialMeta={leaf.meta}
           initialLanguage={initialLanguage ?? session.stream.language}
-          onLeaveToCover={goCover}
+          onLeaveToFront={() => goFront("sprung")}
         />
       )}
 
@@ -343,14 +372,21 @@ export function BookFlow({
           <button
             type="button"
             className={styles.navBtn}
-            disabled
+            onClick={() => {
+              if (stage === "cover") return;
+              goPrevFromFront();
+            }}
+            disabled={stage === "cover" || pending}
           >
             {copy.back}
           </button>
           <button
             type="button"
             className={styles.navBtn}
-            onClick={() => void openPage(2)}
+            onClick={() => {
+              if (stage === "cover") goFront("widmung");
+              else goNextFromFront();
+            }}
             disabled={pending}
           >
             {copy.next}

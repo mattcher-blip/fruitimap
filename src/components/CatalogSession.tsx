@@ -15,7 +15,7 @@ import {
   DEFAULT_CATALOG_VIEW,
   type CatalogView,
 } from "@/lib/catalog-view";
-import { isBookCoverId, leafIdFromPath, isGenusOutlookId } from "@/lib/book-pages";
+import { leafIdFromPath, isGenusOutlookId } from "@/lib/book-pages";
 import { emptySearchState, intersectSpeciesIds, type SearchState } from "@/lib/filters";
 import { listWishlist } from "@/lib/wishlist";
 import {
@@ -129,9 +129,7 @@ export function CatalogSessionProvider({ children }: { children: ReactNode }) {
     const fromPath = leafIdFromPath(pathname);
     const nextId =
       fromQuery ||
-      (fromPath && !isGenusOutlookId(fromPath) && !isBookCoverId(fromPath)
-        ? fromPath
-        : null);
+      (fromPath && !isGenusOutlookId(fromPath) ? fromPath : null);
     if (nextId) setActiveSpeciesId(nextId);
   }, [pathname, searchParams, setActiveSpeciesId]);
 
@@ -156,8 +154,7 @@ export function CatalogSessionProvider({ children }: { children: ReactNode }) {
     if (stream.wishlistOnly) {
       speciesIds = intersectSpeciesIds(speciesIds, wishlistIds);
     }
-    const next = speciesIds ? { ...stream.search, speciesIds } : stream.search;
-    return { ...next, hideExcluded: true };
+    return speciesIds ? { ...stream.search, speciesIds } : stream.search;
   }, [stream, bookmark, wishlistIds]);
 
   const value = useMemo<CatalogSessionValue>(

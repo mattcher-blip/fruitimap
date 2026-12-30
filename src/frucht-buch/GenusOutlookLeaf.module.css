@@ -10,12 +10,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  width: 100%;
+  width: min(100%, 44rem);
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
   margin: 0.35rem auto 1.25rem;
-  padding: 1.2rem 1.35rem 0.7rem 1.45rem;
+  padding: 1.2rem 1.35rem calc(env(safe-area-inset-bottom, 0px) + 84px) 1.45rem;
   overflow-x: clip;
   overflow-y: visible;
   border: 1px solid var(--leaf-line);
@@ -186,7 +186,7 @@
     width: 100%;
     min-width: 0;
     margin: 0;
-    padding: 0.95rem 0.85rem 0.55rem;
+    padding: 0.95rem 0.85rem calc(env(safe-area-inset-bottom, 0px) + 84px);
     border-left: 0;
     border-right: 0;
     border-radius: 0;

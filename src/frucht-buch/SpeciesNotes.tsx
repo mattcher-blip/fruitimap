@@ -9,14 +9,12 @@ type SpeciesNotesProps = {
   speciesId: string;
   scientificName: string;
   language?: string;
-  embedded?: boolean;
 };
 
 export function SpeciesNotes({
   speciesId,
   scientificName,
   language = "de",
-  embedded = false,
 }: SpeciesNotesProps) {
   const copy = bookCopy(language);
   const [notes, setNotes] = useState<UserNote[]>([]);
@@ -52,8 +50,8 @@ export function SpeciesNotes({
   }
 
   return (
-    <section className={embedded ? styles.notesEmbedded : styles.notesBlock} aria-label={copy.notes}>
-      {embedded ? null : <h2 className={styles.proseTitle}>{copy.notes}</h2>}
+    <section className={styles.notesBlock} aria-label={copy.notes}>
+      <h2 className={styles.proseTitle}>{copy.notes}</h2>
       {notes.length > 0 && (
         <ul className={styles.noteList}>
           {notes.map((note) => (

@@ -73,13 +73,8 @@ export async function fetchCatalogSearch(params: {
       filters: params.search.filters,
       photoOnly: Boolean(params.search.photoOnly),
       photoOpen: Boolean(params.search.photoOpen),
-      fruitLikely: Boolean(params.search.fruitLikely),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
-      hideExcluded: true,
-      reviewOnly: Boolean(params.search.reviewOnly),
-      mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
-      coreOnly: Boolean(params.search.coreOnly),
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 24,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
@@ -170,13 +165,8 @@ export async function fetchBookMeta(params: {
       filters: params.search.filters,
       photoOnly: Boolean(params.search.photoOnly),
       photoOpen: Boolean(params.search.photoOpen),
-      fruitLikely: Boolean(params.search.fruitLikely),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
-      hideExcluded: true,
-      reviewOnly: Boolean(params.search.reviewOnly),
-      mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
-      coreOnly: Boolean(params.search.coreOnly),
       sort: params.sort ?? DEFAULT_BOOK_SORT,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
@@ -198,13 +188,8 @@ export async function fetchBookStream(params: {
       filters: params.search.filters,
       photoOnly: Boolean(params.search.photoOnly),
       photoOpen: Boolean(params.search.photoOpen),
-      fruitLikely: Boolean(params.search.fruitLikely),
       speciesIds: params.search.speciesIds,
       traitMode: params.search.traitMode ?? "resilient",
-      hideExcluded: true,
-      reviewOnly: Boolean(params.search.reviewOnly),
-      mediaRefreshOnly: Boolean(params.search.mediaRefreshOnly),
-      coreOnly: Boolean(params.search.coreOnly),
       sort: params.sort ?? DEFAULT_BOOK_SORT,
       language: params.language ?? DEFAULT_BOOK_LANGUAGE,
     }),
@@ -232,13 +217,8 @@ export async function fetchBookPage(
         filters: stream.search.filters,
         photoOnly: Boolean(stream.search.photoOnly),
         photoOpen: Boolean(stream.search.photoOpen),
-        fruitLikely: Boolean(stream.search.fruitLikely),
         speciesIds: stream.search.speciesIds,
         traitMode: stream.search.traitMode ?? "resilient",
-        hideExcluded: true,
-        reviewOnly: Boolean(stream.search.reviewOnly),
-        mediaRefreshOnly: Boolean(stream.search.mediaRefreshOnly),
-        coreOnly: Boolean(stream.search.coreOnly),
         sort: stream.sort ?? DEFAULT_BOOK_SORT,
         language: stream.language ?? DEFAULT_BOOK_LANGUAGE,
       }),
@@ -249,32 +229,4 @@ export async function fetchBookPage(
     scope: fruitLeaf ? "fruits" : "all",
   });
   return getJson(`/api/catalog/book-page?${qs.toString()}`);
-}
-
-export async function fetchSetSpeciesMediaRefresh(
-  speciesId: string,
-  needsMediaRefresh: boolean,
-): Promise<{ speciesId: string; needsMediaRefresh: boolean }> {
-  return getJson(
-    `/api/catalog/species/${encodeURIComponent(speciesId)}/media-refresh`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ needsMediaRefresh }),
-    },
-  );
-}
-
-export async function fetchSetSpeciesExcluded(
-  speciesId: string,
-  excluded = true,
-): Promise<{ speciesId: string; excluded: boolean }> {
-  if (!excluded) {
-    throw new Error("Nur Ausblenden ist erlaubt");
-  }
-  return getJson(`/api/catalog/species/${encodeURIComponent(speciesId)}/exclude`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ excluded: true }),
-  });
 }

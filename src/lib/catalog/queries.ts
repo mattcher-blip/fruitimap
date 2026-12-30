@@ -20,7 +20,6 @@ import {
 } from "@/lib/species";
 import {
   fruitMediaDisplayUrl,
-  isLikelyFruitPhoto,
   isUsableImageUrl,
   PHOTO_MEDIA_TYPES,
   pickFruitPlate,
@@ -49,8 +48,6 @@ import {
 } from "@/lib/vernacular-search";
 import { getSupabaseEnvDiagnostics } from "@/lib/supabase/env";
 import {
-  BOOK_COVER_ID,
-  activeBookPages,
   genusFromOutlookId,
   genusOutlookTitle,
   isGenusOutlookId,
@@ -140,8 +137,6 @@ type ProfileJoinRow = {
   self_fertile?: boolean | null;
   data_tier?: number | null;
   review_status?: string | null;
-  needs_media_refresh?: boolean | null;
-  excluded?: boolean | null;
   fresh_rating?: number | null;
   processed_rating?: number | null;
   species: {
@@ -212,8 +207,6 @@ const PROFILE_SELECT = `
   self_fertile,
   data_tier,
   review_status,
-  needs_media_refresh,
-  excluded,
   species!inner (
     id,
     scientific_name,
@@ -268,8 +261,6 @@ let tierColumnsAvailable: boolean | null = null;
 let mediaEmbedAvailable: boolean | null = null;
 let enrichmentColumnsAvailable: boolean | null = null;
 let cultureColumnsAvailable: boolean | null = null;
-let excludedColumnAvailable: boolean | null = null;
-let mediaRefreshColumnAvailable: boolean | null = null;
 
 const CULTURE_SELECT_LINES = `  pairings_notes,
   pollination_notes,
@@ -302,16 +293,6 @@ function applyDemoFilters(
   const f = search.filters;
 
   return items.filter((item) => {
-    if (item.profile.excluded) return false;
-    if (search.reviewOnly && item.profile.review_status !== "reviewed") return false;
-    if (search.mediaRefreshOnly && !item.profile.needs_media_refresh) return false;
-    if (search.coreOnly) {
-      const plate = plateFields(item.media);
-      const flavor = item.profile.flavor_notes?.trim() ?? "";
-      if (!plate.hasPhoto || !flavor || PLACEHOLDER_FLAVOR.test(flavor)) {
-        return false;
-      }
-    }
     if (search.speciesIds) {
       if (!search.speciesIds.includes(item.species.id)) return false;
     }
@@ -565,137 +546,6 @@ function applyScopeFilter<T extends { overlaps: (col: string, val: string[]) => 
     return query.overlaps("used_parts", [...FRUIT_USED_PARTS]);
   }
   return query;
-}
-
-async function probeExcludedColumn(sb: SupabaseClient): Promise<boolean> {
-  if (excludedColumnAvailable === true) return true;
-  const probe = await sb.from("species_profiles").select("excluded").limit(1);
-  excludedColumnAvailable = !probe.error;
-  return excludedColumnAvailable;
-}
-
-async function visibleRelatedSpecies(
-  sb: SupabaseClient,
-  related: { id: string; scientific_name: string }[],
-): Promise<{ id: string; scientific_name: string }[]> {
-  if (related.length === 0) return related;
-  const available = await probeExcludedColumn(sb);
-  if (!available) return related;
-  const { data, error } = await sb
-    .from("species_profiles")
-    .select("species_id")
-    .in(
-      "species_id",
-      related.map((item) => item.id),
-    )
-    .eq("excluded", false);
-  if (error) return related;
-  const visible = new Set((data ?? []).map((row) => row.species_id as string));
-  return related.filter((item) => visible.has(item.id));
-}
-
-export async function setSpeciesExcluded(
-  speciesId: string,
-  excluded: boolean,
-  client?: SupabaseClient | null,
-): Promise<void> {
-  const sb = client ?? getSupabaseServerClient();
-  if (!sb) {
-    throw new Error("Ausblenden braucht die Live-Datenbank");
-  }
-  if (!excluded) {
-    throw new Error("Nur Ausblenden ist erlaubt");
-  }
-  const available = await probeExcludedColumn(sb);
-  if (!available) {
-    throw new Error("Ausblenden ist noch nicht verfügbar");
-  }
-  const { data, error } = await sb
-    .from("species_profiles")
-    .update({ excluded: true })
-    .eq("species_id", speciesId)
-    .select("species_id")
-    .maybeSingle();
-  if (error) {
-    throw new Error(error.message);
-  }
-  if (!data) {
-    throw new Error("Art nicht gefunden");
-  }
-  bookStreamCache.clear();
-}
-
-async function probeMediaRefreshColumn(sb: SupabaseClient): Promise<boolean> {
-  if (mediaRefreshColumnAvailable === true) return true;
-  const probe = await sb.from("species_profiles").select("needs_media_refresh").limit(1);
-  mediaRefreshColumnAvailable = !probe.error;
-  return mediaRefreshColumnAvailable;
-}
-
-export async function setSpeciesNeedsMediaRefresh(
-  speciesId: string,
-  needsMediaRefresh: boolean,
-  client?: SupabaseClient | null,
-): Promise<void> {
-  const sb = client ?? getSupabaseServerClient();
-  if (!sb) {
-    throw new Error("Bild-Nacharbeit braucht die Live-Datenbank");
-  }
-  const available = await probeMediaRefreshColumn(sb);
-  if (!available) {
-    throw new Error("Bild-Nacharbeit ist noch nicht verfügbar");
-  }
-  const { data, error } = await sb
-    .from("species_profiles")
-    .update({ needs_media_refresh: needsMediaRefresh })
-    .eq("species_id", speciesId)
-    .select("species_id")
-    .maybeSingle();
-  if (error) {
-    throw new Error(error.message);
-  }
-  if (!data) {
-    throw new Error("Art nicht gefunden");
-  }
-  bookStreamCache.clear();
-}
-
-const PLACEHOLDER_FLAVOR =
-  /wenig bekannt|keine spezifischen|nicht dokumentiert|unklar|kaum beschrieben|wenig erforscht/i;
-
-const PLACEHOLDER_FLAVOR_PATTERNS = [
-  "%wenig bekannt%",
-  "%keine spezifischen%",
-  "%nicht dokumentiert%",
-  "%unklar%",
-  "%kaum beschrieben%",
-  "%wenig erforscht%",
-];
-
-function applyCurationFilter(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  query: any,
-  search: SearchState,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): any {
-  let next = query;
-  if (excludedColumnAvailable) {
-    next = next.eq("excluded", false);
-  }
-  if (search.reviewOnly && tierColumnsAvailable !== false) {
-    next = next.eq("review_status", "reviewed");
-  }
-  if (search.mediaRefreshOnly && mediaRefreshColumnAvailable) {
-    next = next.eq("needs_media_refresh", true);
-  }
-  if (search.coreOnly && enrichmentColumnsAvailable !== false) {
-    next = next.not("flavor_notes", "is", null);
-    next = next.neq("flavor_notes", "");
-    for (const pattern of PLACEHOLDER_FLAVOR_PATTERNS) {
-      next = next.not("flavor_notes", "ilike", pattern);
-    }
-  }
-  return next;
 }
 
 function applyBookOrder(
@@ -1159,18 +1009,11 @@ function profileSelect(photoJoin: boolean): string {
         ? PROFILE_SELECT_CORE_BASE
         : PROFILE_SELECT_CORE,
   );
-  let selected =
-    mediaRefreshColumnAvailable === false
-      ? base.replace("  needs_media_refresh,\n", "")
-      : base;
-  if (excludedColumnAvailable === false) {
-    selected = selected.replace("  excluded,\n", "");
-  }
-  if (!photoJoin) return selected;
+  if (!photoJoin) return base;
   if (withMedia) {
-    return selected.replace("    species_media (", "    species_media!inner (");
+    return base.replace("    species_media (", "    species_media!inner (");
   }
-  return selected.replace(
+  return base.replace(
     "species!inner (",
     `species!inner (
     species_media!inner (
@@ -1435,11 +1278,9 @@ async function scopedSpeciesIds(
   sb: SupabaseClient,
   scope: FoodScope,
 ): Promise<string[]> {
-  await probeExcludedColumn(sb);
   const rows = await fetchAllRows<{ species_id: string }>((from, to) => {
     let query = sb.from("species_profiles").select("species_id");
     query = applyScopeFilter(query, scope);
-    if (excludedColumnAvailable) query = query.eq("excluded", false);
     return query.order("species_id").range(from, to);
   });
   return rows.map((row) => row.species_id);
@@ -1453,101 +1294,6 @@ async function speciesIdsWithoutPhoto(
   const photos = await allPhotoSpeciesIds(sb);
   const pool = constrainedIds ?? (await scopedSpeciesIds(sb, scope));
   return pool.filter((id) => !photos.has(id));
-}
-
-const FRUIT_LIKELY_CACHE_MS = 60_000;
-let fruitLikelyCache: { at: number; ids: Set<string> } | null = null;
-
-async function attachMediaAudit(
-  sb: SupabaseClient,
-  media: SpeciesMedia[],
-): Promise<SpeciesMedia[]> {
-  if (media.length === 0) return media;
-  const ids = media.map((item) => item.id);
-  const byId = new Map<
-    string,
-    { category: string | null; fruit_score: number | null }
-  >();
-  for (let i = 0; i < ids.length; i += ID_IN_CHUNK) {
-    const chunk = ids.slice(i, i + ID_IN_CHUNK);
-    const { data, error } = await sb
-      .from("species_media_audit")
-      .select("media_id, category, fruit_score")
-      .in("media_id", chunk);
-    if (error) return media;
-    for (const row of data ?? []) {
-      if (!row.media_id) continue;
-      byId.set(row.media_id as string, {
-        category: (row.category as string | null) ?? null,
-        fruit_score:
-          typeof row.fruit_score === "number" ? row.fruit_score : null,
-      });
-    }
-  }
-  return media.map((item) => {
-    const audit = byId.get(item.id);
-    return audit
-      ? { ...item, audit_category: audit.category, fruit_score: audit.fruit_score }
-      : item;
-  });
-}
-
-async function allLikelyFruitSpeciesIds(sb: SupabaseClient): Promise<Set<string>> {
-  if (fruitLikelyCache && Date.now() - fruitLikelyCache.at < FRUIT_LIKELY_CACHE_MS) {
-    return fruitLikelyCache.ids;
-  }
-  const rows = await fetchAllRows<{
-    id: string;
-    species_id: string;
-    media_type: string | null;
-    url: string | null;
-    caption: string | null;
-    alt_text?: string | null;
-    is_primary: boolean | null;
-    is_cover?: boolean | null;
-  }>((from, to) =>
-    sb
-      .from("species_media")
-      .select("id, species_id, media_type, url, caption, alt_text, is_primary, is_cover")
-      .in("media_type", [...PHOTO_MEDIA_TYPES])
-      .order("species_id")
-      .range(from, to),
-  );
-  const media = await attachMediaAudit(
-    sb,
-    rows.map((row) => ({
-      id: row.id,
-      species_id: row.species_id,
-      media_type: row.media_type ?? "image",
-      url: row.url ?? "",
-      caption: row.caption,
-      alt_text: row.alt_text ?? null,
-      is_primary: Boolean(row.is_primary),
-      is_cover: Boolean(row.is_cover),
-    })),
-  );
-  const bySpecies = new Map<string, SpeciesMedia[]>();
-  for (const item of media) {
-    const list = bySpecies.get(item.species_id) ?? [];
-    list.push(item);
-    bySpecies.set(item.species_id, list);
-  }
-  const ids = new Set<string>();
-  for (const [speciesId, items] of bySpecies) {
-    if (isLikelyFruitPhoto(pickFruitPlate(items))) ids.add(speciesId);
-  }
-  fruitLikelyCache = { at: Date.now(), ids };
-  return ids;
-}
-
-async function speciesIdsWithLikelyFruitPhoto(
-  sb: SupabaseClient,
-  scope: FoodScope,
-  constrainedIds?: string[],
-): Promise<string[]> {
-  const likely = await allLikelyFruitSpeciesIds(sb);
-  const pool = constrainedIds ?? (await scopedSpeciesIds(sb, scope));
-  return pool.filter((id) => likely.has(id));
 }
 
 async function speciesIdsWithPhotoInScope(
@@ -1568,7 +1314,6 @@ async function countScoped(
 ): Promise<number> {
   let query = sb.from("species_profiles").select("species_id", { count: "exact", head: true });
   query = applyScopeFilter(query, scope);
-  if (excludedColumnAvailable) query = query.eq("excluded", false);
   if (refine) query = refine(query);
   const { count, error } = await query;
   if (error) throw new Error(error.message);
@@ -1588,9 +1333,7 @@ export async function getTraitCoverage(
     return cached.value;
   }
   if (!sb) {
-    const scoped = listSteckbriefe().filter(
-      (i) => matchesDemoScope(i, scope) && !i.profile.excluded,
-    );
+    const scoped = listSteckbriefe().filter((i) => matchesDemoScope(i, scope));
     return {
       total: scoped.length,
       withColor: scoped.filter((i) => i.profile.colors.length > 0).length,
@@ -1607,7 +1350,6 @@ export async function getTraitCoverage(
     };
   }
 
-  await probeExcludedColumn(sb);
   const [total, withColor, withTaste, withUsda, withShelfLife] = await Promise.all([
     countScoped(sb, scope),
     countScoped(sb, scope, (q) => q.neq("colors", "{}")),
@@ -1808,17 +1550,13 @@ export async function getScopeCounts(
   }
 
   const resolved = getServerEnvResolution();
-  const hideExcluded = await probeExcludedColumn(sb);
-  let allQuery = sb.from("species_profiles").select("species_id", { count: "exact", head: true });
-  let fruitQuery = sb
-    .from("species_profiles")
-    .select("species_id", { count: "exact", head: true })
-    .overlaps("used_parts", [...FRUIT_USED_PARTS]);
-  if (hideExcluded) {
-    allQuery = allQuery.eq("excluded", false);
-    fruitQuery = fruitQuery.eq("excluded", false);
-  }
-  const [allRes, fruitRes] = await Promise.all([allQuery, fruitQuery]);
+  const [allRes, fruitRes] = await Promise.all([
+    sb.from("species_profiles").select("species_id", { count: "exact", head: true }),
+    sb
+      .from("species_profiles")
+      .select("species_id", { count: "exact", head: true })
+      .overlaps("used_parts", [...FRUIT_USED_PARTS]),
+  ]);
 
   if (allRes.error || fruitRes.error) {
     const message = [allRes.error?.message, fruitRes.error?.message]
@@ -1943,18 +1681,6 @@ export async function searchCatalog(
   }
   if (params.search.photoOpen) {
     constrainedIds = await speciesIdsWithoutPhoto(sb, params.scope, constrainedIds);
-  } else if (params.search.fruitLikely) {
-    constrainedIds = await speciesIdsWithLikelyFruitPhoto(
-      sb,
-      params.scope,
-      constrainedIds,
-    );
-  } else if (params.search.coreOnly) {
-    constrainedIds = await speciesIdsWithPhotoInScope(
-      sb,
-      params.scope,
-      constrainedIds,
-    );
   }
   if (constrainedIds && constrainedIds.length === 0) {
     return {
@@ -1973,12 +1699,6 @@ export async function searchCatalog(
   if (tierColumnsAvailable === null) {
     const probe = await sb.from("species_profiles").select("data_tier").limit(1);
     tierColumnsAvailable = !probe.error;
-  }
-  await probeExcludedColumn(sb);
-  await probeMediaRefreshColumn(sb);
-  if (params.search.coreOnly && enrichmentColumnsAvailable === null) {
-    const probe = await sb.from("species_profiles").select("flavor_notes").limit(1);
-    enrichmentColumnsAvailable = !probe.error;
   }
   if (mediaEmbedAvailable === null) {
     const probe = await sb
@@ -2005,7 +1725,6 @@ export async function searchCatalog(
       : sb.from("species_profiles").select(opts?.select ?? select, { count: "exact" });
     query = applyScopeFilter(query, params.scope);
     query = applyPhotoFilter(query, strictPhoto);
-    query = applyCurationFilter(query, params.search);
     if (
       countryDistributionFallback &&
       typeof params.search.filters.countries === "string" &&
@@ -2451,10 +2170,6 @@ const bookStreamCache = new Map<
   }
 >();
 
-export function clearBookStreamCache() {
-  bookStreamCache.clear();
-}
-
 function bookStreamCacheKey(params: CatalogSearchParams): string {
   return JSON.stringify({
     scope: params.scope,
@@ -2495,16 +2210,9 @@ async function openCatalogQuery(
   }
   if (params.search.photoOpen) {
     constrainedIds = await speciesIdsWithoutPhoto(sb, params.scope, constrainedIds);
-  } else if (params.search.fruitLikely) {
-    constrainedIds = await speciesIdsWithLikelyFruitPhoto(
-      sb,
-      params.scope,
-      constrainedIds,
-    );
   } else if (
-    params.search.coreOnly ||
-    (params.search.photoOnly &&
-      traitModeOf(params.search.traitMode) === "strict")
+    params.search.photoOnly &&
+    traitModeOf(params.search.traitMode) === "strict"
   ) {
     constrainedIds = await speciesIdsWithPhotoInScope(
       sb,
@@ -2552,12 +2260,6 @@ async function openCatalogQuery(
     const probe = await sb.from("species_profiles").select("data_tier").limit(1);
     tierColumnsAvailable = !probe.error;
   }
-  await probeExcludedColumn(sb);
-  await probeMediaRefreshColumn(sb);
-  if (params.search.coreOnly && enrichmentColumnsAvailable === null) {
-    const probe = await sb.from("species_profiles").select("flavor_notes").limit(1);
-    enrichmentColumnsAvailable = !probe.error;
-  }
   const strictPhoto =
     Boolean(params.search.photoOnly) &&
     !params.search.photoOpen &&
@@ -2573,7 +2275,6 @@ async function openCatalogQuery(
       : sb.from("species_profiles").select(select);
     query = applyScopeFilter(query, params.scope);
     query = applyPhotoFilter(query, strictPhoto);
-    query = applyCurationFilter(query, params.search);
     if (
       countryDistributionFallback &&
       typeof params.search.filters.countries === "string" &&
@@ -2617,7 +2318,7 @@ async function plateForSpecies(
   const full = await sb
     .from("species_media")
     .select(
-      "id, species_id, media_type, url, caption, alt_text, is_primary, is_cover, license, attribution, needs_review",
+      "id, species_id, media_type, url, caption, is_primary, is_cover, license, attribution, needs_review",
     )
     .eq("species_id", speciesId);
   const rows = !full.error
@@ -2628,42 +2329,19 @@ async function plateForSpecies(
           .select("id, species_id, media_type, url, caption, is_primary, license, attribution")
           .eq("species_id", speciesId)
       ).data;
-  const media: SpeciesMedia[] = await attachMediaAudit(
-    sb,
-    (rows ?? []).map((item) => ({
-      id: item.id as string,
-      species_id: speciesId,
-      media_type: (item.media_type as string) ?? "image",
-      url: (item.url as string) ?? "",
-      caption: (item.caption as string | null) ?? null,
-      alt_text: (item as { alt_text?: string | null }).alt_text ?? null,
-      is_primary: Boolean(item.is_primary),
-      is_cover: Boolean((item as { is_cover?: boolean | null }).is_cover),
-      license: (item.license as string | null) ?? null,
-      attribution: (item.attribution as string | null) ?? null,
-      needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
-    })),
-  );
+  const media: SpeciesMedia[] = (rows ?? []).map((item) => ({
+    id: item.id as string,
+    species_id: speciesId,
+    media_type: (item.media_type as string) ?? "image",
+    url: (item.url as string) ?? "",
+    caption: (item.caption as string | null) ?? null,
+    is_primary: Boolean(item.is_primary),
+    is_cover: Boolean((item as { is_cover?: boolean | null }).is_cover),
+    license: (item.license as string | null) ?? null,
+    attribution: (item.attribution as string | null) ?? null,
+    needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
+  }));
   return plateFields(media);
-}
-
-function bookPageCount(streamLength: number): number {
-  return Math.max(streamLength + 1, 1);
-}
-
-function bookCoverPageRef(pageCount: number): BookPageRef {
-  return {
-    speciesId: BOOK_COVER_ID,
-    scientificName: "Fruitimap",
-    pageNumber: 1,
-    pageCount,
-    hasPhoto: true,
-    photoUrl: "/Bilder/Fruitimap-Buchcover.jpeg",
-    photoFullUrl: "/Bilder/Fruitimap-Buchcover.jpeg",
-    photoLicense: null,
-    photoAttribution: null,
-    kind: "cover",
-  };
 }
 
 function bookPageFromPlate(
@@ -2822,21 +2500,20 @@ export function bookMetaFromStream(
   ids: string[],
   speciesId: string,
 ): BookLeafMeta {
-  const pages = activeBookPages(ids);
-  const index = pages.indexOf(speciesId);
+  const index = ids.indexOf(speciesId);
   if (index < 0) {
     return {
       pageNumber: 0,
-      pageCount: pages.length,
-      prevId: BOOK_COVER_ID,
+      pageCount: ids.length,
+      prevId: null,
       nextId: ids[0] ?? null,
     };
   }
   return {
     pageNumber: index + 1,
-    pageCount: Math.max(pages.length, 1),
-    prevId: index > 0 ? pages[index - 1] : null,
-    nextId: index < pages.length - 1 ? pages[index + 1] : null,
+    pageCount: Math.max(ids.length, 1),
+    prevId: index > 0 ? ids[index - 1] : null,
+    nextId: index < ids.length - 1 ? ids[index + 1] : null,
   };
 }
 
@@ -2867,8 +2544,6 @@ export async function getSteckbriefLive(
     const probe = await sb.from("species_profiles").select("pairings_notes").limit(1);
     cultureColumnsAvailable = !probe.error;
   }
-  await probeMediaRefreshColumn(sb);
-  await probeExcludedColumn(sb);
   const { data: profileRow, error } = await sb
     .from("species_profiles")
     .select(profileSelect(false))
@@ -2886,14 +2561,6 @@ export async function getSteckbriefLive(
     }
     if (mediaEmbedAvailable !== false && isMissingMediaEmbed(error.message)) {
       mediaEmbedAvailable = false;
-      return getSteckbriefLive(speciesId, sb, language);
-    }
-    if (mediaRefreshColumnAvailable !== false && /needs_media_refresh/i.test(error.message)) {
-      mediaRefreshColumnAvailable = false;
-      return getSteckbriefLive(speciesId, sb, language);
-    }
-    if (excludedColumnAvailable !== false && /\bexcluded\b/i.test(error.message)) {
-      excludedColumnAvailable = false;
       return getSteckbriefLive(speciesId, sb, language);
     }
     throw new Error(`Steckbrief-Laden fehlgeschlagen: ${error.message}`);
@@ -2931,7 +2598,7 @@ export async function getSteckbriefLive(
     sb
       .from("species_media")
       .select(
-        "id, species_id, media_type, url, caption, alt_text, is_primary, is_cover, sort_order, source, source_name, external_id, license, attribution, taxon_id, needs_review",
+        "id, species_id, media_type, url, caption, is_primary, is_cover, sort_order, source, source_name, external_id, license, attribution, taxon_id, needs_review",
       )
       .eq("species_id", speciesId)
       .order("sort_order", { ascending: true })
@@ -2940,7 +2607,7 @@ export async function getSteckbriefLive(
         const credited = await sb
           .from("species_media")
           .select(
-            "id, species_id, media_type, url, caption, alt_text, is_primary, is_cover, sort_order, source_name, license, attribution, needs_review",
+            "id, species_id, media_type, url, caption, is_primary, is_cover, sort_order, source_name, license, attribution, needs_review",
           )
           .eq("species_id", speciesId)
           .order("sort_order", { ascending: true });
@@ -3025,45 +2692,6 @@ export async function getSteckbriefLive(
     };
   });
 
-  const media = await attachMediaAudit(
-    sb,
-    (mediaRes.data ?? []).map((raw) => {
-      const m = raw as {
-        id: string;
-        species_id: string;
-        media_type: string;
-        url: string;
-        caption: string | null;
-        is_primary: boolean;
-        is_cover?: boolean | null;
-        source?: string | null;
-        source_name?: string | null;
-        external_id?: string | null;
-        license?: string | null;
-        attribution?: string | null;
-        taxon_id?: string | null;
-        needs_review?: boolean | null;
-      };
-      return {
-        id: m.id,
-        species_id: m.species_id,
-        media_type: m.media_type ?? "image",
-        url: m.url ?? "",
-        caption: m.caption ?? null,
-        alt_text: (m as { alt_text?: string | null }).alt_text ?? null,
-        is_primary: Boolean(m.is_primary),
-        is_cover: Boolean(m.is_cover),
-        source: m.source ?? null,
-        source_name: m.source_name ?? null,
-        external_id: m.external_id ?? null,
-        license: m.license ?? null,
-        attribution: m.attribution ?? null,
-        taxon_id: m.taxon_id ?? null,
-        needs_review: m.needs_review ?? undefined,
-      };
-    }),
-  );
-
   const data: SpeciesSteckbrief = {
     species: {
       id: sp.id,
@@ -3136,8 +2764,6 @@ export async function getSteckbriefLive(
       pollination_notes: row.pollination_notes ?? enrichment?.pollination_notes ?? null,
       care_notes: row.care_notes ?? enrichment?.care_notes ?? null,
       data_tier: resolveDataTier(sp.scientific_name, row.data_tier),
-      needs_media_refresh: Boolean(row.needs_media_refresh),
-      excluded: Boolean(row.excluded),
       review_status: resolveReviewStatus(
         {
           colors: row.colors ?? [],
@@ -3150,14 +2776,44 @@ export async function getSteckbriefLive(
       ),
     },
     regions,
-    media,
-    related: await visibleRelatedSpecies(
-      sb,
-      (relatedRes.data ?? []).map((r) => ({
-        id: r.id,
-        scientific_name: r.scientific_name,
-      })),
-    ),
+    media: (mediaRes.data ?? []).map((raw) => {
+      const m = raw as {
+        id: string;
+        species_id: string;
+        media_type: string;
+        url: string;
+        caption: string | null;
+        is_primary: boolean;
+        is_cover?: boolean | null;
+        source?: string | null;
+        source_name?: string | null;
+        external_id?: string | null;
+        license?: string | null;
+        attribution?: string | null;
+        taxon_id?: string | null;
+        needs_review?: boolean | null;
+      };
+      return {
+        id: m.id,
+        species_id: m.species_id,
+        media_type: m.media_type ?? "image",
+        url: m.url ?? "",
+        caption: m.caption ?? null,
+        is_primary: Boolean(m.is_primary),
+        is_cover: Boolean(m.is_cover),
+        source: m.source ?? null,
+        source_name: m.source_name ?? null,
+        external_id: m.external_id ?? null,
+        license: m.license ?? null,
+        attribution: m.attribution ?? null,
+        taxon_id: m.taxon_id ?? null,
+        needs_review: m.needs_review ?? undefined,
+      };
+    }),
+    related: (relatedRes.data ?? []).map((r) => ({
+      id: r.id,
+      scientific_name: r.scientific_name,
+    })),
   };
 
   if (language !== "de") {
@@ -3195,7 +2851,7 @@ function streamParamsFromLeaf(
     ...fallback,
     ...stream,
     scope: stream.scope ?? fallback.scope,
-    search: { ...(stream.search ?? fallback.search), hideExcluded: true },
+    search: stream.search ?? fallback.search,
     language: stream.language ?? stream.locale ?? fallback.language,
     locale: stream.locale ?? stream.language ?? fallback.locale,
   };
@@ -3287,7 +2943,7 @@ export async function getBookLeafMeta(
     client,
   );
   return {
-    pageNumber: result.pageNumber,
+    pageNumber: result.pageNumber || 1,
     pageCount: Math.max(result.pageCount, 1),
     prevId: result.prevId,
     nextId: result.nextId,
@@ -3318,12 +2974,10 @@ export async function getBookPageByNumber(
       language,
     );
     const stream = demoExpandedStream(filtered, sort);
-    const pageCount = bookPageCount(stream.ids.length);
-    if (page === 1) return bookCoverPageRef(pageCount);
-    const leafId = stream.ids[page - 2];
+    const leafId = stream.ids[page - 1];
     if (!leafId) return null;
     if (isGenusOutlookId(leafId)) {
-      return bookPageFromOutlook(leafId, page, pageCount, language);
+      return bookPageFromOutlook(leafId, page, stream.ids.length, language);
     }
     const item = stream.byId.get(leafId);
     if (!item) return null;
@@ -3331,21 +2985,19 @@ export async function getBookPageByNumber(
       item.species.id,
       item.species.scientific_name,
       page,
-      pageCount,
+      stream.ids.length,
       plateFields(item.media),
     );
   }
 
   const listed = await listBookStreamIds(params, sb);
-  const pageCount = bookPageCount(listed.ids.length);
-  if (page === 1) return bookCoverPageRef(pageCount);
-  const speciesId = listed.ids[page - 2];
+  const speciesId = listed.ids[page - 1];
   if (!speciesId) return null;
   if (isGenusOutlookId(speciesId)) {
     return bookPageFromOutlook(
       speciesId,
       page,
-      pageCount,
+      Math.max(listed.total, 1),
       bookLanguageOf(params),
     );
   }
@@ -3364,7 +3016,7 @@ export async function getBookPageByNumber(
     speciesId,
     scientificName,
     page,
-    pageCount,
+    Math.max(listed.total, 1),
     plate,
   );
 }
@@ -3394,7 +3046,7 @@ export async function searchSpots(
     client,
   );
 
-  let speciesIds = params.speciesId
+  const speciesIds = params.speciesId
     ? [params.speciesId]
     : catalog.items.map((i) => i.id);
 
@@ -3405,28 +3057,11 @@ export async function searchSpots(
   const byId = new Map(catalog.items.map((i) => [i.id, i]));
   const sb = client ?? getSupabaseServerClient();
 
-  if (sb) {
-    const available = await probeExcludedColumn(sb);
-    if (available) {
-      const { data } = await sb
-        .from("species_profiles")
-        .select("species_id")
-        .in("species_id", speciesIds)
-        .eq("excluded", false);
-      const visible = new Set((data ?? []).map((row) => row.species_id as string));
-      speciesIds = speciesIds.filter((id) => visible.has(id));
-    }
-    if (speciesIds.length === 0) {
-      return { spots: [], total: 0, scope: params.scope, source: catalog.source };
-    }
-  }
-
   if (!sb) {
     const demoSpots: CatalogSpot[] = [];
     for (const id of speciesIds) {
       const item = getSteckbriefById(id);
       if (!item) continue;
-      if (item.profile.excluded) continue;
       if (!matchesDemoScope(item, params.scope)) continue;
       for (const sr of item.regions) {
         const regionName = sr.region?.name ?? "Region";
