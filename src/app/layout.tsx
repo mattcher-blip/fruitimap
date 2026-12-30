@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, Fraunces, Noto_Sans_JP, Source_Sans_3 } from "next/font/google";
+import { Fraunces, Noto_Sans_JP, Plus_Jakarta_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { LocaleDocumentSync } from "@/components/LocaleDocumentSync";
 import { APP_LOCALE_KEY, headerLocaleOrDefault } from "@/lib/app-locale";
@@ -11,17 +11,11 @@ const fraunces = Fraunces({
   display: "swap",
 });
 
-const sourceSans = Source_Sans_3({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-body",
   display: "swap",
-});
-
-const archivo = Archivo({
-  subsets: ["latin"],
-  variable: "--font-atlas",
-  display: "swap",
-  weight: ["500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 const notoSansJp = Noto_Sans_JP({
@@ -54,7 +48,7 @@ export default async function RootLayout({
   return (
     <html lang={lang}>
       <body
-        className={`${fraunces.variable} ${sourceSans.variable} ${archivo.variable} ${notoSansJp.variable}`}
+        className={`${fraunces.variable} ${plusJakarta.variable} ${notoSansJp.variable}`}
       >
         <LocaleDocumentSync />
         {children}

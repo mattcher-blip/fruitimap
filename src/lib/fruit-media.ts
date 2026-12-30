@@ -136,6 +136,6 @@ export function fruitMediaDisplayUrl(
     return trimmed.replace(INAT_SIZE_RE, `/${token}.$2$3`);
   }
 
-  const wikiWidth = size === "thumb" ? 320 : 640;
+  const wikiWidth = size === "thumb" ? 330 : 960;
   return wikimediaThumbUrl(trimmed, wikiWidth) ?? trimmed;
 }

@@ -20,7 +20,7 @@
   margin: 0 auto;
   box-sizing: border-box;
   /* Schmaler Rahmen — Karte kann per Negativ-Margin erweitern */
-  padding: 0.25rem 0.35rem calc(env(safe-area-inset-bottom, 0px) + 84px);
+  padding: 0.25rem 0.35rem var(--fruit-bottom-chrome);
   overflow-x: clip;
 }
 
@@ -37,7 +37,7 @@
 
 @media (max-width: 820px) {
   .body {
-    padding: 0.15rem 0 calc(env(safe-area-inset-bottom, 0px) + 84px);
+    padding: 0.15rem 0 var(--fruit-bottom-chrome);
   }
 
   .body:has([data-mango-book]) {

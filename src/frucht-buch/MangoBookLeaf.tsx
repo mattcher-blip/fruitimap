@@ -17,6 +17,13 @@ import {
   fruitMediaDisplayUrl,
   fruitPlateCredit,
 } from "@/lib/fruit-media";
+import {
+  MANGO_CUT_PLATE,
+  MANGO_HERO_PLATE,
+  MANGO_SEED_PLATE,
+  MANGO_TREE_PLATE,
+  mangoCultivarImage,
+} from "@/lib/mango-media";
 import type { BookLeafMeta } from "@/lib/catalog/types";
 import type { SpeciesMedia, SpeciesSteckbrief } from "@/lib/species";
 import { BookLeafActions } from "./BookLeafActions";
@@ -162,13 +169,20 @@ export function MangoBookLeaf({
     DK_BOOK_SPEC.cultivarGallery.defaultGridSize,
   );
   const choice = pickEditorialFruitPlate(media);
-  const plate = choice.plate;
+  const plate = choice.plate ?? MANGO_HERO_PLATE;
+  const treePlate =
+    media.find(
+      (item) =>
+        item.audit_category === "fruit_on_tree" &&
+        (item.fruit_score == null || item.fruit_score >= 60),
+    ) ?? MANGO_TREE_PLATE;
   const cutPlate =
     media.find(
       (item) =>
         item.audit_category === "cut_fruit" &&
         (item.fruit_score == null || item.fruit_score >= 60),
-    ) ?? null;
+    ) ?? MANGO_CUT_PLATE;
+  const seedPlate = MANGO_SEED_PLATE;
   const preview = plateUrl(plate, false) ?? "";
   const [src, setSrc] = useState(preview);
   const [failed, setFailed] = useState(false);
@@ -183,8 +197,10 @@ export function MangoBookLeaf({
   const page = Math.min(Math.max(sheet, 0), Math.max(totalPages - 1, 0));
   const cultivarIndex = page - CONTENT_LEAVES;
   const showingCultivars = cultivarIndex >= 0;
-  const photoSrc = plate && !failed ? src || plate.url : null;
+  const photoSrc = plate && !failed ? src || plate.url : plateUrl(MANGO_HERO_PLATE, false);
+  const treeSrc = plateUrl(treePlate, false);
   const cutSrc = plateUrl(cutPlate, false);
+  const seedSrc = plateUrl(seedPlate, false);
   const bookPage = Math.max(meta.pageNumber, 1) + page;
   const de = locale === "de";
 
@@ -275,9 +291,12 @@ export function MangoBookLeaf({
                 {cultivarItems.map((item) => (
                   <figure key={item.id} className={styles.tile}>
                     <div className={styles.tileArt}>
-                      {item.imageUrl ? (
+                      {item.imageUrl || mangoCultivarImage(item.name) ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.imageUrl} alt={item.name} />
+                        <img
+                          src={item.imageUrl || mangoCultivarImage(item.name) || ""}
+                          alt={item.name}
+                        />
                       ) : de ? (
                         "Bild folgt"
                       ) : (
@@ -361,8 +380,8 @@ export function MangoBookLeaf({
                 <figure className={styles.detailPhoto}>
                   <div className={styles.detailBox}>
                     <FruitSlot
-                      src={photoSrc}
-                      alt={plate?.alt_text || species.scientific_name}
+                      src={treeSrc || photoSrc}
+                      alt={treePlate.alt_text || species.scientific_name}
                       placeholder={fruitPending}
                     />
                   </div>
@@ -388,7 +407,7 @@ export function MangoBookLeaf({
                   <div className={styles.callout}>
                     <div className={styles.calloutCircle}>
                       <FruitSlot
-                        src={null}
+                        src={seedSrc}
                         alt={de ? "Samen" : "Seed"}
                         placeholder={seedPending}
                       />
@@ -412,14 +431,14 @@ export function MangoBookLeaf({
               <h2 className={styles.sectionTitle}>{de ? "Küche" : "Kitchen"}</h2>
               <div className={styles.strip}>
                 {[
-                  { label: de ? "Roh" : "Raw", note: culinary },
-                  { label: de ? "Saft" : "Juice", note: juiceNote },
-                  { label: de ? "Einkochen" : "Preserve", note: preserveNote },
+                  { label: de ? "Roh" : "Raw", note: culinary, src: photoSrc },
+                  { label: de ? "Saft" : "Juice", note: juiceNote, src: treeSrc || photoSrc },
+                  { label: de ? "Einkochen" : "Preserve", note: preserveNote, src: cutSrc || photoSrc },
                 ].map((item) => (
                   <figure key={item.label} className={styles.stripItem}>
                     <div className={styles.stripBox}>
                       <FruitSlot
-                        src={photoSrc}
+                        src={item.src}
                         alt={item.label}
                         placeholder={fruitPending}
                       />

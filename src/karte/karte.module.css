@@ -19,14 +19,14 @@
   z-index: 1;
 }
 
-/* Karte: seitlich 0.5rem Inset (weniger Bleed), ~7rem hinter die Fußleiste */
+/* Karte: seitlich 0.5rem Inset; unten bleibt Platz für die fixe Fußleiste */
 .mapStage {
   position: relative;
   z-index: 1;
   flex: 1 1 auto;
   min-height: 18rem;
   width: calc(100% + 1rem);
-  margin: -0.75rem -0.5rem -7rem;
+  margin: -0.75rem -0.5rem 0;
   border: 0;
   border-radius: 0;
   overflow: hidden;
@@ -306,6 +306,6 @@
 
   .mapStage {
     width: calc(100% + 0.6rem);
-    margin: -0.5rem -0.3rem -7rem;
+    margin: -0.5rem -0.3rem 0;
   }
 }
