@@ -30,7 +30,20 @@ export type ProfileTranslationRow = {
   pairings_notes: string | null;
   pollination_notes: string | null;
   care_notes: string | null;
+  fruit_summary?: string | null;
+  usage_and_warnings?: string | null;
+  harvest_path?: string | null;
+  care_and_habitat?: string | null;
+  accordion_meta?: unknown;
   source_hash: string | null;
+};
+
+export type ProfileTranslationTexts = SourceTexts & {
+  fruit_summary: string | null;
+  usage_and_warnings: string | null;
+  harvest_path: string | null;
+  care_and_habitat: string | null;
+  accordion_meta: unknown;
 };
 
 function hasText(value: string | null | undefined): value is string {
@@ -65,20 +78,37 @@ export async function loadCurrentProfileTranslation(
   speciesId: string,
   locale: string,
   german: Partial<SourceTexts> | null | undefined,
-): Promise<SourceTexts | null> {
+): Promise<ProfileTranslationTexts | null> {
   const language = parseBookLanguage(locale);
   if (language === "de" || !TRANSLATION_LOCALES.has(language)) return null;
   const source = sourceTexts(german);
   if (!source) return null;
 
-  const { data, error } = await client
+  const dkSelect =
+    "best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes, fruit_summary, usage_and_warnings, harvest_path, care_and_habitat, accordion_meta, source_hash";
+  const baseSelect =
+    "best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes, source_hash";
+
+  let data: ProfileTranslationRow | null = null;
+  let error: { message: string } | null = null;
+  const primary = await client
     .from("species_profile_translations")
-    .select(
-      "best_use, prep_tip, flavor_notes, pairings_notes, pollination_notes, care_notes, source_hash",
-    )
+    .select(dkSelect)
     .eq("species_id", speciesId)
     .eq("locale", language)
     .maybeSingle();
+  data = (primary.data as ProfileTranslationRow | null) ?? null;
+  error = primary.error;
+  if (error) {
+    const fallback = await client
+      .from("species_profile_translations")
+      .select(baseSelect)
+      .eq("species_id", speciesId)
+      .eq("locale", language)
+      .maybeSingle();
+    data = (fallback.data as ProfileTranslationRow | null) ?? null;
+    error = fallback.error;
+  }
 
   if (error || !translationComplete(data as ProfileTranslationRow | null)) {
     return null;
@@ -94,5 +124,14 @@ export async function loadCurrentProfileTranslation(
     pairings_notes: row.pairings_notes!.trim(),
     pollination_notes: row.pollination_notes!.trim(),
     care_notes: row.care_notes!.trim(),
+    fruit_summary: hasText(row.fruit_summary) ? row.fruit_summary.trim() : null,
+    usage_and_warnings: hasText(row.usage_and_warnings)
+      ? row.usage_and_warnings.trim()
+      : null,
+    harvest_path: hasText(row.harvest_path) ? row.harvest_path.trim() : null,
+    care_and_habitat: hasText(row.care_and_habitat)
+      ? row.care_and_habitat.trim()
+      : null,
+    accordion_meta: row.accordion_meta ?? null,
   };
 }

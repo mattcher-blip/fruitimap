@@ -141,7 +141,6 @@ export function hasSparseTraitFilter(search: {
     color?: unknown;
     taste?: unknown;
     usda_zones?: unknown;
-    shelf_life?: unknown;
   };
 }): boolean {
   if (search.photoOnly) return true;
@@ -149,9 +148,5 @@ export function hasSparseTraitFilter(search: {
   if (typeof f.color === "string" && f.color.trim()) return true;
   if (Array.isArray(f.taste) && f.taste.length > 0) return true;
   if (Array.isArray(f.usda_zones) && f.usda_zones.length > 0) return true;
-  if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
-    const range = f.shelf_life as { min?: string; max?: string };
-    if (range.min || range.max) return true;
-  }
   return false;
 }

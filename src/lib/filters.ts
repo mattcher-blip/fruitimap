@@ -177,15 +177,6 @@ export const SEARCH_FILTERS: FilterDef[] = [
     schemaHint: "species_profiles.used_parts",
   },
   {
-    key: "shelf_life",
-    label: "Haltbarkeit",
-    control: "range",
-    placeholderMin: "Min Tage",
-    placeholderMax: "Max Tage",
-    pro: true,
-    schemaHint: "species_profiles.shelf_life_days_*",
-  },
-  {
     key: "seed_count",
     label: "Samenanzahl",
     control: "range",
@@ -193,13 +184,6 @@ export const SEARCH_FILTERS: FilterDef[] = [
     placeholderMax: "Max",
     pro: true,
     schemaHint: "species_profiles.seed_count_*",
-  },
-  {
-    key: "rarity",
-    label: "Häufigkeit (selten / häufig)",
-    control: "select",
-    options: [...RARITY_OPTIONS],
-    schemaHint: "species_profiles.rarity",
   },
   {
     key: "unique_feature",

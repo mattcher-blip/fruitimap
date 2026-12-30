@@ -85,8 +85,8 @@
 }
 
 .card {
-  width: 5.5rem;
-  height: 5.5rem;
+  width: 5.1rem;
+  height: 6.8rem;
   min-height: 0;
   padding: 0.28rem 0.2rem 0.22rem;
   gap: 0.08rem;
@@ -117,8 +117,8 @@
 
 @media (max-width: 520px) {
   .card {
-    width: 4.4rem;
-    height: 4.4rem;
+    width: 4.2rem;
+    height: 5.6rem;
   }
 
   .card .art {

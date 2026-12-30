@@ -68,9 +68,6 @@ function matchesFilters(item: SpeciesSteckbrief, search: SearchState): boolean {
       return false;
     }
   }
-  if (typeof f.rarity === "string" && f.rarity && item.profile.rarity !== f.rarity) {
-    return false;
-  }
   return true;
 }
 

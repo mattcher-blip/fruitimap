@@ -485,6 +485,8 @@ export function FruchtBuchPage() {
                 photoLicense={item.photoLicense}
                 photoAttribution={item.photoAttribution}
                 photoNeedsReview={item.photoNeedsReview}
+                groupColorHex={item.groupColorHex}
+                isBookmarkedDogEar={item.isBookmarkedDogEar}
                 tastes={item.tastes}
                 freshRating={item.freshRating}
                 processedRating={item.processedRating}

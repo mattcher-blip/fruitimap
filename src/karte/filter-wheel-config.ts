@@ -8,9 +8,7 @@ export type WheelMainId =
   | "usda_zones"
   | "use"
   | "growth_form"
-  | "size"
-  | "rarity"
-  | "shelf_life";
+  | "size";
 
 export type WheelFineOption = {
   id: string;
@@ -161,37 +159,6 @@ export const WHEEL_MAIN: WheelMainCategory[] = [
       fine("medium", "Mittel (3–8 cm)", { min: "3", max: "8" } satisfies RangeFilterValue, "size"),
       fine("large", "Groß (8–15 cm)", { min: "8", max: "15" } satisfies RangeFilterValue, "size"),
       fine("huge", "Riesig (> 15 cm)", { min: "15", max: "" } satisfies RangeFilterValue, "size"),
-    ],
-  },
-  {
-    id: "rarity",
-    label: "Seltenheit",
-    phraseLabel: "Seltenheit",
-    description: "Seltenheit / Häufigkeit",
-    color: DIMENSION_COLORS.rarity,
-    glyph: "Se",
-    filterKey: "rarity",
-    fine: [
-      fine("abundant", "Sehr häufig", "abundant", "rarity"),
-      fine("common", "Häufig", "common", "rarity"),
-      fine("uncommon", "Mäßig", "uncommon", "rarity"),
-      fine("rare", "Selten", "rare", "rarity"),
-      fine("very_rare", "Sehr selten / Rarität", "rare", "rarity"),
-    ],
-  },
-  {
-    id: "shelf_life",
-    label: "Haltbarkeit",
-    phraseLabel: "Haltbarkeit",
-    description: "Lagerdauer",
-    color: DIMENSION_COLORS.shelf_life,
-    glyph: "Ha",
-    filterKey: "shelf_life",
-    fine: [
-      fine("vshort", "Sehr kurz (1–2 Tage)", { min: "", max: "2" } satisfies RangeFilterValue, "shelf_life"),
-      fine("short", "Kurz (3–7 Tage)", { min: "3", max: "7" } satisfies RangeFilterValue, "shelf_life"),
-      fine("mid", "Mittel (1–3 Wochen)", { min: "7", max: "21" } satisfies RangeFilterValue, "shelf_life"),
-      fine("long", "Lang (> 1 Monat)", { min: "30", max: "" } satisfies RangeFilterValue, "shelf_life"),
     ],
   },
 ];

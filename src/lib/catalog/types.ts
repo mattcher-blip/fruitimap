@@ -33,6 +33,9 @@ export type SpeciesListItem = {
   photoLicense: string | null;
   photoAttribution: string | null;
   photoNeedsReview?: boolean;
+  photoMediaId?: string | null;
+  groupColorHex?: string | null;
+  isBookmarkedDogEar?: boolean;
   vernacularName?: string | null;
   tastes?: string[];
   freshRating?: number | null;

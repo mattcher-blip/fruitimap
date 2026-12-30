@@ -13,7 +13,8 @@
     "audit-media": "tsx scripts/audit-fruit-media.ts",
     "refetch-fruit": "tsx scripts/refetch-fruit-only.ts",
     "promote-fruit": "tsx scripts/promote-fruit-candidates.ts",
-    "check-script-leaks": "tsx scripts/check-script-leaks.ts"
+    "check-script-leaks": "tsx scripts/check-script-leaks.ts",
+    "seed-pilot-50": "tsx scripts/seed-pilot-50-profiles.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

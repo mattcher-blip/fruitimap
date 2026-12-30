@@ -111,6 +111,11 @@ export type SpeciesProfile = {
   pairings_notes?: string | null;
   pollination_notes?: string | null;
   care_notes?: string | null;
+  fruit_summary?: string | null;
+  usage_and_warnings?: string | null;
+  harvest_path?: string | null;
+  care_and_habitat?: string | null;
+  accordion_meta?: unknown;
 };
 
 export type SpeciesMedia = {
@@ -141,6 +146,14 @@ export type SpeciesSteckbrief = {
   regions: SpeciesRegion[];
   media: SpeciesMedia[];
   related: { id: string; scientific_name: string }[];
+  bookPlate?: {
+    mediaId: string | null;
+    url: string | null;
+    license: string | null;
+    attribution: string | null;
+    groupColorHex: string;
+    isBookmarkedDogEar: boolean;
+  } | null;
 };
 
 export const GROWTH_FORM_LABELS: Record<GrowthForm, string> = {

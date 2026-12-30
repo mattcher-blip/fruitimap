@@ -142,7 +142,9 @@ export function GalerieView() {
               key={item.id}
               id={`galerie-${item.id}`}
               className={`${styles.card} ${focusSpecies === item.id ? styles.cardActive : ""}`}
+              style={{ borderLeftColor: item.groupColorHex || "#1E4D3B" }}
             >
+              {item.isBookmarkedDogEar ? <span className={styles.dogEar} aria-hidden /> : null}
               <Link
                 href={`/frucht-buch/${item.id}`}
                 className={styles.link}

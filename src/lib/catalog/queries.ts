@@ -32,6 +32,11 @@ import {
 } from "@/lib/script-guard";
 import { loadCurrentProfileTranslation } from "@/lib/catalog/profile-translations";
 import {
+  BOOK_EDGE_GREEN,
+  loadBookPlateCredits,
+  preferBookPlateMedia,
+} from "@/lib/book-curation";
+import {
   DEFAULT_BOOK_LANGUAGE,
   DEFAULT_BOOK_SORT,
   parseBookLanguage,
@@ -337,37 +342,10 @@ function applyDemoFilters(
       const hit = zones.some((z) => item.profile.usda_hardiness_zones.includes(z));
       if (!hit && !(resilient && !filled)) return false;
     }
-    if (typeof f.rarity === "string" && f.rarity) {
-      if (item.profile.rarity !== f.rarity) return false;
-    }
     if (typeof f.color === "string" && f.color) {
       const filled = item.profile.colors.length > 0;
       const hit = colorsMatchFilter(item.profile.colors, f.color);
       if (!hit && !(resilient && !filled)) return false;
-    }
-    if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
-      const min = Number(f.shelf_life.min);
-      const max = Number(f.shelf_life.max);
-      const filled =
-        item.profile.shelf_life_days_min != null || item.profile.shelf_life_days_max != null;
-      if (!filled) {
-        if (!resilient) return false;
-      } else {
-        if (
-          Number.isFinite(min) &&
-          item.profile.shelf_life_days_max != null &&
-          item.profile.shelf_life_days_max < min
-        ) {
-          return false;
-        }
-        if (
-          Number.isFinite(max) &&
-          item.profile.shelf_life_days_min != null &&
-          item.profile.shelf_life_days_min > max
-        ) {
-          return false;
-        }
-      }
     }
     if (typeof f.use === "string" && f.use) {
       if (!item.profile.uses.some((u) => u.toLowerCase().includes(f.use!.toString().toLowerCase()))) {
@@ -445,15 +423,6 @@ function matchKindFor(
     Array.isArray(f.usda_zones) &&
     f.usda_zones.length > 0 &&
     profile.usda_hardiness_zones.length === 0
-  ) {
-    return "unreviewed";
-  }
-  if (
-    f.shelf_life &&
-    typeof f.shelf_life === "object" &&
-    !Array.isArray(f.shelf_life) &&
-    profile.shelf_life_days_min == null &&
-    profile.shelf_life_days_max == null
   ) {
     return "unreviewed";
   }
@@ -556,6 +525,10 @@ const PROFILE_SCRIPT_FIELDS = [
   "pollination_notes",
   "care_notes",
   "fruiting_season",
+  "fruit_summary",
+  "usage_and_warnings",
+  "harvest_path",
+  "care_and_habitat",
 ] as const;
 
 function applyBookScriptGuard(
@@ -1318,8 +1291,13 @@ async function decorateOverviewItems(
     items.map((item) => item.id),
     locale,
   );
+  const credits = await loadBookPlateCredits(
+    sb,
+    items.map((item) => item.id),
+  );
   return items.map((item) => {
-    const full = item.photoFullUrl ?? item.photoUrl;
+    const credit = credits.get(item.id);
+    const full = credit?.url ?? item.photoFullUrl ?? item.photoUrl;
     return {
       ...item,
       vernacularName:
@@ -1327,8 +1305,14 @@ async function decorateOverviewItems(
         fallbackDisplayName(item.scientificName, item.genus, locale) ??
         item.vernacularName ??
         null,
+      hasPhoto: Boolean(full) || item.hasPhoto,
+      photoMediaId: credit?.mediaId ?? item.photoMediaId ?? null,
       photoFullUrl: full,
       photoUrl: fruitMediaDisplayUrl(full, "thumb"),
+      photoLicense: credit?.license ?? item.photoLicense,
+      photoAttribution: credit?.attribution ?? item.photoAttribution,
+      groupColorHex: credit?.groupColorHex ?? BOOK_EDGE_GREEN,
+      isBookmarkedDogEar: credit?.isBookmarkedDogEar ?? false,
     };
   });
 }
@@ -1527,9 +1511,6 @@ function applySearchFilters(
   if (typeof f.used_parts === "string" && f.used_parts) {
     next = next.contains("used_parts", [f.used_parts]);
   }
-  if (typeof f.rarity === "string" && f.rarity) {
-    next = next.eq("rarity", f.rarity);
-  }
   if (Array.isArray(f.growth_form) && f.growth_form.length > 0) {
     next = next.overlaps("growth_forms", f.growth_form);
   }
@@ -1548,23 +1529,6 @@ function applySearchFilters(
       );
     } else if (zones.length > 0) {
       next = next.overlaps("usda_hardiness_zones", zones);
-    }
-  }
-  if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
-    const min = Number(f.shelf_life.min);
-    const max = Number(f.shelf_life.max);
-    const parts: string[] = [];
-    if (Number.isFinite(min)) parts.push(`shelf_life_days_max.gte.${min}`);
-    if (Number.isFinite(max)) parts.push(`shelf_life_days_min.lte.${max}`);
-    if (parts.length > 0) {
-      if (resilient) {
-        next = next.or(
-          `and(${parts.join(",")}),and(shelf_life_days_min.is.null,shelf_life_days_max.is.null)`,
-        );
-      } else {
-        if (Number.isFinite(min)) next = next.gte("shelf_life_days_max", min);
-        if (Number.isFinite(max)) next = next.lte("shelf_life_days_min", max);
-      }
     }
   }
   if (f.size && typeof f.size === "object" && !Array.isArray(f.size)) {
@@ -1833,7 +1797,7 @@ export async function searchCatalog(
         asBookStreamRows(
           makeBaseQuery({
             ids: ids ?? undefined,
-            select: BOOK_TAXONOMY_SELECT,
+            select: strictPhoto ? BOOK_TAXONOMY_PHOTO_SELECT : BOOK_TAXONOMY_SELECT,
             count: false,
           }).range(from, to),
         ),
@@ -1857,7 +1821,7 @@ export async function searchCatalog(
               makeBaseQuery({
                 skipText: true,
                 ids: allowed,
-                select: BOOK_TAXONOMY_SELECT,
+                select: strictPhoto ? BOOK_TAXONOMY_PHOTO_SELECT : BOOK_TAXONOMY_SELECT,
                 count: false,
               }).range(from, to),
             ),
@@ -1979,6 +1943,20 @@ const BOOK_TAXONOMY_SELECT = `species_id,
   species!inner (
     id,
     scientific_name,
+    genera!inner (
+      scientific_name,
+      families!inner ( scientific_name )
+    )
+  )`;
+
+const BOOK_TAXONOMY_PHOTO_SELECT = `species_id,
+  species!inner (
+    id,
+    scientific_name,
+    species_media!inner (
+      id,
+      media_type
+    ),
     genera!inner (
       scientific_name,
       families!inner ( scientific_name )
@@ -2400,7 +2378,20 @@ async function plateForSpecies(
     attribution: (item.attribution as string | null) ?? null,
     needs_review: (item as { needs_review?: boolean | null }).needs_review ?? undefined,
   }));
-  return plateFields(media);
+  const credits = await loadBookPlateCredits(sb, [speciesId]);
+  const credit = credits.get(speciesId);
+  const preferred = preferBookPlateMedia(media, credit?.mediaId);
+  const plate = plateFields(preferred);
+  if (credit?.url) {
+    return {
+      hasPhoto: true,
+      photoUrl: credit.url,
+      photoLicense: credit.license ?? plate.photoLicense,
+      photoAttribution: credit.attribution ?? plate.photoAttribution,
+      photoNeedsReview: plate.photoNeedsReview,
+    };
+  }
+  return plate;
 }
 
 function bookPageFromPlate(
@@ -2702,6 +2693,11 @@ export async function getSteckbriefLive(
     care_notes?: string | null;
     years_to_fruit?: number | null;
     self_fertile?: boolean | null;
+    fruit_summary?: string | null;
+    usage_and_warnings?: string | null;
+    harvest_path?: string | null;
+    care_and_habitat?: string | null;
+    accordion_meta?: unknown;
   };
   let enrichment: EnrichmentRow | null = null;
   if (enrichmentColumnsAvailable || cultureColumnsAvailable) {
@@ -2715,17 +2711,28 @@ export async function getSteckbriefLive(
     ]
       .filter(Boolean)
       .join(", ");
-    const extra = await sb
-      .from("species_profiles")
-      .select(extraFields)
-      .eq("species_id", speciesId)
-      .maybeSingle();
+    const extra = extraFields
+      ? await sb
+          .from("species_profiles")
+          .select(extraFields)
+          .eq("species_id", speciesId)
+          .maybeSingle()
+      : { data: null, error: null };
     if (extra.error) {
       if (enrichmentColumnsAvailable) enrichmentColumnsAvailable = false;
       if (cultureColumnsAvailable && isMissingCultureColumn(extra.error.message)) {
         cultureColumnsAvailable = false;
       }
     } else enrichment = extra.data as EnrichmentRow;
+  }
+
+  const dkExtra = await sb
+    .from("species_profiles")
+    .select("fruit_summary, usage_and_warnings, harvest_path, care_and_habitat, accordion_meta")
+    .eq("species_id", speciesId)
+    .maybeSingle();
+  if (!dkExtra.error && dkExtra.data) {
+    enrichment = { ...(enrichment ?? {}), ...(dkExtra.data as EnrichmentRow) };
   }
 
   const regions = (regRes.data ?? []).map((r) => {
@@ -2750,6 +2757,9 @@ export async function getSteckbriefLive(
         : undefined,
     };
   });
+
+  const bookCredits = await loadBookPlateCredits(sb, [speciesId]);
+  const bookCredit = bookCredits.get(speciesId) ?? null;
 
   const data: SpeciesSteckbrief = {
     species: {
@@ -2822,6 +2832,11 @@ export async function getSteckbriefLive(
       pairings_notes: row.pairings_notes ?? enrichment?.pairings_notes ?? null,
       pollination_notes: row.pollination_notes ?? enrichment?.pollination_notes ?? null,
       care_notes: row.care_notes ?? enrichment?.care_notes ?? null,
+      fruit_summary: enrichment?.fruit_summary ?? null,
+      usage_and_warnings: enrichment?.usage_and_warnings ?? null,
+      harvest_path: enrichment?.harvest_path ?? null,
+      care_and_habitat: enrichment?.care_and_habitat ?? null,
+      accordion_meta: enrichment?.accordion_meta ?? null,
       data_tier: resolveDataTier(sp.scientific_name, row.data_tier),
       review_status: resolveReviewStatus(
         {
@@ -2835,7 +2850,8 @@ export async function getSteckbriefLive(
       ),
     },
     regions,
-    media: (mediaRes.data ?? []).map((raw) => {
+    media: preferBookPlateMedia(
+      (mediaRes.data ?? []).map((raw) => {
       const m = raw as {
         id: string;
         species_id: string;
@@ -2868,11 +2884,30 @@ export async function getSteckbriefLive(
         taxon_id: m.taxon_id ?? null,
         needs_review: m.needs_review ?? undefined,
       };
-    }),
+      }),
+      bookCredit?.mediaId,
+    ),
     related: (relatedRes.data ?? []).map((r) => ({
       id: r.id,
       scientific_name: r.scientific_name,
     })),
+    bookPlate: bookCredit
+      ? {
+          mediaId: bookCredit.mediaId,
+          url: bookCredit.url,
+          license: bookCredit.license,
+          attribution: bookCredit.attribution,
+          groupColorHex: bookCredit.groupColorHex,
+          isBookmarkedDogEar: bookCredit.isBookmarkedDogEar,
+        }
+      : {
+          mediaId: null,
+          url: null,
+          license: null,
+          attribution: null,
+          groupColorHex: BOOK_EDGE_GREEN,
+          isBookmarkedDogEar: false,
+        },
   };
 
   if (language !== "de") {
@@ -2891,6 +2926,15 @@ export async function getSteckbriefLive(
       data.profile.pairings_notes = translated.pairings_notes;
       data.profile.pollination_notes = translated.pollination_notes;
       data.profile.care_notes = translated.care_notes;
+      if (translated.fruit_summary) data.profile.fruit_summary = translated.fruit_summary;
+      if (translated.usage_and_warnings) {
+        data.profile.usage_and_warnings = translated.usage_and_warnings;
+      }
+      if (translated.harvest_path) data.profile.harvest_path = translated.harvest_path;
+      if (translated.care_and_habitat) {
+        data.profile.care_and_habitat = translated.care_and_habitat;
+      }
+      if (translated.accordion_meta) data.profile.accordion_meta = translated.accordion_meta;
     }
   }
 

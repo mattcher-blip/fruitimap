@@ -233,9 +233,6 @@ export function filterSpots(spots: FruitSpot[], search: SearchState): FruitSpot[
         return false;
       }
     }
-    if (typeof f.rarity === "string" && f.rarity) {
-      if (steckbrief?.profile.rarity !== f.rarity) return false;
-    }
     if (typeof f.unique_feature === "string" && f.unique_feature) {
       if (
         !(steckbrief?.profile.unique_feature ?? "")
@@ -254,14 +251,6 @@ export function filterSpots(spots: FruitSpot[], search: SearchState): FruitSpot[
       const sizeMax = steckbrief?.profile.fruit_size_cm_max;
       if (Number.isFinite(min) && sizeMax != null && sizeMax < min) return false;
       if (Number.isFinite(max) && sizeMin != null && sizeMin > max) return false;
-    }
-    if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
-      const min = Number(f.shelf_life.min);
-      const max = Number(f.shelf_life.max);
-      const lifeMin = steckbrief?.profile.shelf_life_days_min;
-      const lifeMax = steckbrief?.profile.shelf_life_days_max;
-      if (Number.isFinite(min) && lifeMax != null && lifeMax < min) return false;
-      if (Number.isFinite(max) && lifeMin != null && lifeMin > max) return false;
     }
     if (f.seed_count && typeof f.seed_count === "object" && !Array.isArray(f.seed_count)) {
       const min = Number(f.seed_count.min);

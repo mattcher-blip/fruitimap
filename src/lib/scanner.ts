@@ -183,9 +183,6 @@ export function filterScanMatches(
         return false;
       }
     }
-    if (typeof f.rarity === "string" && f.rarity && p.rarity !== f.rarity) {
-      return false;
-    }
     if (typeof f.unique_feature === "string" && f.unique_feature) {
       if (!(p.unique_feature ?? "").toLowerCase().includes(f.unique_feature.toLowerCase())) {
         return false;
@@ -198,16 +195,6 @@ export function filterScanMatches(
         return false;
       }
       if (Number.isFinite(max) && p.fruit_size_cm_min != null && p.fruit_size_cm_min > max) {
-        return false;
-      }
-    }
-    if (f.shelf_life && typeof f.shelf_life === "object" && !Array.isArray(f.shelf_life)) {
-      const min = Number(f.shelf_life.min);
-      const max = Number(f.shelf_life.max);
-      if (Number.isFinite(min) && p.shelf_life_days_max != null && p.shelf_life_days_max < min) {
-        return false;
-      }
-      if (Number.isFinite(max) && p.shelf_life_days_min != null && p.shelf_life_days_min > max) {
         return false;
       }
     }

@@ -20,6 +20,7 @@ import {
   resolveReviewStatus,
 } from "@/lib/data-tiers";
 import { fruitPlateCredit, pickFruitPlate } from "@/lib/fruit-media";
+import { BOOK_EDGE_GREEN } from "@/lib/book-curation";
 import { bookPageHref, withBookLanguage } from "@/lib/book-pages";
 import { recipesForSpecies } from "@/lib/recipes";
 import { getSamplePage } from "@/lib/sample-pages";
@@ -194,6 +195,23 @@ export function ArtSteckbrief({
   const bestUse = filledText(profile.best_use);
   const prepTip = filledText(profile.prep_tip);
   const flavorNotes = filledText(profile.flavor_notes);
+  const fruitSummary = filledText(profile.fruit_summary);
+  const usageAndWarnings = filledText(profile.usage_and_warnings);
+  const harvestPath = filledText(profile.harvest_path);
+  const careAndHabitat = filledText(profile.care_and_habitat);
+  const accordionMeta =
+    profile.accordion_meta && typeof profile.accordion_meta === "object"
+      ? (profile.accordion_meta as {
+          synonyms?: string[];
+          sources?: string[];
+          taxonomy?: {
+            family?: string;
+            genus?: string;
+            scientific_name?: string;
+            authorship?: string | null;
+          };
+        })
+      : null;
   const pairingsNotes = filledText(profile.pairings_notes);
   const pollinationNotes = filledText(profile.pollination_notes);
   const careNotes = filledText(profile.care_notes);
@@ -236,7 +254,12 @@ export function ArtSteckbrief({
   );
 
   const showTaste = Boolean(
-    tasteLabels.length || tastingNote || uniqueFeature || flavorNotes || bestUse || prepTip,
+    tasteLabels.length ||
+      tastingNote ||
+      uniqueFeature ||
+      flavorNotes ||
+      bestUse ||
+      prepTip,
   );
   const mediaSources = media
     .map((item) =>
@@ -246,9 +269,11 @@ export function ArtSteckbrief({
     )
     .filter(Boolean);
   const showFruit = Boolean(
-    profile.colors.length || fruitSizeDetail || seedInfo || shelfLife,
+    profile.colors.length || fruitSizeDetail || seedInfo || shelfLife || fruitSummary,
   );
-  const showUse = Boolean(usesLabel || usedParts || shelfLife || storageNotes || warnings.length);
+  const showUse = Boolean(
+    usesLabel || usedParts || shelfLife || storageNotes || warnings.length || usageAndWarnings,
+  );
   const showKitchen = Boolean(pairingsNotes || related.length || recipes.length);
   const showHarvest = Boolean(
     profile.years_to_fruit != null ||
@@ -256,7 +281,8 @@ export function ArtSteckbrief({
       pollinationNotes ||
       filledText(profile.fruiting_season) ||
       profile.seed_type ||
-      germination,
+      germination ||
+      harvestPath,
   );
   const showCare = true;
   const showBotany = Boolean(
@@ -271,11 +297,14 @@ export function ArtSteckbrief({
 
   return (
     <article key={species.id} className={styles.leaf}>
+      {data.bookPlate?.isBookmarkedDogEar ? (
+        <span className={styles.dogEar} aria-hidden />
+      ) : null}
       <span
         className={styles.edgeTab}
         style={{
-          background: fruitColor,
-          boxShadow: `-8px 0 18px color-mix(in srgb, ${fruitColor} 45%, transparent)`,
+          background: data.bookPlate?.groupColorHex || BOOK_EDGE_GREEN,
+          boxShadow: `-8px 0 18px color-mix(in srgb, ${data.bookPlate?.groupColorHex || BOOK_EDGE_GREEN} 45%, transparent)`,
         }}
         title={profile.colors[0] ?? copy.colorOpen}
         aria-hidden
@@ -330,6 +359,7 @@ export function ArtSteckbrief({
 
       {showFruit && (
         <LeafSection title={copy.theFruit}>
+          <Fact label={copy.theFruit} value={fruitSummary} />
           {profile.colors.length > 0 && (
             <Fact label={copy.peelColor} value={profile.colors.join(", ")} />
           )}
@@ -341,6 +371,7 @@ export function ArtSteckbrief({
 
       {showUse && (
         <LeafSection title={copy.use}>
+          <Fact label={copy.use} value={usageAndWarnings} />
           <Fact label={copy.kitchen} value={usesLabel} />
           <Fact label={copy.usedParts} value={usedParts} />
           <Fact label={copy.shelfLife} value={shelfLife} />
@@ -390,6 +421,7 @@ export function ArtSteckbrief({
 
       {showHarvest && (
         <LeafSection title={copy.pathToHarvest}>
+          <Fact label={copy.pathToHarvest} value={harvestPath} />
           {profile.years_to_fruit != null && (
             <Fact
               label={copy.yearsToFruit}
@@ -416,6 +448,7 @@ export function ArtSteckbrief({
 
       {showCare && (
         <LeafSection title={copy.treeCare}>
+          <Fact label={copy.treeCare} value={careAndHabitat} />
           <Fact label={copy.care} value={careNotes} />
           <Fact label={copy.growthForm} value={growthLabel} />
           <Fact label={copy.height} value={plantHeight} />
@@ -551,6 +584,25 @@ export function ArtSteckbrief({
             {mediaSources.length > 0 && (
               <Fact label={copy.sources} value={mediaSources.join(" · ")} />
             )}
+            {accordionMeta?.sources?.length ? (
+              <Fact label={copy.sources} value={accordionMeta.sources.join(" · ")} />
+            ) : null}
+            {accordionMeta?.synonyms?.length ? (
+              <Fact label={copy.synonyms} value={accordionMeta.synonyms.join(", ")} />
+            ) : null}
+            {accordionMeta?.taxonomy ? (
+              <Fact
+                label={copy.botanyTaxonomy}
+                value={[
+                  accordionMeta.taxonomy.family,
+                  accordionMeta.taxonomy.genus,
+                  accordionMeta.taxonomy.scientific_name,
+                  accordionMeta.taxonomy.authorship,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+            ) : null}
           </div>
         </details>
       )}

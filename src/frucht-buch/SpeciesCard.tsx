@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MISSING_TRAIT_LABELS, type MissingTrait } from "@/lib/data-tiers";
 import { TASTE_LABELS } from "@/lib/species";
+import { BOOK_EDGE_GREEN } from "@/lib/book-curation";
 import { PhotoPlaceholder } from "./PhotoPlaceholder";
 import styles from "./frucht-buch.module.css";
 
@@ -26,6 +27,8 @@ export type SpeciesCardData = {
   tastes?: string[];
   freshRating?: number | null;
   processedRating?: number | null;
+  groupColorHex?: string | null;
+  isBookmarkedDogEar?: boolean;
 };
 
 export function SpeciesCard({
@@ -47,6 +50,8 @@ export function SpeciesCard({
   tastes,
   freshRating,
   processedRating,
+  groupColorHex,
+  isBookmarkedDogEar,
 }: SpeciesCardData) {
   const missingColor = missingTraits?.includes("color");
   const missingPhoto = missingTraits?.includes("photo");
@@ -59,9 +64,11 @@ export function SpeciesCard({
   const showPhoto = Boolean(photoSrc) && !photoFailed;
   const credit = [photoAttribution, photoLicense].filter(Boolean).join(" · ");
   const tasteBadges = (tastes ?? []).slice(0, 3).map((taste) => TASTE_LABELS[taste] ?? taste);
+  const edge = groupColorHex?.trim() || BOOK_EDGE_GREEN;
 
   return (
-    <article className={styles.card}>
+    <article className={styles.card} style={{ borderLeft: `6px solid ${edge}` }}>
+      {isBookmarkedDogEar ? <span className={styles.dogEar} aria-hidden /> : null}
       <div className={styles.cardBody}>
         <div className={styles.cardPlate}>
           {showPhoto ? (
