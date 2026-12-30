@@ -1,0 +1,83 @@
+{
+  "version": "2.0.0",
+  "bookFormat": {
+    "aspectRatio": "4:3",
+    "mode": "paginated-editorial-leaf",
+    "maxContainerWidthPx": 1160,
+    "allowEndlessVerticalScroll": false,
+    "mobile390StrictNoOverflow": true
+  },
+  "typography": {
+    "fontFamily": "sans-serif-only",
+    "allowSerif": false,
+    "stickyFruitTitleOnEveryLeaf": true,
+    "disallowMidSentenceEllipsis": true,
+    "usdaBadge": {
+      "whiteSpace": "nowrap",
+      "minWidthPx": 76,
+      "neverSplitLetters": true
+    }
+  },
+  "visualLanguage": {
+    "references": [
+      "Gemini_Generated_Image_2ae7f942f82100a7.jpeg",
+      "Gemini_Generated_Image_8b140f43b590c1a6.jpeg",
+      "Gemini_Generated_Image_9e5824598b3fe849.jpeg",
+      "Gemini_Generated_Image_c9abd6b7dbb68a6d.jpeg",
+      "Gemini_Generated_Image_c62394d3ce49f1e0.jpeg"
+    ],
+    "accents": {
+      "terracotta": "#C85A32",
+      "leafGreen": "#2F6F4E",
+      "amber": "#D98A1C",
+      "slateBlue": "#3B627E"
+    },
+    "hairlineDividers": true,
+    "nestedBoxes": false,
+    "hideBadges": ["Warnhinweis", "Review nötig", "Foto prüfen"]
+  },
+  "headerToolbar": {
+    "maxIcons": 5,
+    "icons": [
+      "trash-soft-exclude",
+      "media-refresh",
+      "search",
+      "theme-toggle",
+      "filter-menu"
+    ]
+  },
+  "leafRoles": [
+    {
+      "id": "hero-spread",
+      "layout": "split-65-35-plus-2col-footer",
+      "photoRule": "ripe-or-cut-fruit-preferred-over-blossom",
+      "elements": ["fruit-photo", "signet-column", "fruit-title", "hook", "two-columns"]
+    },
+    {
+      "id": "field-notes",
+      "layout": "collage-plus-taste-dots",
+      "elements": ["hero-photo", "detail-callouts", "sweetness-acidity-aroma-dots", "short-note"]
+    },
+    {
+      "id": "origin-map",
+      "layout": "frameless-map-plus-2col",
+      "elements": ["world-map-native-vs-cultivation", "origin-story", "gardening-facts"]
+    },
+    {
+      "id": "cultivars-grid",
+      "layout": "grid-6-or-9",
+      "keepFruitTitleAtTop": true,
+      "placeholderFlag": "needsImageGen"
+    }
+  ],
+  "mediaSelectionRules": {
+    "rejectBlossomOnlyWhenFruitExists": true,
+    "preferKeywords": ["fruit", "sliced", "pulp", "harvest", "mango"],
+    "avoidKeywords": ["blossom", "flower", "inflorescence", "herbarium"],
+    "flagForReplacementWhenRejected": "needs_media_refresh"
+  },
+  "curatorDrawer": {
+    "defaultCollapsed": true,
+    "belowBookDivider": true
+  }
+}

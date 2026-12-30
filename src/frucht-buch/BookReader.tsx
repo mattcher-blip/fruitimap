@@ -59,6 +59,8 @@ import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
 import { useCatalogSessionOptional } from "@/components/CatalogSession";
 import { DkBookLeaf } from "./DkBookLeaf";
+import { MangoBookLeaf } from "./MangoBookLeaf";
+import { MANGO_SPECIES_ID } from "@/lib/dk-cultivars";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
 import { BookSortSelect } from "./BookSortSelect";
@@ -254,6 +256,18 @@ function BookLeafView({
           </Link>
         ) : null}
       </article>
+    );
+  }
+  if (bundle.data.species.id === MANGO_SPECIES_ID) {
+    return (
+      <MangoBookLeaf
+        data={bundle.data}
+        meta={bundle.meta}
+        sheet={sheet}
+        interactive={interactive}
+        language={language}
+        onPageCount={onPageCount}
+      />
     );
   }
   return (

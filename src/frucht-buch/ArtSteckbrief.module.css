@@ -552,6 +552,10 @@
   fill: var(--lex-blue);
 }
 
+.mapLandNative {
+  fill: #2f6f4e;
+}
+
 .mapCaption {
   margin: 0;
   font-size: 0.74rem;
