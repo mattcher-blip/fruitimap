@@ -58,6 +58,8 @@ import { listWishlist } from "@/lib/wishlist";
 import { readAppLocale, subscribeAppLocale } from "@/lib/app-locale";
 import { useCatalogSessionOptional } from "@/components/CatalogSession";
 import { ArtSteckbrief } from "./ArtSteckbrief";
+import { MusterLeaf } from "./MusterLeaf";
+import { isMusterSpecies, MUSTER_PAGE_COUNT } from "@/lib/muster-pages";
 import { BookCatalogBar } from "./BookCatalogBar";
 import { BookReaderContext } from "./BookReaderContext";
 import { BookSortSelect } from "./BookSortSelect";
@@ -215,6 +217,7 @@ function BookLeafView({
   sort,
   filters,
   language,
+  sheet = 0,
 }: {
   bundle: LeafBundle;
   interactive: boolean;
@@ -223,6 +226,7 @@ function BookLeafView({
   sort: BookStreamState["sort"];
   filters: SearchState["filters"];
   language: string;
+  sheet?: number;
 }) {
   if (bundle.kind === "outlook") {
     return (
@@ -249,6 +253,17 @@ function BookLeafView({
           </Link>
         ) : null}
       </article>
+    );
+  }
+  if (isMusterSpecies(bundle.data.species.id)) {
+    return (
+      <MusterLeaf
+        data={bundle.data}
+        meta={bundle.meta}
+        sheet={sheet}
+        interactive={interactive}
+        language={language}
+      />
     );
   }
   return (
@@ -303,6 +318,8 @@ export function BookReader({
   const [awaitingId, setAwaitingId] = useState<string | null>(null);
   const [mediaRefreshToast, setMediaRefreshToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(0);
+  const sheetRef = useRef(0);
   const mediaRefreshToastTimer = useRef<number | null>(null);
   const mediaRefreshInFlight = useRef(false);
   const currentRef = useRef<LeafBundle>(startLeaf);
@@ -500,6 +517,11 @@ export function BookReader({
     currentRef.current = current;
     showLeafRef.current = showLeaf;
   }, [current, showLeaf]);
+
+  useEffect(() => {
+    sheetRef.current = 0;
+    setSheet(0);
+  }, [current.id]);
 
   const rememberStreamIds = useCallback((ids: string[]) => {
     streamIdsRef.current = ids;
@@ -971,7 +993,17 @@ export function BookReader({
     return direction < 0 ? current.meta.prevId : current.meta.nextId;
   }
 
+  function musterActive(): boolean {
+    return current.kind === "species" && isMusterSpecies(current.id);
+  }
+
   function goPrev() {
+    if (musterActive() && sheetRef.current > 0) {
+      const nextSheet = sheetRef.current - 1;
+      sheetRef.current = nextSheet;
+      setSheet(nextSheet);
+      return;
+    }
     const prevId = neighborId(-1);
     if (prevId) {
       void showLeaf(prevId);
@@ -981,6 +1013,12 @@ export function BookReader({
   }
 
   function goNext() {
+    if (musterActive() && sheetRef.current < MUSTER_PAGE_COUNT - 1) {
+      const nextSheet = sheetRef.current + 1;
+      sheetRef.current = nextSheet;
+      setSheet(nextSheet);
+      return;
+    }
     const nextId = neighborId(1);
     if (emptyStream && nextId) {
       void showLeaf(nextId);
@@ -1325,7 +1363,9 @@ export function BookReader({
               type="button"
               className={`${styles.edgeNav} ${styles.edgePrev}`}
               onClick={goPrev}
-              disabled={!neighborId(-1) && !onLeaveToCover}
+              disabled={
+                !(musterActive() && sheet > 0) && !neighborId(-1) && !onLeaveToCover
+              }
               aria-label={copy.prevPage}
             >
               ‹
@@ -1334,7 +1374,9 @@ export function BookReader({
               type="button"
               className={`${styles.edgeNav} ${styles.edgeNext}`}
               onClick={goNext}
-              disabled={!neighborId(1)}
+              disabled={
+                !(musterActive() && sheet < MUSTER_PAGE_COUNT - 1) && !neighborId(1)
+              }
               aria-label={copy.nextPage}
             >
               ›
@@ -1389,15 +1431,16 @@ export function BookReader({
                 </div>
               )}
               <div className={styles.slot}>
-                <BookLeafView
-                  bundle={current}
-                  interactive
-                  onPrev={goPrev}
-                  onNext={goNext}
-                  sort={stream.sort}
-                  filters={stream.search.filters}
-                  language={stream.language}
-                />
+                  <BookLeafView
+                    bundle={current}
+                    interactive
+                    onPrev={goPrev}
+                    onNext={goNext}
+                    sort={stream.sort}
+                    filters={stream.search.filters}
+                    language={stream.language}
+                    sheet={sheet}
+                  />
               </div>
             </div>
           </div>
