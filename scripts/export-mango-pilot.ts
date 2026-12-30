@@ -30,9 +30,19 @@ import {
 const FIXTURE_PATH = "scripts/fixtures/mango-pilot.source.json";
 const BLOSSOM_PHOTO_ID = "30269758";
 const USDA_FALLBACK =
-  "Hinweis: USDA-Zonen fehlen. Frostempfindlich; warme, geschützte Lagen.";
+  "Frostempfindlich; gedeiht in warmen, geschützten Lagen.";
 const SEED_COUNT_FALLBACK =
-  "Ein großer, flacher Steinkern; die Samenzahl fehlt im Datensatz. Der Kern ist nicht essbar.";
+  "Ein großer, flacher Steinkern. Der Kern ist nicht zum Verzehr geeignet.";
+const GROWTH_LABELS: Record<string, string> = {
+  tree: "Baum",
+  shrub: "Strauch",
+  herb: "Kraut",
+  vine: "Kletterpflanze",
+  palm: "Palme",
+};
+const USE_LABELS: Record<string, string> = {
+  human_food: "Nahrung",
+};
 const BLOSSOM_RE =
   /\b(blossom|flower|inflorescence|herbarium|blüte|bluete|rispe|blütenstand)\b/i;
 const DIRT_RE =
@@ -137,6 +147,20 @@ function sentences(value: string | null, count: number): string | null {
     .slice(0, count)
     .join(" ")
     .trim();
+}
+
+function remainderAfterFirst(value: string | null): string | null {
+  if (!value) return null;
+  return value.split(/(?<=[.!?])\s+/)[1]?.trim() || null;
+}
+
+function labeledList(
+  values: string[],
+  labels: Record<string, string>,
+  fallback: string,
+): string {
+  const mapped = values.map((value) => labels[value] ?? value).filter(Boolean);
+  return mapped.join(", ") || fallback;
 }
 
 function sentenceMatch(value: string | null, pattern: RegExp): string | null {
@@ -421,11 +445,17 @@ function buildExport(
       text: {
         latin: clampText(bundle.species.scientificName, MANGO_TEXT_LIMITS.latin),
         hook: clampText(firstSentence(flavor), MANGO_TEXT_LIMITS.hook),
-        overview: clampText(sentences(flavor, 2), MANGO_TEXT_LIMITS.overview),
+        overview: clampText(remainderAfterFirst(flavor), MANGO_TEXT_LIMITS.overview),
         origin: clampText(origin, MANGO_TEXT_LIMITS.origin),
         culinary: clampText(firstSentence(bestUse), MANGO_TEXT_LIMITS.culinary),
-        growth: clampText(bundle.profile.growth_forms.join(", ") || "tree", MANGO_TEXT_LIMITS.growth),
-        use: clampText(bundle.profile.uses.join(", ") || "human_food", MANGO_TEXT_LIMITS.use),
+        growth: clampText(
+          labeledList(bundle.profile.growth_forms, GROWTH_LABELS, "Baum"),
+          MANGO_TEXT_LIMITS.growth,
+        ),
+        use: clampText(
+          labeledList(bundle.profile.uses, USE_LABELS, "Nahrung"),
+          MANGO_TEXT_LIMITS.use,
+        ),
         usda: editorial.usda,
       },
     },

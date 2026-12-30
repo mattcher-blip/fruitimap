@@ -152,11 +152,25 @@ function escapeHtml(value: string | null | undefined): string {
 
 function assetMarkup(asset: MangoSlotAsset, label: string): string {
   if (asset.status === MANGO_PENDING_BANANA || !asset.url) {
-    return `<figure class="slot pending"><div class="pending-box">${escapeHtml(label)} · ${MANGO_PENDING_BANANA}</div></figure>`;
+    return `<figure class="slot pending"><div class="pending-box" aria-hidden="true"></div><figcaption>${escapeHtml(label)}</figcaption></figure>`;
   }
   return `<figure class="slot">
       <img src="${escapeHtml(asset.url)}" alt="${escapeHtml(asset.alt ?? label)}" />
       <figcaption>${escapeHtml(asset.caption ?? label)}</figcaption>
+    </figure>`;
+}
+
+function worldMapPlaceholder(): string {
+  return `<figure class="map-frame" aria-label="Weltkarte folgt">
+      <svg viewBox="0 0 320 150" role="img" aria-hidden="true">
+        <rect x="1" y="1" width="318" height="148" fill="#f4f7f5" stroke="rgba(28,34,32,0.18)" />
+        <path fill="#d5ddd8" d="M38 58c8-16 24-22 38-16 8-10 24-12 34-4 10-8 26-6 34 4 8-10 24-8 30 2 12-6 26 2 28 14 10 2 16 12 12 22-8 10-22 12-34 8-8 8-22 10-32 4-12 8-28 6-36-2-14 6-30 2-36-10-12 2-22-8-22-18-2-6 0-12 4-16z"/>
+        <path fill="#d5ddd8" d="M214 46c10-8 24-8 32 0 8-4 18 0 20 8 8 0 14 8 12 16-6 8-18 10-26 6-8 8-22 8-28 0-10 2-18-6-16-14 0-6 2-12 6-16z"/>
+        <path fill="#d5ddd8" d="M78 96c8-4 18-2 22 6 6-2 12 4 10 10-6 6-16 6-22 2-8 2-14-4-14-10 0-4 2-6 4-8z"/>
+        <path fill="#d5ddd8" d="M168 102c10-4 22 0 24 8 2 8-6 14-16 14-10 2-18-4-18-12 2-6 6-8 10-10z"/>
+        <path fill="#d5ddd8" d="M248 108c8-2 16 2 16 8 0 8-8 12-16 10-8 0-12-6-10-12 2-4 6-6 10-6z"/>
+      </svg>
+      <figcaption>Weltkarte</figcaption>
     </figure>`;
 }
 
@@ -176,7 +190,8 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
       ${textBlock("Überblick", page.text.overview)}
       ${textBlock("Herkunft", page.text.origin)}
       ${textBlock("Küche", page.text.culinary)}
-      <p class="meta">${escapeHtml(page.text.usda)} · ${escapeHtml(page.text.growth)} · ${escapeHtml(page.text.use)}</p>`;
+      ${textBlock("Klima", page.text.usda)}
+      <p class="meta">${escapeHtml(page.text.growth)} · ${escapeHtml(page.text.use)}</p>`;
   } else if (page.role === "field_notes") {
     body = `
       <h1>${escapeHtml(page.title)}</h1>
@@ -185,57 +200,58 @@ function renderPage(pilot: MangoPilotExport, page: MangoPilotPage, index: number
         ${assetMarkup(pilot.slots.cross_section, "Anschnitt")}
         ${assetMarkup(pilot.slots.seed, "Samen")}
       </div>
-      ${textBlock("Geschmack", page.text.taste)}
-      ${textBlock("Anschnitt", page.text.cutNote)}
-      ${textBlock("Samen", page.text.seedNote)}`;
+      <div class="notes">
+        ${textBlock("Geschmack", page.text.taste)}
+        ${textBlock("Anschnitt", page.text.cutNote)}
+        ${textBlock("Samen", page.text.seedNote)}
+      </div>`;
   } else if (page.role === "kitchen") {
     body = `
       <h1>${escapeHtml(page.title)}</h1>
       <div class="triptych">
         ${pilot.slots.culinary_3.map((asset, slotIndex) => assetMarkup(asset, `Küche ${slotIndex + 1}`)).join("")}
       </div>
-      ${textBlock("Roh", page.text.raw)}
-      ${textBlock("Saft", page.text.juice)}
-      ${textBlock("Vorrat", page.text.preserve)}
-      ${textBlock("Zubereitung", page.text.prep)}
-      ${textBlock("Passt zu", page.text.pairings)}
-      ${textBlock("Hinweis", page.text.warning)}`;
+      <div class="notes">
+        ${textBlock("Roh", page.text.raw)}
+        ${textBlock("Saft", page.text.juice)}
+        ${textBlock("Vorrat", page.text.preserve)}
+        ${textBlock("Zubereitung", page.text.prep)}
+        ${textBlock("Passt zu", page.text.pairings)}
+        ${textBlock("Hinweis", page.text.warning)}
+      </div>`;
   } else if (page.role === "origin") {
     const native = pilot.slots.origin_map.native.slice(0, 6).join(", ");
     body = `
       <h1>${escapeHtml(page.title)}</h1>
+      ${worldMapPlaceholder()}
       <div class="map">
         <p class="map-kicker">Heimisch</p>
         <p>${escapeHtml(native || page.text.origin)}</p>
         <p class="map-kicker">Angebaut</p>
         <p>${escapeHtml(`${pilot.slots.origin_map.cultivated.length} Regionen`)}</p>
       </div>
-      ${textBlock("Herkunft", page.text.origin)}
       ${textBlock("Garten", page.text.garden)}
       ${textBlock("Klima", page.text.usda)}`;
   } else {
     const tiles = pilot.slots.cultivar_thumbs.slice(0, 6).map((thumb) => {
       if (thumb.status === MANGO_PENDING_BANANA || !thumb.image?.url) {
-        return `<figure class="tile pending"><div class="pending-box">${escapeHtml(thumb.name)} · ${MANGO_PENDING_BANANA}</div><figcaption>${escapeHtml(thumb.name)}</figcaption></figure>`;
+        return `<figure class="tile pending"><div class="pending-box" aria-hidden="true"></div><figcaption>${escapeHtml(thumb.name)}</figcaption></figure>`;
       }
       return `<figure class="tile">
           <img src="${escapeHtml(thumb.image.url)}" alt="${escapeHtml(thumb.image.alt ?? thumb.name)}" />
           <figcaption>${escapeHtml(thumb.name)}</figcaption>
         </figure>`;
     });
-    const pending = pilot.slots.cultivar_thumbs.filter(
-      (thumb) => thumb.status === MANGO_PENDING_BANANA,
-    ).length;
     body = `
       <h1>${escapeHtml(page.title)}</h1>
-      <p class="meta">${escapeHtml(page.text.latin)} · ${pending} ${MANGO_PENDING_BANANA}</p>
+      <p class="meta">${escapeHtml(page.text.latin)}</p>
       <div class="board">${tiles.join("")}</div>`;
   }
 
   return `<article class="sheet" data-role="${page.role}">
     <header class="rule"><span>Fruitimap Field Guide</span><span>${pageNo}</span></header>
     <div class="body">${body}</div>
-    <footer class="rule"><span>${escapeHtml(pilot.species.commonName)}</span><span>${escapeHtml(page.role)}</span></footer>
+    <footer class="rule"><span>${escapeHtml(pilot.species.commonName)}</span><span>${escapeHtml(page.title)}</span></footer>
   </article>`;
 }
 
@@ -279,45 +295,46 @@ export function renderMangoPreviewHtml(pilot: MangoPilotExport): string {
     }
     header.rule { padding-bottom: 6px; border-bottom: 1px solid #c85a32; }
     footer.rule { margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(28, 34, 32, 0.16); }
-    .body { min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-    h1 { margin: 4px 0 0; font-size: 22px; line-height: 1.15; }
-    .copy { margin: 0; font-size: 10px; line-height: 1.32; }
-    .copy span { display: block; color: #5b6560; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .body { min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+    h1 { margin: 2px 0 0; font-size: 22px; line-height: 1.15; }
+    .copy { clear: both; margin: 0; padding-top: 2px; font-size: 10px; line-height: 1.32; }
+    .copy span { display: block; margin-bottom: 2px; color: #5b6560; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
     .meta { margin: 0; color: #5b6560; font-size: 10px; line-height: 1.3; }
-    .slot, .tile { margin: 0; min-width: 0; }
-    .slot img, .tile img { display: block; width: 100%; height: 100%; object-fit: cover; background: #efeae2; }
-    .sheet[data-role="hero"] .slot { height: 148px; }
-    .slot { height: 120px; }
-    .triptych { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 92px; }
-    .triptych .slot { height: 92px; }
-    .triptych figcaption, .slot figcaption, .tile figcaption {
-      margin-top: 2px;
+    .slot, .tile, .map-frame { margin: 0; min-width: 0; clear: both; }
+    .slot, .tile { display: grid; grid-template-rows: auto auto; gap: 4px; }
+    .slot img, .tile img { display: block; width: 100%; object-fit: cover; background: #efeae2; }
+    .sheet[data-role="hero"] .slot img { height: 132px; }
+    .slot img { height: 108px; }
+    .triptych { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; clear: both; }
+    .triptych .slot img, .triptych .pending-box { height: 68px; }
+    .sheet[data-role="field_notes"] .body,
+    .sheet[data-role="kitchen"] .body { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 8px; }
+    .sheet[data-role="field_notes"] .notes,
+    .sheet[data-role="kitchen"] .notes { display: grid; gap: 6px; clear: both; }
+    .triptych figcaption, .slot figcaption, .tile figcaption, .map-frame figcaption {
+      margin: 0;
       color: #5b6560;
       font-size: 8px;
-      line-height: 1.2;
+      line-height: 1.25;
     }
+    .map-frame { display: grid; gap: 4px; }
+    .map-frame svg { display: block; width: 100%; height: 118px; }
     .map {
-      min-height: 120px;
-      padding: 10px;
+      padding: 8px 10px;
       background: #f6f3ee;
       border: 1px solid rgba(28, 34, 32, 0.12);
       font-size: 11px;
       line-height: 1.35;
     }
-    .map p { margin: 0 0 6px; }
+    .map p { margin: 0 0 4px; }
     .map-kicker { color: #5b6560; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-height: 0; }
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-height: 0; }
     .tile img, .tile .pending-box { height: 88px; }
     .pending-box {
-      display: flex;
-      align-items: center;
-      justify-content: center;
       height: 100%;
-      padding: 6px;
-      border: 1px dashed rgba(28, 34, 32, 0.28);
-      color: #5b6560;
-      font-size: 9px;
-      text-align: center;
+      min-height: 68px;
+      border: 1px solid rgba(28, 34, 32, 0.18);
+      background: #f6f3ee;
     }
   </style>
 </head>
@@ -412,7 +429,19 @@ export async function renderMangoPilot(
   };
   writeFileSync(
     resolve(outDir, "manifest.json"),
-    `${JSON.stringify({ ...result, pages: pilot.pages.map((page) => page.role) }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        ...result,
+        pages: pilot.pages.map((page) => page.role),
+        mediaStatus: {
+          pendingCultivars: pilot.slots.cultivar_thumbs
+            .filter((thumb) => thumb.status === MANGO_PENDING_BANANA)
+            .map((thumb) => thumb.id),
+        },
+      },
+      null,
+      2,
+    )}\n`,
     "utf8",
   );
   return result;
